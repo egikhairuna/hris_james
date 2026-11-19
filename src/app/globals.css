@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+:root {
+  --background: #F8FAFC;
+  --card-bg: #FFFFFF;
+  --foreground: #0F172A;
+  --muted: #475569;
+  --border: #E2E8F0;
+  --brand: #1E3A8A;
+  --brand-hover: #172554;
+  
+  --status-emerald: #047857;
+  --status-emerald-bg: #ECFDF5;
+  --status-amber: #B45309;
+  --status-amber-bg: #FFFBEB;
+  --status-rose: #BE123C;
+  --status-rose-bg: #FFF1F2;
+  --status-sky: #0369A1;
+  --status-sky-bg: #F0F9FF;
+}
+
+.dark {
+  --background: #0B0F17;
+  --card-bg: #131B2A;
+  --foreground: #F8FAFC;
+  --muted: #94A3B8;
+  --border: #1E293B;
+  --brand: #38BDF8;
+  --brand-hover: #7DD3FC;
+  
+  --status-emerald: #34D399;
+  --status-emerald-bg: #064E3B;
+  --status-amber: #FBBF24;
+  --status-amber-bg: #78350F;
+  --status-rose: #FB7185;
+  --status-rose-bg: #881337;
+  --status-sky: #38BDF8;
+  --status-sky-bg: #0C4A6E;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* R-06: Tabular numbers for timestamps and matrices */
+.tabular-numbers,
+table,
+.timestamp,
+.duration {
+  font-variant-numeric: tabular-nums;
+}
+
+/* R-39: Cursor semantics */
+button,
+a[href],
+summary,
+select,
+label[for],
+input[type="checkbox"],
+input[type="radio"],
+[role="button"] {
+  cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* R-32: Visible keyboard focus ring */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* R-39: Reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -11,6 +11,9 @@ coverage/
 out/
 build/
 dist/
+next-env.d.ts
+*.tsbuildinfo
+.vercel/
 
 # Environment variables
 .env

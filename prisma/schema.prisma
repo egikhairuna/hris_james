@@ -1,0 +1,381 @@
+// Prisma schema for Absensi Real-time Attendance
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// --------------------------------------------------------
+// Authentication & RBAC (Better Auth compatible)
+// --------------------------------------------------------
+
+enum UserRole {
+  ADMIN
+  HR
+  VIEWER
+}
+
+model User {
+  id            String       @id @default(cuid())
+  name          String
+  email         String       @unique
+  emailVerified Boolean      @default(false)
+  image         String?
+  role          UserRole     @default(VIEWER)
+  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime     @updatedAt @db.Timestamptz(6)
+  sessions      Session[]
+  accounts      Account[]
+  adjustments   Adjustment[]
+  auditLogs     AuditLog[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime @db.Timestamptz(6)
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime? @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @db.Timestamptz(6)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// --------------------------------------------------------
+// ADMS Device & Raw Telemetry
+// --------------------------------------------------------
+
+enum DeviceStatus {
+  PENDING
+  ACTIVE
+  DISABLED
+}
+
+model Device {
+  id             String          @id @default(cuid())
+  sn             String          @unique // Serial Number from query param SN
+  name           String          @default("New Terminal")
+  status         DeviceStatus    @default(PENDING)
+  timezone       String          @default("Asia/Jakarta")
+  lastSeenAt     DateTime?       @db.Timestamptz(6)
+  lastIp         String?
+  lastStamp      String?
+  firmware       String?
+  pushver        String?
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(6)
+  punches        Punch[]
+  rawRequests    DeviceRawRequest[]
+  ingestErrors   IngestError[]
+  deviceCommands DeviceCommand[]
+
+  @@map("device")
+}
+
+model DeviceRawRequest {
+  id         String   @id @default(cuid())
+  deviceId   String?
+  device     Device?  @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  sn         String?
+  method     String
+  path       String
+  query      Json?
+  headers    Json?
+  rawBody    String?  @db.Text
+  sourceIp   String
+  receivedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([sn, receivedAt])
+  @@index([receivedAt])
+  @@map("device_raw_request")
+}
+
+model IngestError {
+  id         String   @id @default(cuid())
+  deviceId   String?
+  device     Device?  @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  sn         String?
+  rawLine    String   @db.Text
+  errorType  String
+  message    String
+  occurredAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([sn, occurredAt])
+  @@map("ingest_error")
+}
+
+model DeviceCommand {
+  id          String    @id @default(cuid())
+  deviceId    String
+  device      Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  command     String    // e.g. "DATA USER"
+  status      String    @default("PENDING") // PENDING, SENT, SUCCESS, FAILED
+  result      String?   @db.Text
+  sentAt      DateTime? @db.Timestamptz(6)
+  completedAt DateTime? @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([deviceId, status])
+  @@map("device_command")
+}
+
+// --------------------------------------------------------
+// Punches (Raw Verified Taps)
+// --------------------------------------------------------
+
+model Punch {
+  id         String   @id @default(cuid())
+  deviceId   String
+  device     Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  pin        String   // String to preserve leading zeros
+  punchTime  DateTime @db.Timestamptz(6) // In UTC
+  receivedAt DateTime @default(now()) @db.Timestamptz(6)
+  rawStatus  Int?     // Status byte from device
+  rawVerify  Int?     // Verification method (1=FP, 2=PW, 15=FACE, etc.)
+  rawLine    String?  @db.Text
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([deviceId, pin, punchTime])
+  @@index([punchTime])
+  @@index([pin, punchTime])
+  @@map("punch")
+}
+
+// --------------------------------------------------------
+// Organization & Employees
+// --------------------------------------------------------
+
+model Department {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  code      String?    @unique
+  createdAt DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(6)
+  employees Employee[]
+
+  @@map("department")
+}
+
+enum EmployeeStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+}
+
+model Employee {
+  id                  String               @id @default(cuid())
+  pin                 String               @unique // Leading zeros preserved (e.g. 22090011)
+  name                String
+  departmentId        String?
+  department          Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  status              EmployeeStatus       @default(PENDING)
+  joinedAt            DateTime?            @db.Timestamptz(6)
+  leftAt              DateTime?            @db.Timestamptz(6)
+  notes               String?
+  createdAt           DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime             @updatedAt @db.Timestamptz(6)
+  scheduleAssignments ScheduleAssignment[]
+  adjustments         Adjustment[]
+  attendanceDays      AttendanceDay[]
+
+  @@index([pin])
+  @@index([departmentId])
+  @@map("employee")
+}
+
+// --------------------------------------------------------
+// Shifts, Schedules & Holidays
+// --------------------------------------------------------
+
+model Shift {
+  id                  String               @id @default(cuid())
+  code                Int                  @unique // e.g. 1
+  name                String               // e.g. "Shift Pagi 09-18"
+  startTime           String               // "09:00"
+  endTime             String               // "18:00"
+  crossesMidnight     Boolean              @default(false)
+  workMinutes         Int                  @default(540)
+  breakDeductionMin   Int                  @default(0) // Default 0 min deduction in sample
+  graceMinutes        Int                  @default(0) // Default 0 min in sample
+  color               String?              @default("#1E3A8A")
+  createdAt           DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime             @updatedAt @db.Timestamptz(6)
+  scheduleAssignments ScheduleAssignment[]
+
+  @@map("shift")
+}
+
+model ScheduleAssignment {
+  id          String   @id @default(cuid())
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date        DateTime @db.Date // Business date (YYYY-MM-DD)
+  shiftId     String?
+  shift       Shift?   @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  specialCode Int?     // 25 = Cuti, 26 = Keluar, null = Normal/Libur
+  notes       String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  @@unique([employeeId, date])
+  @@index([employeeId, date])
+  @@index([date])
+  @@map("schedule_assignment")
+}
+
+model SchedulePattern {
+  id             String   @id @default(cuid())
+  name           String   // e.g. "Default 7-day Mon-Sun Shift 1"
+  pattern        Json     // Array of 7 days shift codes
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("schedule_pattern")
+}
+
+model SpecialDayType {
+  code        Int      @id // 25=Cuti, 26=Keluar, 27=Izin, 28=Sakit
+  name        String   // "Cuti", "Keluar", "Izin", "Sakit"
+  description String?
+  isPaid      Boolean  @default(true)
+
+  @@map("special_day_type")
+}
+
+model Holiday {
+  id          String   @id @default(cuid())
+  date        DateTime @unique @db.Date
+  name        String   // e.g. "Tahun Baru Hijriah"
+  isNational  Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("holiday")
+}
+
+// --------------------------------------------------------
+// Adjustments & Deterministic AttendanceDay
+// --------------------------------------------------------
+
+model Adjustment {
+  id          String   @id @default(cuid())
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date        DateTime @db.Date
+  field       String   // e.g. "firstIn", "lastOut", "status"
+  oldValue    String?
+  newValue    String
+  reason      String   // Mandatory reason per R-26 / R-31
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([employeeId, date])
+  @@map("adjustment")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  EARLY_LEAVE
+  LATE_AND_EARLY
+  ABSENT
+  INCOMPLETE
+  HOLIDAY
+  LEAVE
+}
+
+model AttendanceDay {
+  id             String           @id @default(cuid())
+  employeeId     String
+  employee       Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date           DateTime         @db.Date
+  shiftSnapshot  Json?            // Stores copy of shift details applied
+  firstIn        DateTime?        @db.Timestamptz(6)
+  lastOut        DateTime?        @db.Timestamptz(6)
+  lateMin        Int              @default(0)
+  earlyLeaveMin  Int              @default(0)
+  absentMin      Int              @default(0)
+  workedMin      Int              @default(0)
+  overtimeMin    Int              @default(0)
+  status         AttendanceStatus @default(ABSENT)
+  flags          Json?            // ["INCOMPLETE", "MANUAL_ADJUSTED", etc.]
+  rawPunchCount  Int              @default(0)
+  computedAt     DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@unique([employeeId, date])
+  @@index([employeeId, date])
+  @@index([date])
+  @@index([status])
+  @@map("attendance_day")
+}
+
+// --------------------------------------------------------
+// Audit Log & System Settings
+// --------------------------------------------------------
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String   // e.g. "EXPORT_EXCEL", "APPROVE_EMPLOYEE", "MANUAL_ADJUSTMENT"
+  entityType String   // "AttendanceDay", "Employee", "Report"
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  occurredAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([action])
+  @@index([occurredAt])
+  @@map("audit_log")
+}
+
+model Setting {
+  key         String   @id
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("setting")
+}
