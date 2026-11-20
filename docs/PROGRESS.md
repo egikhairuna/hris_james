@@ -1,8 +1,8 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** M1 (ADMS Capture Mode, Simulator, Device Registry/Approval, Raw Request Viewer)
-* **Status:** COMPLETED (Awaiting user "continue" to begin Milestone M2)
+* **Milestone:** M2 (Parser, Ingestion Pipeline, Idempotency, Pending-Enrollment Queue, Approval, Merge & Backfill)
+* **Status:** COMPLETED (Awaiting user "continue" to begin Milestone M3)
 
 ---
 
@@ -26,45 +26,52 @@
    - Implemented structured logging with `pino` (`src/lib/logger.ts`) and health check endpoint (`/api/health`).
    - Built ergonomic App Shell: semantic collapsible sidebar, mobile drawer with Escape-to-close, working Light/Dark theme toggle, header with SSE badge, and live board shell.
    - Delivery gate report `docs/delivery-gate-M0.md`.
-3. **Milestone M1 Execution (Completed):**
-   - **ADMS Protocol Abstraction (`src/server/adms/`):**
-     - Authored `types.ts`, `responder.ts`, `capture.ts`, and `command.ts` behind small, isolated interfaces per Section 2.
-     - Handshake response starting with `GET OPTION FROM: <SN>` and key-value options (`Realtime=1`, `Delay=30`, `TimeZone=7`).
-     - Upload acknowledgments (`OK`), command polling responses (`C:<ID>:<CMD>`), and device result recording.
-   - **Privacy & UU PDP Compliance:**
-     - Biometric payload tables (`FP`, `FACE`, `BIOPHOTO`) are acknowledged with `200 OK` and immediately discarded without writing to database or disk.
-   - **Raw Telemetry Capture & Auto-Registration:**
-     - Implemented `/iclock/cdata` (GET handshake, POST data upload), `/iclock/getrequest` (GET command poll), and `/iclock/devicecmd` (POST result reporter).
-     - Every request captured into `device_raw_request` with 1MB payload truncation guard and retention pruning.
-     - Unknown serial numbers automatically registered with `PENDING` status for admin review.
-     - Graceful DB fallback logic prevents terminal push loops from stalling if database connection is temporarily interrupted.
-   - **Device Simulator & Test Fixtures:**
-     - Authored `scripts/simulate-device.ts` replaying handshake, 7-line ATTLOG batches, USERINFO, and corrupted/duplicate lines against localhost.
-     - Sanitized fixtures in `tests/fixtures/adms/` (`handshake.json`, `attlog_batch.txt`, `userinfo.txt`, `duplicate_and_bad_lines.txt`).
-   - **Device Management & Telemetry UI (`/devices`):**
-     - Device registry card list (`DeviceList.tsx`) displaying serial number, connection status, IP, firmware, push version, punch counters, and ingest error count.
-     - Pending approval action (`approveDevice`) elevating unknown terminals from `PENDING` to `ACTIVE`.
-     - Device detail editing form (`updateDevice`) for terminal name and timezone adjustments.
-     - Remote device command dispatcher (`requestUserListFromDevice`) queuing `DATA USER` commands to `device_command`.
-     - Telemetry inspector (`RawRequestViewer.tsx`) featuring SN filtering, structured JSON query/header expansion, and monospace raw payload inspection.
-     - Error monitor (`IngestErrorViewer.tsx`) highlighting bad lines with error categorization.
-     - Implemented Next.js 16 Partial Prerendering (PPR) using `<Suspense>` streaming boundaries and animated loading skeletons (R-27 compliant).
+3. **Milestone M1 Execution (Completed & Committed):**
+   - ADMS protocol abstraction (`src/server/adms/`): `types.ts`, `responder.ts`, `capture.ts`, and `command.ts`.
+   - Privacy & UU PDP Compliance: Biometric payload tables (`FP`, `FACE`, `BIOPHOTO`) acknowledged with 200 OK and immediately discarded.
+   - Raw telemetry capture (`device_raw_request`) with 1MB payload truncation guard and retention pruning.
+   - Device simulator script (`scripts/simulate-device.ts`) and test fixtures in `tests/fixtures/adms/`.
+   - Device registry UI (`/devices`) with device list, pending filter, approval action, detail editor, user list command dispatcher, telemetry viewer, and ingest error viewer.
+   - Delivery gate report `docs/delivery-gate-M1.md`.
+4. **Milestone M2 Execution (Completed):**
+   - **Resilient ADMS Parser (`src/server/adms/parser.ts`):**
+     - Parses tab-separated text lines from ATTLOG and USERINFO/OPERLOG payloads.
+     - Supports both standard positional columns and key-value formats.
+     - Resilient line-by-line parsing: handles CRLF, LF, trailing whitespace, and blank lines.
+     - Error isolation: corrupted/malformed lines are logged to `IngestError` without rejecting valid punches in the batch.
+   - **Timezone & Date Utilities (`src/server/adms/date-utils.ts`):**
+     - Accurately converts device timestamp strings (`YYYY-MM-DD HH:MM:SS`) to UTC Dates using the device's configured timezone (default: `Asia/Jakarta`, WIB, UTC+7).
+     - Formats UTC dates to business date strings (`YYYY-MM-DD`) with midnight boundary protection.
+   - **Idempotent Ingestion Pipeline (`src/server/adms/ingest.ts`):**
+     - Idempotent punch storage enforced by unique constraint `(deviceId, pin, punchTime)`.
+     - 60-second duplicate tap collapsing for identical PINs.
+     - Clock drift detection (> 5 minutes difference between punch time and receive time).
+     - Automatic enrollment of unknown PINs into `Employee` with `PENDING` status for administrator review.
+     - Historical attendance backfill engine aggregating stored punches into `AttendanceDay` records upon employee approval or merge.
+   - **Push Endpoint Integration (`src/app/iclock/cdata/route.ts`):**
+     - Integrated `POST /iclock/cdata` to stream ATTLOG and USERINFO payloads directly through the ingestion service with error safety.
+   - **"Menunggu ACC" Pending Employee Queue (`/employees/pending`):**
+     - Server actions in `actions.ts` covering data fetching, approval, merge, ignore, and bulk approval.
+     - Client component `PendingList.tsx` with selection toolbar, approve modal (name, department, join date), merge modal (PIN re-attribution), and ignore action.
+     - Partial Prerender (PPR) architecture using `<Suspense>` with animated loading skeleton (`PendingLoadingSkeleton`).
    - **Automated Testing & Verification:**
-     - Expanded Vitest test suite to 16 passing tests across 4 test suites:
+     - Expanded Vitest test suite to 30 passing tests across 6 test suites:
        - `tests/antislop.test.ts` (1 test): 0 em dashes across all `src/` files.
-       - `tests/adms.test.ts` (10 tests): protocol responders, route handlers, and UU PDP biometric discard.
+       - `tests/parser.test.ts` (9 tests): fixture parsing, key-value formats, CRLF handling, error isolation, date conversions.
+       - `tests/ingest.test.ts` (5 tests): idempotency, duplicate collapsing, clock drift warning, unknown PIN enrollment, attendance backfill.
+       - `tests/adms.test.ts` (10 tests): protocol responders, route handlers, UU PDP biometric discard.
        - `tests/env.test.ts` (3 tests): environment schema and validation.
        - `tests/auth.test.ts` (2 tests): argon2id password hashing and Better Auth instance.
      - Next.js production build (`npm run build`) succeeded with 0 compilation errors across all 15 routes.
-     - Authored `docs/delivery-gate-M1.md` with measurable evidence.
+     - Authored `docs/delivery-gate-M2.md` with measurable evidence.
 
 ---
 
 ## Next Item
-* **Milestone M2:** Parser, ingestion pipeline, idempotency, pending-enrollment queue, and approval/merge/backfill.
-  - Implement resilient tab-separated line parser in `src/server/adms/parser.ts` with error isolation to `IngestError`.
-  - Transactional punch ingestion with composite deduplication `(deviceId, pin, punchTime)`.
-  - "Menunggu ACC" employee approval queue (`/employees/pending`) allowing name/department assignment and historical punch backfill.
+* **Milestone M3:** Shifts, schedules, holidays, rules engine + golden test against sample.
+  - Implement shift CRUD and monthly schedule assignments matching `reference/1_StandardReport.xls`.
+  - Pure deterministic `computeAttendanceDay` calculation engine (late minutes, early leave, worked minutes, absent minutes).
+  - Golden test script `scripts/import-reference.ts` verifying calculation output against all 20 employees in the sample report with mismatch table.
 
 ---
 
@@ -75,8 +82,10 @@
 4. **Offline Resilience:** System fonts with Inter fallback configured to ensure Next.js builds run without external network font fetch failures.
 5. **Navigation:** Real routes created for all 9 Section 4 modules with clear milestone indicators, preventing 404s and dead links.
 6. **Biometric Privacy (UU PDP):** Biometric payload tables (`FP`, `FACE`, `BIOPHOTO`) acknowledged with 200 OK and immediately discarded.
-7. **Resilient ADMS Capture:** Catch-all error isolation ensures terminals always receive standard protocol acknowledgments even during transient database reconnects.
-8. **PPR Streaming Architecture:** Devices page wrapped in `<Suspense>` boundary with custom skeleton to support Next.js 16 Partial Prerendering.
+7. **Line-by-Line Error Isolation:** Corrupted lines in ADMS payloads captured into `IngestError` without rejecting valid punches in the same batch.
+8. **Composite Deduplication:** `unique(deviceId, pin, punchTime)` and 60-second duplicate tap collapsing guarantee idempotent ingestion.
+9. **Automatic Pending Enrollment:** Unregistered PINs are enrolled with status `PENDING` so unverified taps never pollute official attendance records before HR approval.
+10. **Historical Punch Backfill:** Approving or merging a pending employee triggers an immediate punch rollup to create initial `AttendanceDay` records.
 
 ---
 

@@ -1,0 +1,188 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AdmsIngestService } from "@/server/adms/ingest";
+import { prisma } from "@/lib/db";
+import { DeviceStatus, EmployeeStatus } from "@prisma/client";
+
+// Mock prisma client
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    device: {
+      findUnique: vi.fn(),
+    },
+    punch: {
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      count: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    employee: {
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+    ingestError: {
+      create: vi.fn(),
+    },
+    attendanceDay: {
+      upsert: vi.fn(),
+    },
+    department: {
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+    },
+  },
+}));
+
+describe("AdmsIngestService", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe("ingestAttlog", () => {
+    it("skips duplicate punches idempotently", async () => {
+      vi.mocked(prisma.device.findUnique).mockResolvedValue({
+        id: "dev_1",
+        sn: "SN_123",
+        status: DeviceStatus.ACTIVE,
+        timezone: "Asia/Jakarta",
+      } as any);
+
+      // Simulate punch already exists in database
+      vi.mocked(prisma.punch.findUnique).mockResolvedValue({
+        id: "punch_existing",
+      } as any);
+
+      const payload = "22090011\t2026-09-01 09:59:12\t0\t1\t0\n";
+      const result = await AdmsIngestService.ingestAttlog("SN_123", payload);
+
+      expect(result.insertedPunches).toBe(0);
+      expect(result.duplicatePunches).toBe(1);
+      expect(prisma.punch.create).not.toHaveBeenCalled();
+    });
+
+    it("inserts new punch and auto-enrolls unknown PIN to PENDING queue", async () => {
+      vi.mocked(prisma.device.findUnique).mockResolvedValue({
+        id: "dev_1",
+        sn: "SN_123",
+        status: DeviceStatus.ACTIVE,
+        timezone: "Asia/Jakarta",
+      } as any);
+
+      vi.mocked(prisma.punch.findUnique).mockResolvedValue(null);
+      vi.mocked(prisma.punch.create).mockResolvedValue({ id: "punch_new" } as any);
+
+      // Simulate employee does not exist yet
+      vi.mocked(prisma.employee.findUnique).mockResolvedValue(null);
+      vi.mocked(prisma.employee.create).mockResolvedValue({ id: "emp_new", pin: "22090011" } as any);
+
+      const payload = "22090011\t2026-09-01 09:59:12\t0\t1\t0\n";
+      const result = await AdmsIngestService.ingestAttlog("SN_123", payload);
+
+      expect(result.insertedPunches).toBe(1);
+      expect(result.duplicatePunches).toBe(0);
+      expect(prisma.punch.create).toHaveBeenCalledTimes(1);
+
+      // Verify auto-enrollment into Employee table with status PENDING
+      expect(prisma.employee.create).toHaveBeenCalledWith({
+        data: {
+          pin: "22090011",
+          name: "Karyawan 22090011",
+          status: EmployeeStatus.PENDING,
+        },
+      });
+    });
+
+    it("collapses duplicate taps within 1-minute window for identical PIN", async () => {
+      vi.mocked(prisma.device.findUnique).mockResolvedValue({
+        id: "dev_1",
+        sn: "SN_123",
+        status: DeviceStatus.ACTIVE,
+        timezone: "Asia/Jakarta",
+      } as any);
+
+      vi.mocked(prisma.punch.findUnique).mockResolvedValue(null);
+      vi.mocked(prisma.punch.create).mockResolvedValue({ id: "punch_new" } as any);
+      vi.mocked(prisma.employee.findUnique).mockResolvedValue({ id: "emp_1" } as any);
+
+      // 2 taps by 22090011 within 28 seconds
+      const payload =
+        "22090011\t2026-09-01 09:59:12\t0\t1\t0\n" +
+        "22090011\t2026-09-01 09:59:40\t0\t1\t0\n";
+
+      const result = await AdmsIngestService.ingestAttlog("SN_123", payload);
+
+      expect(result.insertedPunches).toBe(1);
+      expect(result.duplicatePunches).toBe(1);
+      expect(prisma.punch.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("detects clock drift when device punch time differs > 5 minutes from receivedAt", async () => {
+      vi.mocked(prisma.device.findUnique).mockResolvedValue({
+        id: "dev_1",
+        sn: "SN_123",
+        status: DeviceStatus.ACTIVE,
+        timezone: "Asia/Jakarta",
+      } as any);
+
+      vi.mocked(prisma.punch.findUnique).mockResolvedValue(null);
+      vi.mocked(prisma.punch.create).mockResolvedValue({ id: "punch_new" } as any);
+      vi.mocked(prisma.employee.findUnique).mockResolvedValue({ id: "emp_1" } as any);
+
+      // Punch time 08:00 WIB, receivedAt 10:00 WIB (2 hours drift)
+      const receivedAt = new Date("2026-09-01T03:00:00.000Z"); // 10:00 WIB
+      const payload = "22090011\t2026-09-01 08:00:00\t0\t1\t0\n";
+
+      const result = await AdmsIngestService.ingestAttlog("SN_123", payload, receivedAt);
+
+      expect(result.clockDriftWarning).toBe(true);
+    });
+  });
+
+  describe("backfillEmployeeAttendance", () => {
+    it("groups stored punches by date and upserts AttendanceDay records", async () => {
+      vi.mocked(prisma.employee.findUnique).mockResolvedValue({
+        id: "emp_1",
+        pin: "22090011",
+      } as any);
+
+      // Simulate 2 punches on 2026-09-01 (09:59 WIB and 18:02 WIB)
+      vi.mocked(prisma.punch.findMany).mockResolvedValue([
+        {
+          id: "p1",
+          pin: "22090011",
+          punchTime: new Date("2026-09-01T02:59:12.000Z"), // 09:59:12 WIB
+        },
+        {
+          id: "p2",
+          pin: "22090011",
+          punchTime: new Date("2026-09-01T11:02:45.000Z"), // 18:02:45 WIB
+        },
+      ] as any);
+
+      vi.mocked(prisma.attendanceDay.upsert).mockResolvedValue({ id: "att_1" } as any);
+
+      const daysCount = await AdmsIngestService.backfillEmployeeAttendance("emp_1", "Asia/Jakarta");
+
+      expect(daysCount).toBe(1);
+      expect(prisma.attendanceDay.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            employeeId_date: {
+              employeeId: "emp_1",
+              date: new Date("2026-09-01T00:00:00.000Z"),
+            },
+          },
+          create: expect.objectContaining({
+            rawPunchCount: 2,
+            status: "PRESENT",
+          }),
+        })
+      );
+    });
+  });
+});

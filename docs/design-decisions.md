@@ -30,3 +30,9 @@
 * **Decision (Resilient Capture Architecture):** ADMS capture service persists raw telemetry and falls back gracefully to protocol acknowledgments on DB transient failures so physical terminals never hang.
 * **Decision (PPR Streaming with Suspense):** Device registry and telemetry streams are wrapped in Suspense boundaries with loading skeletons to enable instant static shell delivery under Partial Prerendering.
 * **Decision (Monospace Telemetry Inspector):** Telemetry inspector formats query params, headers, and raw payload text in structured monospace blocks with expandable accordions for immediate debugging.
+
+## 6. Parsing & Ingestion Pipeline Decisions (Milestone M2)
+* **Decision (Line-by-Line Error Isolation):** Corrupted lines in ADMS payloads are captured into IngestError without rejecting valid punches in the same batch.
+* **Decision (Composite Deduplication Key):** Constraint unique(deviceId, pin, punchTime) combined with a 60-second duplicate tap window guarantees idempotent ingestion across terminal resends.
+* **Decision (Automatic Pending Enrollment):** Unregistered PINs are enrolled with status PENDING so unverified taps never pollute official attendance records before HR approval.
+* **Decision (Historical Punch Backfill):** Approving or merging a pending employee triggers an immediate punch rollup to create initial AttendanceDay records.

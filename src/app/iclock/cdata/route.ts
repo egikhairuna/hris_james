@@ -4,7 +4,9 @@
 import { NextRequest } from "next/server";
 import { AdmsCaptureService } from "@/server/adms/capture";
 import { AdmsResponder } from "@/server/adms/responder";
+import { AdmsIngestService } from "@/server/adms/ingest";
 import { RawDeviceRequest } from "@/server/adms/types";
+import { logger } from "@/lib/logger";
 
 function extractRequestData(req: NextRequest, rawBody: string | null): RawDeviceRequest {
   const query: Record<string, string> = {};
@@ -61,18 +63,29 @@ export async function POST(req: NextRequest) {
   }
 
   const rawReq = extractRequestData(req, rawBody);
-  const table = rawReq.query.table || "UNKNOWN";
+  const sn = rawReq.query.SN || rawReq.query.sn || "UNKNOWN";
+  const table = rawReq.query.table || rawReq.query.TABLE || "UNKNOWN";
 
   // Capture mode: store raw request telemetry
   await AdmsCaptureService.captureRequest(rawReq);
 
   // If device uploads biometric templates (FP/FACE/BIOPHOTO), acknowledge and discard (UU PDP)
   if (table === "FP" || table === "FACE" || table === "BIOPHOTO") {
-    // Safely acknowledged without storing templates
     return new Response("OK\n", {
       status: 200,
       headers: { "Content-Type": "text/plain; charset=utf-8" },
     });
+  }
+
+  // Process data ingestion based on table type
+  try {
+    if (table === "ATTLOG") {
+      await AdmsIngestService.ingestAttlog(sn, rawBody, rawReq.receivedAt);
+    } else if (table === "USERINFO" || table === "OPERLOG") {
+      await AdmsIngestService.ingestUserInfo(sn, rawBody);
+    }
+  } catch (error) {
+    logger.error({ err: error, sn, table }, "Error during ADMS data ingestion");
   }
 
   // Return standard upload acknowledgement

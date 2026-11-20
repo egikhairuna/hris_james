@@ -12,6 +12,19 @@ vi.mock("@/server/adms/capture", () => ({
   },
 }));
 
+vi.mock("@/server/adms/ingest", () => ({
+  AdmsIngestService: {
+    ingestAttlog: vi.fn().mockResolvedValue({
+      totalLines: 1,
+      insertedPunches: 1,
+      duplicatePunches: 0,
+      errorCount: 0,
+      clockDriftWarning: false,
+    }),
+    ingestUserInfo: vi.fn().mockResolvedValue({ updated: 0, created: 1 }),
+  },
+}));
+
 vi.mock("@/server/adms/command", () => ({
   AdmsCommandService: {
     getNextPendingCommand: vi.fn().mockResolvedValue(null),

@@ -94,6 +94,34 @@ export const id = {
     commandQueued: "Perintah berhasil dikirim ke antrean.",
     pendingBadge: "pending",
   },
+  pendingApproval: {
+    pageTitle: "Antrean Menunggu ACC",
+    pageSubtitle:
+      "Daftar PIN dan karyawan baru dari terminal ADMS yang siap disetujui, digabungkan, atau diabaikan.",
+    emptyState: "Tidak ada karyawan dalam antrean persetujuan.",
+    emptyHint:
+      "Karyawan baru yang didaftarkan pada terminal atau tap PIN baru akan otomatis muncul di sini.",
+    pin: "PIN",
+    name: "Nama Karyawan",
+    department: "Departemen",
+    firstSeen: "Pertama Terlihat",
+    lastSeen: "Terakhir Terlihat",
+    storedPunches: "Ketukan Tersimpan",
+    approve: "Setujui",
+    merge: "Gabungkan",
+    ignore: "Abaikan",
+    bulkApprove: "Setujui Terpilih",
+    selectDepartment: "Pilih Departemen",
+    targetEmployee: "Karyawan Tujuan",
+    joinedAt: "Tanggal Bergabung",
+    approveSuccess:
+      "Karyawan berhasil disetujui dan riwayat absen telah di-backfill.",
+    mergeSuccess: "Karyawan berhasil digabungkan.",
+    ignoreSuccess: "Karyawan telah dinonaktifkan.",
+    confirmIgnore: "Yakin ingin mengabaikan pendaftaran karyawan ini?",
+    mergeHint:
+      "Semua ketukan absen dari PIN ini akan dialihkan ke karyawan terpilih.",
+  },
   states: {
     empty: "Belum ada rekaman data untuk periode ini.",
     loading: "Memuat data...",

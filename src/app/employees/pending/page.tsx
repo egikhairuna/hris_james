@@ -1,28 +1,67 @@
+import { Suspense } from "react";
 import { id } from "@/lib/i18n/id";
+import { getPendingEmployeesData } from "./actions";
+import { PendingList } from "./PendingList";
+
+function PendingLoadingSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse" aria-busy="true" aria-label={id.states.loading}>
+      <div className="h-10 bg-[var(--border)] rounded-md w-1/4"></div>
+      <div className="h-48 bg-[var(--card-bg)] border border-[var(--border)] rounded-md"></div>
+    </div>
+  );
+}
+
+async function PendingContent() {
+  const { pendingEmployees, departments, activeEmployees, error } =
+    await getPendingEmployeesData();
+
+  return (
+    <div className="space-y-6">
+      {error && (
+        <div
+          className="p-4 rounded-md border border-rose-300 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-sm"
+          role="alert"
+        >
+          {error}
+        </div>
+      )}
+
+      <PendingList
+        pendingEmployees={pendingEmployees}
+        departments={departments}
+        activeEmployees={activeEmployees}
+      />
+    </div>
+  );
+}
 
 export default function PendingEmployeesPage() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Page Header (Static Shell) */}
       <div className="pb-4 border-b border-[var(--border)]">
-        <h1 className="text-xl font-bold text-[var(--foreground)] tracking-tight">
-          Antrean Karyawan Menunggu Persetujuan ({id.nav.pendingApproval})
-        </h1>
-        <p className="text-sm text-[var(--muted)] mt-0.5">
-          Karyawan baru yang didaftarkan pada mesin terminal untuk disetujui, diberi nama, dan jadwal kerja.
-        </p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold text-[var(--foreground)] tracking-tight">
+              {id.pendingApproval.pageTitle}
+            </h1>
+            <p className="text-sm text-[var(--muted)] mt-0.5">
+              {id.pendingApproval.pageSubtitle}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex px-2.5 py-1 text-xs font-semibold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+              Menunggu ACC
+            </span>
+          </div>
+        </div>
       </div>
 
-      <div className="p-8 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-center">
-        <div className="inline-flex px-2.5 py-1 text-xs font-semibold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
-          Tahap Milestone M2
-        </div>
-        <h2 className="text-base font-semibold text-[var(--foreground)] mt-3">
-          Antrean Menunggu ACC
-        </h2>
-        <p className="text-xs text-[var(--muted)] max-w-md mx-auto mt-1">
-          Antrean PIN baru dari ADMS dengan opsi Setujui, Gabungkan PIN, dan Backfill riwayat absen otomatis.
-        </p>
-      </div>
+      {/* Dynamic Content Streamed via Suspense */}
+      <Suspense fallback={<PendingLoadingSkeleton />}>
+        <PendingContent />
+      </Suspense>
     </div>
   );
 }
