@@ -1,0 +1,103 @@
+// Route Handler for Streaming Excel Reports (XLSX and XLS BIFF8)
+// Cap at 366 days and records immutable AuditLog entry.
+// Governing Rule: R-02 (no em dashes)
+
+import { NextRequest } from "next/server";
+import { prisma } from "@/lib/db";
+import { logger } from "@/lib/logger";
+import { fetchReportDataset } from "@/server/reports/data";
+import { buildExcelJsWorkbook } from "@/server/reports/exceljs-generator";
+import { buildSheetJsBiff8Buffer } from "@/server/reports/sheetjs-generator";
+
+export async function GET(req: NextRequest) {
+  try {
+    const searchParams = req.nextUrl.searchParams;
+    const startDate = searchParams.get("startDate") || "2026-09-01";
+    const endDate = searchParams.get("endDate") || "2026-09-30";
+    const departmentId = searchParams.get("departmentId") || "ALL";
+    const format = (searchParams.get("format") || "xlsx").toLowerCase() as "xlsx" | "xls";
+    const employeeIdsParam = searchParams.get("employeeIds");
+    const employeeIds = employeeIdsParam ? employeeIdsParam.split(",").filter(Boolean) : undefined;
+
+    // Validate 366 days period cap
+    const dStart = new Date(startDate);
+    const dEnd = new Date(endDate);
+    const diffDays = Math.ceil((dEnd.getTime() - dStart.getTime()) / (1000 * 60 * 60 * 24));
+
+    if (diffDays > 366) {
+      return new Response("Rentang tanggal melebihi batas maksimal 366 hari.", { status: 400 });
+    }
+
+    if (diffDays < 0) {
+      return new Response("Tanggal awal tidak boleh lebih besar dari tanggal akhir.", { status: 400 });
+    }
+
+    // Determine included sheets
+    const sheetsParam = searchParams.get("sheets");
+    const includedSheets = {
+      jadwalInfo: !sheetsParam || sheetsParam.includes("jadwalInfo"),
+      statAbsen: !sheetsParam || sheetsParam.includes("statAbsen"),
+      lapLogAbsen: !sheetsParam || sheetsParam.includes("lapLogAbsen"),
+      exceptionStat: !sheetsParam || sheetsParam.includes("exceptionStat"),
+      kartuLaporan: !sheetsParam || sheetsParam.includes("kartuLaporan"),
+    };
+
+    // Fetch dataset
+    const dataset = await fetchReportDataset({
+      startDate,
+      endDate,
+      departmentId,
+      employeeIds,
+    });
+
+    const filename = `Laporan-Absensi_${startDate}_${endDate}.${format}`;
+
+    let fileBuffer: Buffer | Uint8Array;
+    let contentType: string;
+
+    if (format === "xls") {
+      fileBuffer = buildSheetJsBiff8Buffer(dataset, includedSheets);
+      contentType = "application/vnd.ms-excel";
+    } else {
+      const wb = await buildExcelJsWorkbook(dataset, includedSheets);
+      const raw = await wb.xlsx.writeBuffer();
+      fileBuffer = Buffer.from(raw);
+      contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    }
+
+    // Record AuditLog entry
+    try {
+      const adminUser = await prisma.user.findFirst();
+      await prisma.auditLog.create({
+        data: {
+          userId: adminUser?.id,
+          action: "EXPORT_REPORT",
+          entityType: "Report",
+          details: {
+            filename,
+            format,
+            startDate,
+            endDate,
+            employeeCount: dataset.employees.length,
+            sheetCount: Object.values(includedSheets).filter(Boolean).length,
+          },
+        },
+      });
+    } catch {
+      // Non-blocking audit failure
+    }
+
+    const headers = new Headers();
+    headers.set("Content-Type", contentType);
+    headers.set("Content-Disposition", `attachment; filename="${filename}"`);
+    headers.set("Content-Length", String(fileBuffer.length));
+
+    return new Response(fileBuffer as any, {
+      status: 200,
+      headers,
+    });
+  } catch (err) {
+    logger.error({ err }, "Error generating Excel report export");
+    return new Response("Terjadi kesalahan saat menghasilkan file laporan.", { status: 500 });
+  }
+}

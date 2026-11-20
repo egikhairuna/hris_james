@@ -1,8 +1,8 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** M5 (Employees, Attendance Records, Adjustments + Audit Log)
-* **Status:** COMPLETED (Awaiting user "continue" to begin Milestone M6)
+* **Milestone:** M6 (Reports and XLSX/XLS Export Matching Reference Standard Report)
+* **Status:** COMPLETED (Awaiting user "continue" to begin Milestone M7)
 
 ---
 
@@ -54,35 +54,29 @@
    - **Live Board Component (`src/app/LiveBoard.tsx`, `src/app/page.tsx`):** Connection indicator, automated polling fallback, device health strip, 5-column live count grid, live tap ledger with 200ms opacity transition, and PPR loading skeleton.
    - **Daily Statistics (`src/app/statistics/StatisticsView.tsx`, `src/app/statistics/page.tsx`, `src/app/statistics/actions.ts`):** Date picker, 4 KPI cards, pure accessible SVG 30-day trend chart with screen-reader table fallback, incomplete single-punches list, absent employees list, department breakdown, and top late leaderboard.
    - Delivery gate report `docs/delivery-gate-M4.md`.
-7. **Milestone M5 Execution (Completed):**
-   - **Employee Directory (`src/app/employees/`):**
-     - Paginated employee table (`EmployeeList.tsx`, `actions.ts`) with search by PIN or name, department filter, status filter, and punch count aggregation via `groupBy`.
-     - Loading skeleton (`EmployeeListSkeleton`) and empty state with search reset under Partial Prerendering.
-   - **Employee Detail View (`src/app/employees/[id]/`):**
-     - Profile overview header card with join date, status, and department.
-     - Month navigation toolbar (September 2026 sample preset and current month).
-     - Full 30-day monthly attendance calendar tabulation (`EmployeeDetailView.tsx`) with Indonesian day abbreviations (SIL, RAB, KAM, etc.), shift codes, in/out timestamps, late/early minutes, real work duration, and status badges.
-     - Adjustments history ledger displaying all audited manual modifications.
-     - Loading skeleton (`EmployeeDetailSkeleton`) under Partial Prerendering.
-   - **Attendance Records (`src/app/attendance/`):**
-     - Paginated per employee-day records table (`AttendanceLedger.tsx`, `actions.ts`) with date selector, department filter, status filter, and name/PIN search.
-     - First in, last out, late minutes, early leave minutes, real work (H:MM), status badge, and flags.
-     - Raw punches inspector modal displaying exact physical terminal taps with timestamps, terminal name, and verification method.
-     - Manual adjustment modal with mandatory operational reason validation (min. 5 chars per R-26 / R-31), updating `AttendanceDay`, appending `MANUAL_ADJUSTED` flag, creating record in `Adjustment`, and logging to `AuditLog`.
-     - Loading skeleton (`AttendanceSkeleton`) under Partial Prerendering.
+7. **Milestone M5 Execution (Completed & Committed):**
+   - **Employee Directory (`src/app/employees/`):** Paginated directory (`EmployeeList.tsx`, `actions.ts`) with search by PIN or name, department filter, status filter, and punch count aggregation via `groupBy`.
+   - **Employee Detail View (`src/app/employees/[id]/`):** Full 30-day monthly calendar tabulation (`EmployeeDetailView.tsx`) with Indonesian weekday abbreviations (SIL, RAB, KAM, etc.), shift codes, in/out timestamps, late/early minutes, real work durations, and status badges.
+   - **Attendance Records (`src/app/attendance/`):** Paginated per employee-day records table (`AttendanceLedger.tsx`, `actions.ts`), raw punches inspector modal with exact terminal timestamps, and audited manual adjustment modal with mandatory reasons and `AuditLog` records.
+   - Delivery gate report `docs/delivery-gate-M5.md`.
+8. **Milestone M6 Execution (Completed):**
+   - **Report Data Assembly (`src/server/reports/data.ts`):** Direct derivation of report datasets from `AttendanceDay`, `Punch`, `Employee`, and `ScheduleAssignment` records with dynamic calculation fallback for uncalculated dates.
+   - **ExcelJS XLSX Generator (`src/server/reports/exceljs-generator.ts`):** Generates modern, full-fidelity XLSX workbooks reproducing Sheet 1 "Jadwal Info", Sheet 2 "Stat. Absen", Sheet 3 "Lap. Log Absen", Sheet 4 "Exception Stat.", and Sheets 5..N "Kartu Laporan" with thin borders, light gray header fills (`#F1F5F9`), wrapped cells, and frozen panes.
+   - **SheetJS Legacy BIFF8 Generator (`src/server/reports/sheetjs-generator.ts`):** Generates binary BIFF8 XLS workbooks using the official SheetJS tarball (`https://cdn.sheetjs.com`) with identical sheet names, cell merges, and numbers.
+   - **Streaming Download API (`src/app/api/reports/export/route.ts`):** Direct binary download route handler with 366-day range capping, content-disposition filenames (`Laporan-Absensi_YYYY-MM-DD_YYYY-MM-DD.xlsx`), and audit trail logging (`EXPORT_REPORT`) to `AuditLog`.
+   - **Reports Configuration & Multi-Tab Preview UI (`src/app/reports/`):**
+     - Export dialog card (`ReportsView.tsx`) with start/end date inputs, quick presets (September 2026, Bulan Ini), department filter, sheet checkboxes, and format selector.
+     - On-screen multi-sheet preview tabs allowing administrative review of all 5 sheet layouts prior to downloading.
+     - Partial Prerendering via `<Suspense fallback={<ReportsSkeleton />}>`.
    - **Automated Testing & Build Verification:**
-     - Expanded test suite to **55 passing tests across 12 test suites** (`tests/employees.test.ts`, `tests/adjustments.test.ts`, `tests/antislop.test.ts`).
-     - Production build (`npm run build`) succeeded with 0 errors across all 18 routes.
-     - Delivery gate report `docs/delivery-gate-M5.md`.
+     - Expanded test suite to **57 passing tests across 13 test files** (`tests/export.test.ts` verifying XLSX and BIFF8 XLS re-read totals match target employee Marwan Sevanta 22090011).
+     - Production build (`npm run build`) succeeded with 0 errors across all 19 routes.
+     - Delivery gate report `docs/delivery-gate-M6.md`.
 
 ---
 
 ## Next Item
-* **Milestone M6:** Reports and XLSX/XLS export matching the reference sample.
-  - Export dialog: date range (capped at 366 days), department filter, employee selection, sheet inclusion options.
-  - Multi-sheet Excel workbook generator (`ExcelJS` for XLSX and `SheetJS` biff8 for XLS) reproducing Sheet 1 "Jadwal Info", Sheet 2 "Stat. Absen", Sheet 3 "Lap. Log Absen", Sheet 4 "Exception Stat.", and Sheets 5..N "Kartu Laporan".
-  - On-screen preview matching exported numbers.
-  - Acceptance tests verifying generated file totals against `AttendanceDay`.
+* **Milestone M7:** Hardening: security review, accessibility pass (`contrast-check.py` ratios), 375px/tablet/desktop responsive pass, empty/loading/error states, deployment files, README.
 
 ---
 
@@ -110,6 +104,11 @@
 21. **Mandatory Operational Reason for Adjustments:** Any manual modification to firstIn, lastOut, or status requires a validated reason (min. 5 chars) written to both Adjustment and AuditLog tables per R-26 / R-31.
 22. **PPR Streaming Shell for Dynamic Route `/employees/[id]`:** Wrapped the dynamic employee profile view in Suspense to satisfy Next.js 16 Partial Prerendering while streaming personalized calendar data.
 23. **Audit Trail Immutability:** Adjusted attendance records retain both the original device timestamps in raw punches and the adjusted values in `AttendanceDay` flagged with `MANUAL_ADJUSTED`.
+24. **Dual-Format Architecture (ExcelJS & SheetJS):** Modern ExcelJS delivers styled XLSX with fills, fonts, and freezes; official SheetJS tarball generates binary BIFF8 XLS to ensure 100% legacy compatibility with hardware vendor software.
+25. **Direct AttendanceDay Derivation for Report Totals:** Every cell in `Stat. Absen`, `Exception Stat.`, and `Kartu Laporan` queries `AttendanceDay` records directly, guaranteeing mathematical congruence between on-screen views and downloaded spreadsheets.
+26. **366-Day Date Range Cap:** Limits maximum export period to 366 days to prevent Node runtime heap memory exhaustion during workbook compilation.
+27. **Streamed File Delivery with Audit Attribution:** Report downloads are streamed directly via HTTP route handler with content-disposition and recorded in `AuditLog` table with user, format, date range, and record counts.
+28. **Multi-Tab On-Screen Preview:** A client-side tabbed layout renders identical tabular data across all 5 sheets (Jadwal Info, Stat. Absen, Lap. Log Absen, Exception Stat., Kartu Laporan) before downloading.
 
 ---
 

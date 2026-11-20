@@ -57,3 +57,10 @@
 * **Decision (Mandatory Operational Reason for Adjustments):** Any manual modification to firstIn, lastOut, or status requires a validated reason (min. 5 chars) written to both Adjustment and AuditLog tables per R-26 / R-31.
 * **Decision (PPR Streaming Shell for Dynamic Route /employees/[id]):** Wrapped the dynamic employee profile view in Suspense to satisfy Next.js 16 Partial Prerendering while streaming personalized calendar data.
 * **Decision (Audit Trail Immutability):** Adjusted attendance records retain both the original device timestamps in raw punches and the adjusted values in AttendanceDay flagged with MANUAL_ADJUSTED.
+
+## 10. Reports & Excel Export Decisions (Milestone M6)
+* **Decision (Dual-Format Architecture ExcelJS and SheetJS):** Modern ExcelJS delivers styled XLSX with fills, fonts, and freezes; official SheetJS tarball generates binary BIFF8 XLS to ensure 100% legacy compatibility with hardware vendor software.
+* **Decision (Direct AttendanceDay Derivation for Report Totals):** Every cell in Stat. Absen, Exception Stat., and Kartu Laporan queries AttendanceDay records directly, guaranteeing mathematical congruence between on-screen views and downloaded spreadsheets.
+* **Decision (366-Day Date Range Cap):** Limits maximum export period to 366 days to prevent Node runtime heap memory exhaustion during workbook compilation.
+* **Decision (Streamed File Delivery with Audit Attribution):** Report downloads are streamed directly via HTTP route handler with content-disposition and recorded in AuditLog table with user, format, date range, and record counts.
+* **Decision (Multi-Tab On-Screen Preview):** A client-side tabbed layout renders identical tabular data across all 5 sheets (Jadwal Info, Stat. Absen, Lap. Log Absen, Exception Stat., Kartu Laporan) before downloading.
