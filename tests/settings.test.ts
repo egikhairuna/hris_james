@@ -78,6 +78,21 @@ describe("Settings Module & User Management", () => {
     expect(data.auditLogs[0].userName).toBe("Admin Utama");
   });
 
+  it("returns default fallback when database connection fails", async () => {
+    vi.mocked(prisma.setting.findMany).mockRejectedValueOnce(
+      new Error("P1001: Can't reach database server at localhost:5432")
+    );
+
+    const data = await getSettingsData();
+    expect(data.settings.timezone).toBe("Asia/Jakarta");
+    expect(data.settings.graceMinutes).toBe(0);
+    expect(data.settings.duplicateWindowSec).toBe(60);
+    expect(data.settings.overtimeEnabled).toBe(false);
+    expect(data.users).toEqual([]);
+    expect(data.auditLogs).toEqual([]);
+    expect(data.error).toContain("Koneksi ke database gagal");
+  });
+
   it("updates system settings and creates an audit record", async () => {
     vi.mocked(prisma.setting.upsert).mockResolvedValue({} as any);
     vi.mocked(prisma.auditLog.create).mockResolvedValue({} as any);

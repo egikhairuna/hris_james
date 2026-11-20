@@ -13,6 +13,7 @@ async function SettingsContent() {
       initialSettings={data.settings}
       initialUsers={data.users}
       initialAuditLogs={data.auditLogs}
+      initialError={data.error}
     />
   );
 }

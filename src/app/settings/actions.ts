@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { logger } from "@/lib/logger";
 import { hash } from "@node-rs/argon2";
 import { revalidatePath } from "next/cache";
 
@@ -34,64 +35,83 @@ export async function getSettingsData(): Promise<{
   settings: SystemSettingsState;
   users: UserItem[];
   auditLogs: AuditItem[];
+  error: string | null;
 }> {
-  const settingsRows = await prisma.setting.findMany();
-  const settingsMap = new Map<string, string>();
-  for (const s of settingsRows) {
-    settingsMap.set(s.key, s.value);
-  }
-
-  const settings: SystemSettingsState = {
-    timezone: settingsMap.get("system_timezone") ?? "Asia/Jakarta",
-    graceMinutes: parseInt(settingsMap.get("grace_minutes") ?? "0", 10),
-    duplicateWindowSec: parseInt(settingsMap.get("duplicate_window_sec") ?? "60", 10),
-    overtimeEnabled: settingsMap.get("overtime_enabled") === "true",
+  const defaultSettings: SystemSettingsState = {
+    timezone: "Asia/Jakarta",
+    graceMinutes: 0,
+    duplicateWindowSec: 60,
+    overtimeEnabled: false,
   };
 
-  const usersRaw = await prisma.user.findMany({
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      createdAt: true,
-    },
-    orderBy: { createdAt: "desc" },
-  });
-
-  const users: UserItem[] = usersRaw.map((u) => ({
-    id: u.id,
-    name: u.name,
-    email: u.email,
-    role: u.role as "ADMIN" | "HR" | "VIEWER",
-    createdAt: u.createdAt.toISOString(),
-  }));
-
-  const logsRaw = await prisma.auditLog.findMany({
-    take: 50,
-    orderBy: { occurredAt: "desc" },
-    include: {
-      user: {
+  try {
+    const [settingsRows, usersRaw, logsRaw] = await Promise.all([
+      prisma.setting.findMany(),
+      prisma.user.findMany({
         select: {
+          id: true,
           name: true,
           email: true,
+          role: true,
+          createdAt: true,
         },
-      },
-    },
-  });
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.auditLog.findMany({
+        take: 50,
+        orderBy: { occurredAt: "desc" },
+        include: {
+          user: {
+            select: {
+              name: true,
+              email: true,
+            },
+          },
+        },
+      }),
+    ]);
 
-  const auditLogs: AuditItem[] = logsRaw.map((l) => ({
-    id: l.id,
-    action: l.action,
-    entityType: l.entityType,
-    entityId: l.entityId,
-    userName: l.user?.name ?? null,
-    userEmail: l.user?.email ?? null,
-    details: l.details ? JSON.stringify(l.details) : null,
-    occurredAt: l.occurredAt.toISOString(),
-  }));
+    const settingsMap = new Map<string, string>();
+    for (const s of settingsRows) {
+      settingsMap.set(s.key, s.value);
+    }
 
-  return { settings, users, auditLogs };
+    const settings: SystemSettingsState = {
+      timezone: settingsMap.get("system_timezone") ?? "Asia/Jakarta",
+      graceMinutes: parseInt(settingsMap.get("grace_minutes") ?? "0", 10),
+      duplicateWindowSec: parseInt(settingsMap.get("duplicate_window_sec") ?? "60", 10),
+      overtimeEnabled: settingsMap.get("overtime_enabled") === "true",
+    };
+
+    const users: UserItem[] = usersRaw.map((u) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role as "ADMIN" | "HR" | "VIEWER",
+      createdAt: u.createdAt.toISOString(),
+    }));
+
+    const auditLogs: AuditItem[] = logsRaw.map((l) => ({
+      id: l.id,
+      action: l.action,
+      entityType: l.entityType,
+      entityId: l.entityId,
+      userName: l.user?.name ?? null,
+      userEmail: l.user?.email ?? null,
+      details: l.details ? JSON.stringify(l.details) : null,
+      occurredAt: l.occurredAt.toISOString(),
+    }));
+
+    return { settings, users, auditLogs, error: null };
+  } catch (err: unknown) {
+    logger.error({ err }, "Failed to fetch settings data from database");
+    return {
+      settings: defaultSettings,
+      users: [],
+      auditLogs: [],
+      error: "Koneksi ke database gagal atau belum diinisialisasi. Menampilkan pengaturan default sistem.",
+    };
+  }
 }
 
 export async function updateSystemSettings(data: {

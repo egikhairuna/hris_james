@@ -14,6 +14,7 @@ interface SettingsViewProps {
   initialSettings: SystemSettingsState;
   initialUsers: UserItem[];
   initialAuditLogs: AuditItem[];
+  initialError?: string | null;
 }
 
 type TabType = "general" | "users" | "audit";
@@ -22,6 +23,7 @@ export function SettingsView({
   initialSettings,
   initialUsers,
   initialAuditLogs,
+  initialError,
 }: SettingsViewProps) {
   const [activeTab, setActiveTab] = useState<TabType>("general");
   const [settings, setSettings] = useState<SystemSettingsState>(initialSettings);
@@ -97,6 +99,15 @@ export function SettingsView({
           {id.settings.pageSubtitle}
         </p>
       </div>
+
+      {initialError && (
+        <div
+          role="alert"
+          className="p-3 bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 rounded text-xs flex items-center justify-between"
+        >
+          <span>{initialError}</span>
+        </div>
+      )}
 
       <div className="flex border-b border-[var(--border)] gap-2 overflow-x-auto pb-1">
         <button
