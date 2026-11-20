@@ -1,28 +1,24 @@
-import { id } from "@/lib/i18n/id";
+import { Suspense } from "react";
+import { getDailyStatisticsData } from "./actions";
+import { StatisticsView, StatisticsSkeleton } from "./StatisticsView";
 
-export default function StatisticsPage() {
+// Page rendered with Next.js 16 Partial Prerendering (PPR)
+// Governing Rule: R-02 (no em dashes)
+
+interface StatisticsPageProps {
+  searchParams: Promise<{ date?: string }>;
+}
+
+async function StatisticsContent({ searchParams }: StatisticsPageProps) {
+  const resolvedParams = await searchParams;
+  const data = await getDailyStatisticsData(resolvedParams?.date);
+  return <StatisticsView initialData={data} />;
+}
+
+export default function StatisticsPage(props: StatisticsPageProps) {
   return (
-    <div className="space-y-6">
-      <div className="pb-4 border-b border-[var(--border)]">
-        <h1 className="text-xl font-bold text-[var(--foreground)] tracking-tight">
-          {id.nav.dailyStats}
-        </h1>
-        <p className="text-sm text-[var(--muted)] mt-0.5">
-          Statistik kehadiran, keterlambatan, pulang awal, dan tren kehadiran departemen.
-        </p>
-      </div>
-
-      <div className="p-8 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-center">
-        <div className="inline-flex px-2.5 py-1 text-xs font-semibold rounded bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-200">
-          Tahap Milestone M4
-        </div>
-        <h2 className="text-base font-semibold text-[var(--foreground)] mt-3">
-          Modul Statistik Harian
-        </h2>
-        <p className="text-xs text-[var(--muted)] max-w-md mx-auto mt-1">
-          Visualisasi data analitik kehadiran, rata-rata keterlambatan, dan daftar tidak lengkap akan aktif setelah engine kalkulasi selesai.
-        </p>
-      </div>
-    </div>
+    <Suspense fallback={<StatisticsSkeleton />}>
+      <StatisticsContent searchParams={props.searchParams} />
+    </Suspense>
   );
 }

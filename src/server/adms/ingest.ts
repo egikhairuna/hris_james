@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { parseAttlogPayload, parseUserInfoPayload, ParsedPunch, ParsedUserInfo } from "./parser";
 import { convertDeviceTimeToUtc, getBusinessDateStr } from "./date-utils";
+import { publishLiveEvent } from "../live/events";
 import { Device, DeviceStatus, EmployeeStatus, AttendanceStatus } from "@prisma/client";
 
 export interface IngestResult {
@@ -128,6 +129,16 @@ export class AdmsIngestService {
 
       inserted++;
       lastTapPerPin[record.pin] = punchTimeUtc.getTime();
+
+      // Publish live tap event to connected SSE clients
+      publishLiveEvent("TAP", {
+        pin: record.pin,
+        punchTime: punchTimeUtc.toISOString(),
+        deviceId,
+        sn,
+        rawStatus: record.rawStatus,
+        rawVerify: record.rawVerify,
+      });
 
       // If device is ACTIVE, ensure employee exists (auto-queue unknown PIN to PENDING)
       if (isDeviceActive) {

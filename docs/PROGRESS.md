@@ -1,8 +1,8 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** M3 (Shifts, Schedules, Holidays, Pure Rules Engine & Golden Test)
-* **Status:** COMPLETED (Awaiting user "continue" to begin Milestone M4)
+* **Milestone:** M4 (Live Board SSE, Daily Statistics & Devices Health)
+* **Status:** COMPLETED (Awaiting user "continue" to begin Milestone M5)
 
 ---
 
@@ -40,44 +40,45 @@
    - Historical punch backfill engine aggregating stored punches into `AttendanceDay` records on employee approval or merge.
    - "Menunggu ACC" Pending Employees Queue UI (`/employees/pending`) with selection toolbar, approve modal, merge modal, and ignore action under Partial Prerendering.
    - Delivery gate report `docs/delivery-gate-M2.md`.
-5. **Milestone M3 Execution (Completed):**
-   - **Pure Rules Engine (`src/server/attendance/engine.ts`):**
-     - Authored `computeAttendanceDay` as a pure, deterministic function with zero side effects.
-     - Table-driven calculation covering: normal on-time, late only, early leave only, both late and early on the same day, single punch before midpoint 13:30 (MASUK with no keluar: late counted, absent = 540 - late), single punch after midpoint 13:30 (KELUAR with no masuk: early leave counted, absent = 540 - early), zero punches (ABSENT, 540 min), cross-midnight shifts, holiday/libur, special leave codes (25 Cuti, 26 Keluar, Sakit, Izin), and manual adjustments overlay.
-     - Proved exact mathematical formula for `Jam Kerja Real`: `Normal Work (270h = 16200m) - Total Exception Minutes (Late + Early + Absent)`.
-   - **Golden Test Acceptance (`tests/golden.test.ts`, `scripts/import-reference.ts`):**
-     - Evaluated all 20 employees and 600 employee-days from `reference/1_StandardReport.xls`.
-     - Verified 100% exact match across all 20 employees with **0 mismatches** in late counts, late minutes, early leave counts, early leave minutes, real work durations, and present days.
-     - Target employee Marwan Sevanta 22090011: Late 9x (1031m), Early 12x (1070m), Real Work 148:01, Hari Absen 30/21. (100% Match)
-   - **Shift and Schedule Service (`src/server/attendance/schedule.ts`):**
-     - Default seed shift: Shift 1 (09:00 - 18:00, 540 min, 0 grace, 0 break).
-     - Employee attendance recomputation runner updating `attendance_day` records upon schedule changes.
-   - **Schedules Management UI (`/schedules`):**
-     - Shift manager (`ShiftManager.tsx`) with shift listing, add shift modal, and edit shift capabilities.
-     - Monthly schedule matrix (`ScheduleGrid.tsx`) reproducing Sheet 1 "Jadwal Info" with Indonesian day abbreviations (SIL, RAB, KAM, JUM, SAB, MIN, SEN), sticky PIN/Name columns for mobile, and quick cell assignment modal (Shift 1, 25 Cuti, 26 Keluar, Libur).
-     - Next.js 16 Partial Prerendering (PPR) using `<Suspense>` with animated loading skeleton (`SchedulesLoadingSkeleton`).
-   - **Automated Testing & Verification:**
-     - Expanded Vitest test suite to 43 passing tests across 8 test suites:
-       - `tests/antislop.test.ts` (1 test): 0 em dashes across all `src/` files.
-       - `tests/golden.test.ts` (2 tests): golden test on all 20 employees and target Marwan Sevanta 22090011.
-       - `tests/rules.test.ts` (11 tests): table-driven engine cases.
-       - `tests/parser.test.ts` (9 tests): fixture parsing, CRLF, error isolation.
-       - `tests/ingest.test.ts` (5 tests): idempotency, duplicate collapsing, clock drift, backfill.
-       - `tests/adms.test.ts` (10 tests): protocol responders, route handlers, UU PDP biometric discard.
-       - `tests/env.test.ts` (3 tests): environment schema.
-       - `tests/auth.test.ts` (2 tests): argon2id hashing.
-     - Next.js production build (`npm run build`) succeeded with 0 compilation errors across all 15 routes.
-     - Authored `docs/delivery-gate-M3.md` with measurable evidence.
+5. **Milestone M3 Execution (Completed & Committed):**
+   - **Pure Rules Engine (`src/server/attendance/engine.ts`):** Authored `computeAttendanceDay` as a pure, deterministic function covering normal on-time, late only, early leave only, both late and early, single punch before midpoint 13:30 (Masuk without Keluar), single punch after midpoint 13:30 (Keluar without Masuk), zero punches, holiday/libur, and special leave codes.
+   - **Golden Test Acceptance (`tests/golden.test.ts`):** Evaluated all 20 employees and 600 employee-days from `reference/1_StandardReport.xls` with 0 mismatches across late counts, late minutes, early leave counts, early leave minutes, real work durations, and present days.
+   - **Shift & Schedule Service (`src/server/attendance/schedule.ts`):** Seeded default Shift 1 (09:00 - 18:00, 540 min) and employee attendance recomputation runner.
+   - **Schedules Management UI (`/schedules`):** Shift manager (`ShiftManager.tsx`) and monthly schedule grid (`ScheduleGrid.tsx`) with Indonesian day abbreviations (SIL, RAB, KAM, JUM, SAB, MIN, SEN) under Partial Prerendering (`<Suspense>`).
+   - Delivery gate report `docs/delivery-gate-M3.md`.
+6. **Milestone M4 Execution (Completed):**
+   - **Live Event Broker (`src/server/live/events.ts`):** In-memory circular replay buffer for last 100 events, event publisher, listener subscription, and `Last-Event-ID` resume support.
+   - **Live Ingestion Hook (`src/server/adms/ingest.ts`):** Wired `publishLiveEvent("TAP", ...)` on successful punch ingestion to notify connected SSE clients in real-time.
+   - **SSE Stream Endpoint (`src/app/api/live/stream/route.ts`):** Real-time `text/event-stream` route handler with keep-alive ping interval (20s) and graceful client disconnection cleanup.
+   - **Live Board Server Action (`src/app/actions/live.ts`):** Parallel querying with `await connection()` for real-time counts (Sudah Masuk, Belum Masuk, Terlambat, Sudah Pulang, Belum Terjadwal), device health status, and recent 50 taps ledger with employee PIN name resolution.
+   - **Live Board Component (`src/app/LiveBoard.tsx`, `src/app/page.tsx`):**
+     - Connection status indicator (`Real-time Aktif` with emerald pulse, `Menghubungkan ulang...`, `Mode Polling`).
+     - Automated fallback to interval polling if EventSource encounters connection issues.
+     - Device health strip with clock drift warning (>5 min) and last seen status.
+     - 5-column live count grid with responsive mobile reflow (2 columns on 375px).
+     - Live tap ledger table with 200ms subtle opacity transition (`motion-safe:transition-opacity motion-safe:duration-200`) respecting `prefers-reduced-motion`.
+     - Honest empty state with descriptive Indonesian copy and loading skeleton for Partial Prerendering.
+   - **Daily Statistics Server Action (`src/app/statistics/actions.ts`):** Computes attendance rate percentage, average late minutes, total early leave, incomplete punches list ("Perlu Perhatian"), absent employees list, department breakdown, top 5 late employees leaderboard, and 30-day historical trend.
+   - **Daily Statistics View (`src/app/statistics/StatisticsView.tsx`, `src/app/statistics/page.tsx`):**
+     - Date picker with quick presets ("Hari Ini", "Sampel 01/09").
+     - 4 KPI metric summary cards.
+     - Pure accessible SVG 30-day trend chart with high contrast gridlines, gradients, and screen-reader data table fallback.
+     - Two-column detail tables for incomplete single-punches and absent employees.
+     - Department breakdown table and top late leaderboard.
+     - Partial Prerendering with animated loading skeleton (`StatisticsSkeleton`).
+   - **Automated Testing & Build Verification:**
+     - Expanded test suite to 49 passing tests across 10 test files (`tests/live.test.ts`, `tests/statistics.test.ts`, `tests/antislop.test.ts`).
+     - Production build (`npm run build`) succeeded with 0 errors across 17 routes.
+     - Delivery gate report `docs/delivery-gate-M4.md`.
 
 ---
 
 ## Next Item
-* **Milestone M4:** Live board (home page via SSE) + daily statistics + devices health.
-  - Real-time tap feed powered by SSE stream on `/api/live/stream`.
-  - Today's live count cards from real data: Sudah Masuk, Belum Masuk, Terlambat, Sudah Pulang, Belum Terjadwal/Libur.
-  - Connection state indicator (Live / Reconnecting / Offline) with SSE resume (`Last-Event-ID`).
-  - Device health strip with clock drift warning.
-  - Daily statistics page with date picker, department breakdowns, and accessible charts.
+* **Milestone M5:** Employees, attendance records, adjustments + audit log.
+  - Employees directory with search, department filter, status filter, and pagination.
+  - Employee detail view with schedule history, monthly calendar, and adjustments list.
+  - Attendance records per employee-day with raw punches viewer.
+  - Manual adjustments with mandatory reason and audit trail.
 
 ---
 
@@ -95,6 +96,11 @@
 11. **Real Work Derivation:** Real work duration is computed as `Normal Work - Total Exception Minutes (Late + Early Leave + Absent)`, matching the reference report across all 20 employees.
 12. **Manual Overtime Restriction:** Overtime is default OFF matching the sample report where late punches show 0:00 overtime without an approved manual record.
 13. **Matrix Weekday Notation:** Monthly schedule grid reproduces exact Indonesian day abbreviations (SIL, RAB, KAM, JUM, SAB, MIN, SEN) matching Sheet 1 of the standard report.
+14. **Circular Buffer Replay for SSE:** An in-memory circular buffer of 100 events allows EventSource clients to resume with `Last-Event-ID` without missing punches during network blips.
+15. **SSE Automatic Polling Fallback:** Client automatically falls back to interval polling if EventSource encounters repeated reconnection failures, ensuring high availability.
+16. **Clock Drift Threshold:** Machine time divergence exceeding 5 minutes relative to server time triggers an explicit warning badge to prevent inaccurate punch attribution.
+17. **Pure Accessible SVG Trend Chart:** Attendance trend chart is implemented in pure responsive SVG with ARIA description and screen-reader data table to guarantee accessibility in both themes without heavy charting libraries.
+18. **Request-time Rendering via `connection()`:** Live board and daily stats data loaders invoke `await connection()` to dynamically fetch real-time database state during Next.js 16 Partial Prerendering.
 
 ---
 

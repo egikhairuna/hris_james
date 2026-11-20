@@ -43,3 +43,10 @@
 * **Decision (Real Work Derivation):** Real work duration is computed as Normal Work minus Total Exception Minutes (Late + Early Leave + Absent), matching the reference report across all 20 employees.
 * **Decision (Manual Overtime Restriction):** Overtime is default OFF matching the sample report where late punches show 0:00 overtime without an approved manual record.
 * **Decision (Matrix Weekday Notation):** Monthly schedule grid reproduces exact Indonesian day abbreviations (SIL, RAB, KAM, JUM, SAB, MIN, SEN) matching Sheet 1 of the standard report.
+
+## 8. Live Board & Daily Statistics Decisions (Milestone M4)
+* **Decision (Circular Buffer Replay for SSE):** An in-memory circular buffer of 100 events allows EventSource clients to resume with Last-Event-ID without missing punches during network blips.
+* **Decision (SSE Automatic Polling Fallback):** Client automatically falls back to interval polling if EventSource encounters repeated reconnection failures, ensuring high availability.
+* **Decision (Clock Drift Threshold):** Machine time divergence exceeding 5 minutes relative to server time triggers an explicit warning badge to prevent inaccurate punch attribution.
+* **Decision (Pure Accessible SVG Trend Chart):** Attendance trend chart is implemented in pure responsive SVG with ARIA description and screen-reader data table to guarantee accessibility in both themes without heavy charting libraries.
+* **Decision (Request-time Rendering via connection()):** Live board and daily stats data loaders invoke await connection() to dynamically fetch real-time database state during Next.js 16 Partial Prerendering.
