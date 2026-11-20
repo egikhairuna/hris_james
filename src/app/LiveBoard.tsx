@@ -199,7 +199,6 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
 
   return (
     <div className="space-y-6">
-      {/* Page Header with Real-Time Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center gap-3">
@@ -207,7 +206,6 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
               {id.nav.liveBoard}
             </h1>
 
-            {/* Connection Indicator Badge */}
             <div
               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${
                 connectionStatus === "live"
@@ -263,7 +261,6 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
         </div>
       </div>
 
-      {/* Device Health Strip (Section 4.1) */}
       <section
         aria-label={id.live.terminalStatus}
         className="p-3.5 rounded-md border border-[var(--border)] bg-[var(--card-bg)]"
@@ -331,7 +328,6 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
         </div>
       </section>
 
-      {/* Today Counts Grid */}
       <section aria-label="Ringkasan Kehadiran Hari Ini">
         <h2 className="sr-only">Statistik Kehadiran Hari Ini</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -349,7 +345,6 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
         </div>
       </section>
 
-      {/* Live Tap Ledger & Event Stream */}
       <section
         aria-label={id.live.recentTapsTitle}
         className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"

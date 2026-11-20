@@ -141,7 +141,6 @@ export function RawRequestViewer({
 
                 {isExpanded && (
                   <div className="border-t border-[var(--border)] p-4 space-y-3 bg-[var(--background)] text-xs font-mono">
-                    {/* Query string */}
                     <div>
                       <span className="font-semibold text-[var(--foreground)] uppercase text-[10px] tracking-wider block mb-1">
                         {id.device.query}:
@@ -153,7 +152,6 @@ export function RawRequestViewer({
                       </pre>
                     </div>
 
-                    {/* Headers */}
                     <div>
                       <span className="font-semibold text-[var(--foreground)] uppercase text-[10px] tracking-wider block mb-1">
                         {id.device.headers}:
@@ -165,7 +163,6 @@ export function RawRequestViewer({
                       </pre>
                     </div>
 
-                    {/* Raw Body */}
                     <div>
                       <span className="font-semibold text-[var(--foreground)] uppercase text-[10px] tracking-wider block mb-1">
                         {id.device.rawBody}:

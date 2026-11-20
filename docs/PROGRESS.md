@@ -1,8 +1,8 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** M7 (Hardening: Settings, Security Review, A11y, 375px Responsive, Deployment Files, README)
-* **Status:** COMPLETED (Awaiting user "continue" to begin final Milestone M8)
+* **Milestone:** M8 (antislop-code Comment Cleanup & Final Delivery Gate)
+* **Status:** COMPLETED (ALL MILESTONES M0-M8 FINISHED)
 
 ---
 
@@ -97,11 +97,16 @@
      - Vitest suite expanded to **61 passing tests across 14 test files** (`tests/settings.test.ts` added).
      - Next.js production build succeeded with exit code 0 across all 19 routes with standalone output.
      - Delivery gate report `docs/delivery-gate-M7.md`.
+10. **Milestone M8 Execution (Completed):**
+    - **Code Comment Hygiene (`antislop-code`):** Audited all source files in `src/` against the antislop code comment checklist. Removed 130 lines of decorative separators (`// ------`), obvious labels, and redundant JSX comments across 19 files.
+    - **Scope Guardrail Held:** Only comments modified; zero executable logic, identifiers, formatting, or control flow altered.
+    - **Verification:** Vitest passed 61 of 61 tests across 14 suites; Next.js production build succeeded with 0 errors across all 19 routes; 0 em dashes verified by `tests/antislop.test.ts`.
+    - **Final Delivery Gate:** Full audit report documented in `docs/delivery-gate-M8.md`.
 
 ---
 
 ## Next Item
-* **Milestone M8 (FINAL):** antislop-code comment cleanup (comments only, zero code changes), and final comprehensive Delivery Gate.
+* **Project Status:** All milestones (M0 through M8) fully completed, verified, and delivered per `docs/master-prompt.md`. Ready for production deployment.
 
 ---
 

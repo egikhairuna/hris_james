@@ -77,7 +77,6 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
 
   return (
     <div className="space-y-6">
-      {/* Page Title & Operational Action */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <h1 className="text-xl font-bold text-[var(--foreground)] tracking-tight">
@@ -98,10 +97,8 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
         </div>
       </div>
 
-      {/* Filter and Search Toolbar */}
       <div className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {/* Search Box */}
           <div>
             <label htmlFor="emp-search" className="sr-only">
               {id.employees.searchPlaceholder}
@@ -116,7 +113,6 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
             />
           </div>
 
-          {/* Department Filter */}
           <div>
             <label htmlFor="dept-filter" className="sr-only">
               {id.employees.allDepartments}
@@ -136,7 +132,6 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
             </select>
           </div>
 
-          {/* Status Filter */}
           <div>
             <label htmlFor="status-filter" className="sr-only">
               {id.employees.allStatuses}
@@ -163,7 +158,6 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
         </div>
       </div>
 
-      {/* Employee List Table */}
       <section
         aria-label="Tabel Karyawan"
         className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"
@@ -249,7 +243,6 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
           </div>
         )}
 
-        {/* Pagination Bar */}
         {data.totalPages > 1 && (
           <div className="px-4 py-3 border-t border-[var(--border)] flex items-center justify-between text-xs">
             <span className="text-[var(--muted)]">

@@ -112,7 +112,6 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
 
   return (
     <div className="space-y-6">
-      {/* Back Link & Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <Link
@@ -142,7 +141,6 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
         </div>
       </div>
 
-      {/* Profile Overview Card */}
       <section
         aria-label="Profil Karyawan"
         className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)]"
@@ -179,7 +177,6 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
         </div>
       </section>
 
-      {/* Monthly Attendance Calendar */}
       <section
         aria-label={id.employees.attendanceCalendar}
         className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"
@@ -194,7 +191,6 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
             </p>
           </div>
 
-          {/* Month Selector Buttons */}
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -307,7 +303,6 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
         )}
       </section>
 
-      {/* Adjustments History (Audit Trail) */}
       <section
         aria-label={id.employees.adjustmentsHistory}
         className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"

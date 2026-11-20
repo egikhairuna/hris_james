@@ -29,12 +29,10 @@ async function SchedulesContent() {
         </div>
       )}
 
-      {/* Shifts CRUD Section */}
       <section aria-labelledby="shifts-heading">
         <ShiftManager shifts={shifts} />
       </section>
 
-      {/* Monthly Schedule Grid Section */}
       <section aria-labelledby="grid-heading" className="pt-4 border-t border-[var(--border)]">
         <ScheduleGrid
           employees={employees}
@@ -52,7 +50,6 @@ async function SchedulesContent() {
 export default function SchedulesPage() {
   return (
     <div className="space-y-8">
-      {/* Page Header (Static Shell) */}
       <div className="pb-4 border-b border-[var(--border)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -71,7 +68,6 @@ export default function SchedulesPage() {
         </div>
       </div>
 
-      {/* Dynamic Content Streamed via Suspense */}
       <Suspense fallback={<SchedulesLoadingSkeleton />}>
         <SchedulesContent />
       </Suspense>

@@ -172,7 +172,6 @@ function DeviceCard({ device }: { device: DeviceRow }) {
 
   return (
     <div className="border border-[var(--border)] rounded-md bg-[var(--card-bg)]">
-      {/* Summary row */}
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}
@@ -220,7 +219,6 @@ function DeviceCard({ device }: { device: DeviceRow }) {
         </div>
       </button>
 
-      {/* Expanded detail */}
       {expanded && (
         <div className="border-t border-[var(--border)] px-4 py-4 space-y-3">
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-2 text-xs">
@@ -284,7 +282,6 @@ function DeviceCard({ device }: { device: DeviceRow }) {
             </p>
           )}
 
-          {/* Actions */}
           <div className="flex flex-wrap gap-2 pt-1">
             {device.status === "PENDING" && (
               <button
@@ -370,7 +367,6 @@ export function DeviceList({
 
   return (
     <div className="space-y-3">
-      {/* Filter tabs */}
       <div className="flex gap-2">
         <button
           type="button"
@@ -401,7 +397,6 @@ export function DeviceList({
         </button>
       </div>
 
-      {/* Device cards */}
       {filtered.length === 0 ? (
         <p className="text-sm text-[var(--muted)] py-4 text-center">
           Tidak ada perangkat dengan filter ini.

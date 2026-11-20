@@ -28,7 +28,6 @@ export function Header({ onMenuToggle }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 md:px-8 border-b border-[var(--border)] bg-[var(--card-bg)]">
-      {/* Mobile Menu Trigger & Today Date */}
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -48,9 +47,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
         </div>
       </div>
 
-      {/* Right Controls: Status & Theme */}
       <div className="flex items-center gap-3">
-        {/* SSE Connection State Indicator */}
         <div
           className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300"
           title="Koneksi SSE Real-time"
@@ -59,7 +56,6 @@ export function Header({ onMenuToggle }: HeaderProps) {
           <span>Real-time Aktif</span>
         </div>
 
-        {/* User Role Badge */}
         <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-[var(--border)]">
           <div className="w-7 h-7 rounded-full bg-[var(--brand)] text-white text-xs font-bold flex items-center justify-center" aria-hidden="true">
             AD
@@ -70,7 +66,6 @@ export function Header({ onMenuToggle }: HeaderProps) {
           </div>
         </div>
 
-        {/* Theme Toggle */}
         <ThemeToggle />
       </div>
     </header>

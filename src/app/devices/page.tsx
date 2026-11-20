@@ -74,7 +74,6 @@ async function DevicesContent() {
 
   return (
     <div className="space-y-8">
-      {/* Global Error Banner */}
       {(devicesError || rawError || ingestError) && (
         <div
           className="p-4 rounded-md border border-rose-300 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-sm"
@@ -84,7 +83,6 @@ async function DevicesContent() {
         </div>
       )}
 
-      {/* Device Registry Section */}
       <section aria-labelledby="devices-heading" className="space-y-4">
         <div className="flex items-center justify-between">
           <h2
@@ -100,7 +98,6 @@ async function DevicesContent() {
         />
       </section>
 
-      {/* Raw Request Telemetry Section */}
       <section
         aria-labelledby="telemetry-heading"
         className="pt-4 border-t border-[var(--border)]"
@@ -111,7 +108,6 @@ async function DevicesContent() {
         />
       </section>
 
-      {/* Ingest Error Log Section */}
       <section
         aria-labelledby="errors-heading"
         className="pt-4 border-t border-[var(--border)]"
@@ -125,7 +121,6 @@ async function DevicesContent() {
 export default function DevicesPage() {
   return (
     <div className="space-y-8">
-      {/* Page Header (Static Shell) */}
       <div className="pb-4 border-b border-[var(--border)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -144,7 +139,6 @@ export default function DevicesPage() {
         </div>
       </div>
 
-      {/* Dynamic Content Streamed via Suspense */}
       <Suspense fallback={<DevicesLoadingSkeleton />}>
         <DevicesContent />
       </Suspense>

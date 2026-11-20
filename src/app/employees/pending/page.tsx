@@ -39,7 +39,6 @@ async function PendingContent() {
 export default function PendingEmployeesPage() {
   return (
     <div className="space-y-8">
-      {/* Page Header (Static Shell) */}
       <div className="pb-4 border-b border-[var(--border)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -58,7 +57,6 @@ export default function PendingEmployeesPage() {
         </div>
       </div>
 
-      {/* Dynamic Content Streamed via Suspense */}
       <Suspense fallback={<PendingLoadingSkeleton />}>
         <PendingContent />
       </Suspense>

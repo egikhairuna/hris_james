@@ -90,7 +90,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="pb-4 border-b border-[var(--border)]">
         <h1 className="text-xl font-bold text-[var(--foreground)] tracking-tight">
           {id.nav.reports}
@@ -100,7 +99,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
         </p>
       </div>
 
-      {/* Export Configuration Card (Section 6 Dialog) */}
       <section
         aria-label="Dialog Konfigurasi Ekspor"
         className="p-5 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-4"
@@ -129,7 +127,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-          {/* Start Date */}
           <div>
             <label htmlFor="exp-start" className="block font-semibold text-[var(--foreground)] mb-1">
               Tanggal Awal:
@@ -143,7 +140,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
             />
           </div>
 
-          {/* End Date */}
           <div>
             <label htmlFor="exp-end" className="block font-semibold text-[var(--foreground)] mb-1">
               Tanggal Akhir (Maks. 366 hari):
@@ -157,7 +153,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
             />
           </div>
 
-          {/* Department */}
           <div>
             <label htmlFor="exp-dept" className="block font-semibold text-[var(--foreground)] mb-1">
               Departemen:
@@ -177,7 +172,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
             </select>
           </div>
 
-          {/* Export Format */}
           <div>
             <label className="block font-semibold text-[var(--foreground)] mb-1">
               Format Berkas:
@@ -209,7 +203,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
           </div>
         </div>
 
-        {/* Sheet Selection Checkboxes */}
         <div className="pt-2">
           <span className="block text-xs font-semibold text-[var(--foreground)] mb-2">
             Lembar yang Disertakan:
@@ -263,7 +256,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
           </div>
         </div>
 
-        {/* Action Toolbar */}
         <div className="pt-3 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <button
             type="button"
@@ -287,7 +279,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
         </div>
       </section>
 
-      {/* On-Screen Preview Tabs Navigation */}
       <section
         aria-label="Pratinjau Lembar Laporan"
         className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden space-y-4"
@@ -322,9 +313,7 @@ export function ReportsView({ initialData }: ReportsViewProps) {
           </span>
         </div>
 
-        {/* Tab Content Display */}
         <div className="p-4 overflow-x-auto text-xs">
-          {/* Tab 1: Jadwal Info */}
           {activeTab === "jadwalInfo" && (
             <div className="space-y-2">
               <div className="font-semibold text-[var(--foreground)]">Laporan Jadwal ({dataset.dateRangeStr})</div>
@@ -360,7 +349,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
             </div>
           )}
 
-          {/* Tab 2: Stat. Absen */}
           {activeTab === "statAbsen" && (
             <div className="space-y-2">
               <div className="font-semibold text-[var(--foreground)]">Lap. Statistik Absensi ({dataset.dateRangeStr})</div>
@@ -415,7 +403,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
             </div>
           )}
 
-          {/* Tab 3: Lap. Log Absen */}
           {activeTab === "lapLogAbsen" && (
             <div className="space-y-4">
               <div className="font-semibold text-[var(--foreground)]">Lap. Detail Absensi ({dataset.dateRangeStr})</div>
@@ -441,7 +428,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
             </div>
           )}
 
-          {/* Tab 4: Exception Stat. */}
           {activeTab === "exceptionStat" && (
             <div className="space-y-2">
               <div className="font-semibold text-[var(--foreground)]">Exc. Lap. Statistik ({dataset.dateRangeStr})</div>
@@ -502,7 +488,6 @@ export function ReportsView({ initialData }: ReportsViewProps) {
             </div>
           )}
 
-          {/* Tab 5: Kartu Laporan */}
           {activeTab === "kartuLaporan" && (
             <div className="space-y-4">
               <div className="font-semibold text-[var(--foreground)]">Kartu Laporan Kehadiran Karyawan</div>

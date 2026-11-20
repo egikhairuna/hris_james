@@ -42,9 +42,7 @@ export async function buildExcelJsWorkbook(
   wb.creator = "Absensi HR System";
   wb.created = new Date();
 
-  // -------------------------------------------------------------
   // Sheet 1: Jadwal Info (Laporan Jadwal)
-  // -------------------------------------------------------------
   if (includedSheets.jadwalInfo) {
     const ws = wb.addWorksheet("Jadwal Info", {
       views: [{ state: "frozen", xSplit: 3, ySplit: 4 }],
@@ -122,9 +120,7 @@ export async function buildExcelJsWorkbook(
     }
   }
 
-  // -------------------------------------------------------------
   // Sheet 2: Stat. Absen (Lap. Statistik Absensi)
-  // -------------------------------------------------------------
   if (includedSheets.statAbsen) {
     const ws = wb.addWorksheet("Stat. Absen", {
       views: [{ state: "frozen", xSplit: 3, ySplit: 4 }],
@@ -248,9 +244,7 @@ export async function buildExcelJsWorkbook(
     }
   }
 
-  // -------------------------------------------------------------
   // Sheet 3: Lap. Log Absen (Lap. Detail Absensi)
-  // -------------------------------------------------------------
   if (includedSheets.lapLogAbsen) {
     const ws = wb.addWorksheet("Lap. Log Absen", {
       views: [{ state: "frozen", xSplit: 3, ySplit: 4 }],
@@ -310,9 +304,7 @@ export async function buildExcelJsWorkbook(
     }
   }
 
-  // -------------------------------------------------------------
   // Sheet 4: Exception Stat. (Exc. Lap. Statistik)
-  // -------------------------------------------------------------
   if (includedSheets.exceptionStat) {
     const ws = wb.addWorksheet("Exception Stat.");
 
@@ -416,9 +408,7 @@ export async function buildExcelJsWorkbook(
     }
   }
 
-  // -------------------------------------------------------------
   // Sheets 5..N: Kartu Laporan (3 employees per sheet)
-  // -------------------------------------------------------------
   if (includedSheets.kartuLaporan) {
     const chunkSize = 3;
     for (let i = 0; i < dataset.employees.length; i += chunkSize) {

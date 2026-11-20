@@ -89,7 +89,6 @@ export function SettingsView({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="pb-4 border-b border-[var(--border)]">
         <h1 className="text-xl font-bold text-[var(--foreground)] tracking-tight">
           {id.settings.pageTitle}
@@ -99,7 +98,6 @@ export function SettingsView({
         </p>
       </div>
 
-      {/* Tabs */}
       <div className="flex border-b border-[var(--border)] gap-2 overflow-x-auto pb-1">
         <button
           type="button"
@@ -136,7 +134,6 @@ export function SettingsView({
         </button>
       </div>
 
-      {/* Global alert banner */}
       {generalMessage && (
         <div
           role="alert"
@@ -157,7 +154,6 @@ export function SettingsView({
         </div>
       )}
 
-      {/* Tab 1: General Settings */}
       {activeTab === "general" && (
         <div className="p-6 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-6">
           <div>
@@ -171,7 +167,6 @@ export function SettingsView({
 
           <form onSubmit={handleSaveSettings} className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {/* Timezone */}
               <div className="space-y-1.5">
                 <label
                   htmlFor="setting-timezone"
@@ -194,7 +189,6 @@ export function SettingsView({
                 </p>
               </div>
 
-              {/* Grace Minutes */}
               <div className="space-y-1.5">
                 <label
                   htmlFor="setting-grace"
@@ -218,7 +212,6 @@ export function SettingsView({
                 </p>
               </div>
 
-              {/* Duplicate Window */}
               <div className="space-y-1.5">
                 <label
                   htmlFor="setting-duplicate"
@@ -245,7 +238,6 @@ export function SettingsView({
                 </p>
               </div>
 
-              {/* Overtime Toggle */}
               <div className="space-y-1.5">
                 <span className="block text-xs font-semibold text-[var(--foreground)]">
                   {id.settings.general.overtime}
@@ -282,7 +274,6 @@ export function SettingsView({
         </div>
       )}
 
-      {/* Tab 2: User Management */}
       {activeTab === "users" && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)]">
@@ -368,7 +359,6 @@ export function SettingsView({
         </div>
       )}
 
-      {/* Tab 3: Audit Trail Viewer */}
       {activeTab === "audit" && (
         <div className="space-y-4">
           <div className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)]">
@@ -438,7 +428,6 @@ export function SettingsView({
         </div>
       )}
 
-      {/* Add User Modal */}
       {userModalOpen && (
         <div
           role="dialog"

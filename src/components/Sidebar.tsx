@@ -109,7 +109,6 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   return (
     <>
-      {/* Mobile Backdrop */}
       {isOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/50 md:hidden"
@@ -118,7 +117,6 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         />
       )}
 
-      {/* Sidebar Container */}
       <aside
         id="app-sidebar"
         aria-label="Navigasi Utama"
@@ -126,7 +124,6 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* Brand Wordmark Header */}
         <div className="flex items-center justify-between h-16 px-5 border-b border-[var(--border)]">
           <Link
             href="/"
@@ -147,7 +144,6 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           </button>
         </div>
 
-        {/* Navigation Links */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const isActive = pathname === item.href;
@@ -179,7 +175,6 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           })}
         </nav>
 
-        {/* Footer Meta */}
         <div className="p-4 border-t border-[var(--border)] text-xs text-[var(--muted)]">
           <div className="flex items-center justify-between">
             <span>Zona Waktu:</span>

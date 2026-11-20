@@ -224,7 +224,6 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <h1 className="text-xl font-bold text-[var(--foreground)] tracking-tight">
@@ -245,10 +244,8 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
         </div>
       </div>
 
-      {/* Filter and Date Selector Toolbar */}
       <div className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {/* Date Picker */}
           <div>
             <label
               htmlFor="att-date-picker"
@@ -265,7 +262,6 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
             />
           </div>
 
-          {/* Department Filter */}
           <div>
             <label
               htmlFor="att-dept-filter"
@@ -288,7 +284,6 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
             </select>
           </div>
 
-          {/* Status Filter */}
           <div>
             <label
               htmlFor="att-status-filter"
@@ -311,7 +306,6 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
             </select>
           </div>
 
-          {/* Search Box */}
           <div>
             <label
               htmlFor="att-search"
@@ -330,7 +324,6 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
           </div>
         </div>
 
-        {/* Quick Date Presets */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs text-[var(--muted)]">
           <div className="flex items-center gap-1.5">
             <span>Preset Tanggal:</span>
@@ -367,7 +360,6 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
         </div>
       </div>
 
-      {/* Attendance Records Table */}
       <section
         aria-label="Tabel Data Kehadiran"
         className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"
@@ -507,7 +499,6 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
           </div>
         )}
 
-        {/* Pagination Bar */}
         {data.totalPages > 1 && (
           <div className="px-4 py-3 border-t border-[var(--border)] flex items-center justify-between text-xs">
             <span className="text-[var(--muted)]">
@@ -537,7 +528,6 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
         )}
       </section>
 
-      {/* Raw Punches Inspector Modal */}
       {rawPunchesModal.isOpen && (
         <div
           role="dialog"
@@ -619,7 +609,6 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
         </div>
       )}
 
-      {/* Manual Adjustment Modal */}
       {adjustmentModal.isOpen && adjustmentModal.record && (
         <div
           role="dialog"
@@ -658,7 +647,6 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
                 </div>
               )}
 
-              {/* Field to Adjust */}
               <div>
                 <label
                   htmlFor="adj-field"
@@ -688,7 +676,6 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
                 </select>
               </div>
 
-              {/* New Value */}
               <div>
                 <label
                   htmlFor="adj-new-value"
@@ -725,7 +712,6 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
                 )}
               </div>
 
-              {/* Mandatory Reason */}
               <div>
                 <label
                   htmlFor="adj-reason"

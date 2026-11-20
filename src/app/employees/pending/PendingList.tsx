@@ -391,7 +391,6 @@ export function PendingList({
 
   return (
     <div className="space-y-4">
-      {/* Bulk action toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-xs">
         <div className="flex items-center gap-3">
           <label className="flex items-center gap-2 cursor-pointer font-medium text-[var(--foreground)]">
@@ -431,7 +430,6 @@ export function PendingList({
         </div>
       )}
 
-      {/* Table of pending employees */}
       <div className="border border-[var(--border)] rounded-md bg-[var(--card-bg)] overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
           <thead>

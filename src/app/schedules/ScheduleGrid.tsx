@@ -94,7 +94,6 @@ export function ScheduleGrid({
 
   return (
     <div className="space-y-4">
-      {/* Header and Legend */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)]">
         <div>
           <h2 className="text-base font-semibold text-[var(--foreground)]">
@@ -109,11 +108,9 @@ export function ScheduleGrid({
         </div>
       </div>
 
-      {/* Grid Table */}
       <div className="border border-[var(--border)] rounded-md bg-[var(--card-bg)] overflow-x-auto shadow-sm">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
-            {/* Row 1: Weekday Abbreviations */}
             <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] text-[10px] font-semibold text-center">
               <th className="p-2 text-left sticky left-0 z-20 bg-[var(--background)] min-w-[70px]">
                 ID
@@ -132,7 +129,6 @@ export function ScheduleGrid({
                 </th>
               ))}
             </tr>
-            {/* Row 2: Day Numbers 1..N */}
             <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-[11px] font-bold text-center">
               <th className="p-2 text-left sticky left-0 z-20 bg-[var(--background)]"></th>
               <th className="p-2 text-left sticky left-[70px] z-20 bg-[var(--background)]"></th>
@@ -196,7 +192,6 @@ export function ScheduleGrid({
         </table>
       </div>
 
-      {/* Quick Cell Edit Modal */}
       {editingCell && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div

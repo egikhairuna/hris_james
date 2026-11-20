@@ -71,7 +71,6 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
 
   return (
     <div className="space-y-6">
-      {/* Header and Date Selector Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <h1 className="text-xl font-bold text-[var(--foreground)] tracking-tight">
@@ -82,7 +81,6 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
           </p>
         </div>
 
-        {/* Date Selector & Presets */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5">
             <label htmlFor="stats-date-picker" className="text-xs font-semibold text-[var(--foreground)]">
@@ -126,7 +124,6 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
         </div>
       )}
 
-      {/* Summary KPI Cards Grid */}
       <section aria-label="Ringkasan Indikator Kinerja">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)]">
@@ -185,7 +182,6 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
         </div>
       </section>
 
-      {/* 30-Day Trend Chart (Pure Accessible SVG) */}
       <section
         aria-label={id.statistics.trend30Days}
         className="p-5 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-4"
@@ -228,7 +224,6 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
                   </linearGradient>
                 </defs>
 
-                {/* Gridlines */}
                 {[0, 50, 100].map((val) => {
                   const y = chartHeight - paddingY - (val / 100) * usableHeight;
                   return (
@@ -254,7 +249,6 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
                   );
                 })}
 
-                {/* Area and Line */}
                 {areaD && <path d={areaD} fill="url(#trendGradient)" />}
                 {pathD && (
                   <path
@@ -267,7 +261,6 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
                   />
                 )}
 
-                {/* Data Points */}
                 {points.map((pt) => (
                   <g key={pt.date} className="group">
                     <circle
@@ -283,7 +276,6 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
                   </g>
                 ))}
 
-                {/* X Axis Labels (First, Middle, Last) */}
                 {points.length > 0 && (
                   <>
                     <text
@@ -315,7 +307,6 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
               </svg>
             </div>
 
-            {/* Screen-reader Accessible Data Table */}
             <table className="sr-only">
               <caption>Tabel data tingkat kehadiran 30 hari terakhir</caption>
               <thead>
@@ -341,9 +332,7 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
         )}
       </section>
 
-      {/* Two-Column Details: Incomplete Punches & Absent List */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Incomplete Punch List (Needs Attention) */}
         <section
           aria-label={id.statistics.incompleteList}
           className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"
@@ -408,7 +397,6 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
           )}
         </section>
 
-        {/* Absent List */}
         <section
           aria-label={id.statistics.absentList}
           className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"
@@ -464,9 +452,7 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
         </section>
       </div>
 
-      {/* Leaderboard: Top Late Employees & Department Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Top Late Leaderboard */}
         <section
           aria-label={id.statistics.topLate}
           className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"
@@ -524,7 +510,6 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
           )}
         </section>
 
-        {/* Department Breakdown */}
         <section
           aria-label={id.statistics.departmentBreakdown}
           className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"

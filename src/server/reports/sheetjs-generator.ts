@@ -27,9 +27,7 @@ export function buildSheetJsBiff8Buffer(
 ): Buffer {
   const wb = XLSX.utils.book_new();
 
-  // -------------------------------------------------------------
   // Sheet 1: Jadwal Info
-  // -------------------------------------------------------------
   if (includedSheets.jadwalInfo) {
     const rows: (string | number)[][] = [];
 
@@ -67,9 +65,7 @@ export function buildSheetJsBiff8Buffer(
     XLSX.utils.book_append_sheet(wb, ws, "Jadwal Info");
   }
 
-  // -------------------------------------------------------------
   // Sheet 2: Stat. Absen
-  // -------------------------------------------------------------
   if (includedSheets.statAbsen) {
     const rows: (string | number)[][] = [];
     rows.push(["Lap. Statistik Absensi"]);
@@ -180,9 +176,7 @@ export function buildSheetJsBiff8Buffer(
     XLSX.utils.book_append_sheet(wb, ws, "Stat. Absen");
   }
 
-  // -------------------------------------------------------------
   // Sheet 3: Lap. Log Absen
-  // -------------------------------------------------------------
   if (includedSheets.lapLogAbsen) {
     const rows: (string | number)[][] = [];
     rows.push(["Lap. Detail Absensi"]);
@@ -211,9 +205,7 @@ export function buildSheetJsBiff8Buffer(
     XLSX.utils.book_append_sheet(wb, ws, "Lap. Log Absen");
   }
 
-  // -------------------------------------------------------------
   // Sheet 4: Exception Stat.
-  // -------------------------------------------------------------
   if (includedSheets.exceptionStat) {
     const rows: (string | number)[][] = [];
     rows.push(["Exc. Lap. Statistik"]);
@@ -302,9 +294,7 @@ export function buildSheetJsBiff8Buffer(
     XLSX.utils.book_append_sheet(wb, ws, "Exception Stat.");
   }
 
-  // -------------------------------------------------------------
   // Sheets 5..N: Kartu Laporan (3 employees per sheet)
-  // -------------------------------------------------------------
   if (includedSheets.kartuLaporan) {
     const chunkSize = 3;
     for (let i = 0; i < dataset.employees.length; i += chunkSize) {
