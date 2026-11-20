@@ -27,7 +27,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 md:px-8 border-b border-[var(--border)] bg-[var(--card-bg)]">
+    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 md:px-6 border-b border-[var(--border)] bg-[var(--card-bg)]">
       <div className="flex items-center gap-3">
         <button
           type="button"
