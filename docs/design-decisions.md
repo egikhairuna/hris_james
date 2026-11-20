@@ -24,3 +24,9 @@
 * **Decision (Dials ENERGY 1 / RHYTHM 1 / MOTION 1):** Utility-first admin tool requires predictable rhythm, zero decorative motion, and calm, un-distracted focus.
 * **Decision (Real-time Tap Ingestion Motion):** 200ms opacity fade for incoming punches gives subtle visual confirmation without disrupting table scanning.
 * **Decision (Border Radius `rounded-md` 6px):** Deliberate structured radius provides modern polish while strictly avoiding toy-like pill shapes across inputs and cards.
+
+## 5. ADMS Protocol & Telemetry Decisions (Milestone M1)
+* **Decision (Biometric Payload Discard):** Biometric tables (FP/FACE/BIOPHOTO) are acknowledged with 200 OK and discarded to strictly comply with Indonesian personal data protection law (UU PDP).
+* **Decision (Resilient Capture Architecture):** ADMS capture service persists raw telemetry and falls back gracefully to protocol acknowledgments on DB transient failures so physical terminals never hang.
+* **Decision (PPR Streaming with Suspense):** Device registry and telemetry streams are wrapped in Suspense boundaries with loading skeletons to enable instant static shell delivery under Partial Prerendering.
+* **Decision (Monospace Telemetry Inspector):** Telemetry inspector formats query params, headers, and raw payload text in structured monospace blocks with expandable accordions for immediate debugging.

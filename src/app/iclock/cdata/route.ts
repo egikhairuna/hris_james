@@ -1,0 +1,88 @@
+// Device Endpoint: GET/POST /iclock/cdata
+// Governing Rule: R-02 (no em dashes)
+
+import { NextRequest } from "next/server";
+import { AdmsCaptureService } from "@/server/adms/capture";
+import { AdmsResponder } from "@/server/adms/responder";
+import { RawDeviceRequest } from "@/server/adms/types";
+
+function extractRequestData(req: NextRequest, rawBody: string | null): RawDeviceRequest {
+  const query: Record<string, string> = {};
+  req.nextUrl.searchParams.forEach((val, key) => {
+    query[key] = val;
+  });
+
+  const headers: Record<string, string> = {};
+  req.headers.forEach((val, key) => {
+    headers[key] = val;
+  });
+
+  const sourceIp =
+    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+    req.headers.get("x-real-ip") ||
+    "127.0.0.1";
+
+  return {
+    method: req.method,
+    path: req.nextUrl.pathname,
+    query,
+    headers,
+    rawBody,
+    sourceIp,
+    receivedAt: new Date(),
+  };
+}
+
+export async function GET(req: NextRequest) {
+  const rawReq = extractRequestData(req, null);
+  const sn = rawReq.query.SN || rawReq.query.sn || "UNKNOWN";
+
+  // Capture mode: store raw request telemetry
+  await AdmsCaptureService.captureRequest(rawReq);
+
+  // Return standard handshake options
+  const response = AdmsResponder.generateHandshakeResponse(sn);
+
+  return new Response(response.body, {
+    status: response.statusCode,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+    },
+  });
+}
+
+export async function POST(req: NextRequest) {
+  let rawBody: string | null = null;
+  try {
+    rawBody = await req.text();
+  } catch {
+    rawBody = null;
+  }
+
+  const rawReq = extractRequestData(req, rawBody);
+  const table = rawReq.query.table || "UNKNOWN";
+
+  // Capture mode: store raw request telemetry
+  await AdmsCaptureService.captureRequest(rawReq);
+
+  // If device uploads biometric templates (FP/FACE/BIOPHOTO), acknowledge and discard (UU PDP)
+  if (table === "FP" || table === "FACE" || table === "BIOPHOTO") {
+    // Safely acknowledged without storing templates
+    return new Response("OK\n", {
+      status: 200,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  // Return standard upload acknowledgement
+  const response = AdmsResponder.generateUploadAck();
+
+  return new Response(response.body, {
+    status: response.statusCode,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+    },
+  });
+}
