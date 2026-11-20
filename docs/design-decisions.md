@@ -50,3 +50,10 @@
 * **Decision (Clock Drift Threshold):** Machine time divergence exceeding 5 minutes relative to server time triggers an explicit warning badge to prevent inaccurate punch attribution.
 * **Decision (Pure Accessible SVG Trend Chart):** Attendance trend chart is implemented in pure responsive SVG with ARIA description and screen-reader data table to guarantee accessibility in both themes without heavy charting libraries.
 * **Decision (Request-time Rendering via connection()):** Live board and daily stats data loaders invoke await connection() to dynamically fetch real-time database state during Next.js 16 Partial Prerendering.
+
+## 9. Employees, Attendance Records & Audit Log Decisions (Milestone M5)
+* **Decision (Employee-PIN Punch Aggregation via groupBy):** Rather than creating artificial foreign keys between mutable employee records and raw immutable device punches, punches are aggregated dynamically by PIN, keeping physical telemetry decoupled from HR profile edits.
+* **Decision (Multi-Day Calendar Tabulation on Detail View):** The employee detail view tabulates all days of the month with Indonesian weekday codes (SIL, RAB, KAM, etc.) and attendance flags, mirroring the employee's physical report card (Kartu Laporan).
+* **Decision (Mandatory Operational Reason for Adjustments):** Any manual modification to firstIn, lastOut, or status requires a validated reason (min. 5 chars) written to both Adjustment and AuditLog tables per R-26 / R-31.
+* **Decision (PPR Streaming Shell for Dynamic Route /employees/[id]):** Wrapped the dynamic employee profile view in Suspense to satisfy Next.js 16 Partial Prerendering while streaming personalized calendar data.
+* **Decision (Audit Trail Immutability):** Adjusted attendance records retain both the original device timestamps in raw punches and the adjusted values in AttendanceDay flagged with MANUAL_ADJUSTED.

@@ -1,8 +1,8 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** M4 (Live Board SSE, Daily Statistics & Devices Health)
-* **Status:** COMPLETED (Awaiting user "continue" to begin Milestone M5)
+* **Milestone:** M5 (Employees, Attendance Records, Adjustments + Audit Log)
+* **Status:** COMPLETED (Awaiting user "continue" to begin Milestone M6)
 
 ---
 
@@ -46,39 +46,43 @@
    - **Shift & Schedule Service (`src/server/attendance/schedule.ts`):** Seeded default Shift 1 (09:00 - 18:00, 540 min) and employee attendance recomputation runner.
    - **Schedules Management UI (`/schedules`):** Shift manager (`ShiftManager.tsx`) and monthly schedule grid (`ScheduleGrid.tsx`) with Indonesian day abbreviations (SIL, RAB, KAM, JUM, SAB, MIN, SEN) under Partial Prerendering (`<Suspense>`).
    - Delivery gate report `docs/delivery-gate-M3.md`.
-6. **Milestone M4 Execution (Completed):**
+6. **Milestone M4 Execution (Completed & Committed):**
    - **Live Event Broker (`src/server/live/events.ts`):** In-memory circular replay buffer for last 100 events, event publisher, listener subscription, and `Last-Event-ID` resume support.
    - **Live Ingestion Hook (`src/server/adms/ingest.ts`):** Wired `publishLiveEvent("TAP", ...)` on successful punch ingestion to notify connected SSE clients in real-time.
    - **SSE Stream Endpoint (`src/app/api/live/stream/route.ts`):** Real-time `text/event-stream` route handler with keep-alive ping interval (20s) and graceful client disconnection cleanup.
-   - **Live Board Server Action (`src/app/actions/live.ts`):** Parallel querying with `await connection()` for real-time counts (Sudah Masuk, Belum Masuk, Terlambat, Sudah Pulang, Belum Terjadwal), device health status, and recent 50 taps ledger with employee PIN name resolution.
-   - **Live Board Component (`src/app/LiveBoard.tsx`, `src/app/page.tsx`):**
-     - Connection status indicator (`Real-time Aktif` with emerald pulse, `Menghubungkan ulang...`, `Mode Polling`).
-     - Automated fallback to interval polling if EventSource encounters connection issues.
-     - Device health strip with clock drift warning (>5 min) and last seen status.
-     - 5-column live count grid with responsive mobile reflow (2 columns on 375px).
-     - Live tap ledger table with 200ms subtle opacity transition (`motion-safe:transition-opacity motion-safe:duration-200`) respecting `prefers-reduced-motion`.
-     - Honest empty state with descriptive Indonesian copy and loading skeleton for Partial Prerendering.
-   - **Daily Statistics Server Action (`src/app/statistics/actions.ts`):** Computes attendance rate percentage, average late minutes, total early leave, incomplete punches list ("Perlu Perhatian"), absent employees list, department breakdown, top 5 late employees leaderboard, and 30-day historical trend.
-   - **Daily Statistics View (`src/app/statistics/StatisticsView.tsx`, `src/app/statistics/page.tsx`):**
-     - Date picker with quick presets ("Hari Ini", "Sampel 01/09").
-     - 4 KPI metric summary cards.
-     - Pure accessible SVG 30-day trend chart with high contrast gridlines, gradients, and screen-reader data table fallback.
-     - Two-column detail tables for incomplete single-punches and absent employees.
-     - Department breakdown table and top late leaderboard.
-     - Partial Prerendering with animated loading skeleton (`StatisticsSkeleton`).
+   - **Live Board Server Action (`src/app/actions/live.ts`):** Parallel querying with `await connection()` for real-time counts, device health status, and recent 50 taps ledger with employee PIN name resolution.
+   - **Live Board Component (`src/app/LiveBoard.tsx`, `src/app/page.tsx`):** Connection indicator, automated polling fallback, device health strip, 5-column live count grid, live tap ledger with 200ms opacity transition, and PPR loading skeleton.
+   - **Daily Statistics (`src/app/statistics/StatisticsView.tsx`, `src/app/statistics/page.tsx`, `src/app/statistics/actions.ts`):** Date picker, 4 KPI cards, pure accessible SVG 30-day trend chart with screen-reader table fallback, incomplete single-punches list, absent employees list, department breakdown, and top late leaderboard.
+   - Delivery gate report `docs/delivery-gate-M4.md`.
+7. **Milestone M5 Execution (Completed):**
+   - **Employee Directory (`src/app/employees/`):**
+     - Paginated employee table (`EmployeeList.tsx`, `actions.ts`) with search by PIN or name, department filter, status filter, and punch count aggregation via `groupBy`.
+     - Loading skeleton (`EmployeeListSkeleton`) and empty state with search reset under Partial Prerendering.
+   - **Employee Detail View (`src/app/employees/[id]/`):**
+     - Profile overview header card with join date, status, and department.
+     - Month navigation toolbar (September 2026 sample preset and current month).
+     - Full 30-day monthly attendance calendar tabulation (`EmployeeDetailView.tsx`) with Indonesian day abbreviations (SIL, RAB, KAM, etc.), shift codes, in/out timestamps, late/early minutes, real work duration, and status badges.
+     - Adjustments history ledger displaying all audited manual modifications.
+     - Loading skeleton (`EmployeeDetailSkeleton`) under Partial Prerendering.
+   - **Attendance Records (`src/app/attendance/`):**
+     - Paginated per employee-day records table (`AttendanceLedger.tsx`, `actions.ts`) with date selector, department filter, status filter, and name/PIN search.
+     - First in, last out, late minutes, early leave minutes, real work (H:MM), status badge, and flags.
+     - Raw punches inspector modal displaying exact physical terminal taps with timestamps, terminal name, and verification method.
+     - Manual adjustment modal with mandatory operational reason validation (min. 5 chars per R-26 / R-31), updating `AttendanceDay`, appending `MANUAL_ADJUSTED` flag, creating record in `Adjustment`, and logging to `AuditLog`.
+     - Loading skeleton (`AttendanceSkeleton`) under Partial Prerendering.
    - **Automated Testing & Build Verification:**
-     - Expanded test suite to 49 passing tests across 10 test files (`tests/live.test.ts`, `tests/statistics.test.ts`, `tests/antislop.test.ts`).
-     - Production build (`npm run build`) succeeded with 0 errors across 17 routes.
-     - Delivery gate report `docs/delivery-gate-M4.md`.
+     - Expanded test suite to **55 passing tests across 12 test suites** (`tests/employees.test.ts`, `tests/adjustments.test.ts`, `tests/antislop.test.ts`).
+     - Production build (`npm run build`) succeeded with 0 errors across all 18 routes.
+     - Delivery gate report `docs/delivery-gate-M5.md`.
 
 ---
 
 ## Next Item
-* **Milestone M5:** Employees, attendance records, adjustments + audit log.
-  - Employees directory with search, department filter, status filter, and pagination.
-  - Employee detail view with schedule history, monthly calendar, and adjustments list.
-  - Attendance records per employee-day with raw punches viewer.
-  - Manual adjustments with mandatory reason and audit trail.
+* **Milestone M6:** Reports and XLSX/XLS export matching the reference sample.
+  - Export dialog: date range (capped at 366 days), department filter, employee selection, sheet inclusion options.
+  - Multi-sheet Excel workbook generator (`ExcelJS` for XLSX and `SheetJS` biff8 for XLS) reproducing Sheet 1 "Jadwal Info", Sheet 2 "Stat. Absen", Sheet 3 "Lap. Log Absen", Sheet 4 "Exception Stat.", and Sheets 5..N "Kartu Laporan".
+  - On-screen preview matching exported numbers.
+  - Acceptance tests verifying generated file totals against `AttendanceDay`.
 
 ---
 
@@ -101,6 +105,11 @@
 16. **Clock Drift Threshold:** Machine time divergence exceeding 5 minutes relative to server time triggers an explicit warning badge to prevent inaccurate punch attribution.
 17. **Pure Accessible SVG Trend Chart:** Attendance trend chart is implemented in pure responsive SVG with ARIA description and screen-reader data table to guarantee accessibility in both themes without heavy charting libraries.
 18. **Request-time Rendering via `connection()`:** Live board and daily stats data loaders invoke `await connection()` to dynamically fetch real-time database state during Next.js 16 Partial Prerendering.
+19. **Employee-PIN Punch Aggregation via `groupBy`:** Rather than creating artificial foreign keys between mutable employee records and raw immutable device punches, punches are aggregated dynamically by PIN, keeping physical telemetry decoupled from HR profile edits.
+20. **Multi-Day Calendar Tabulation on Detail View:** The employee detail view tabulates all days of the month with Indonesian weekday codes (SIL, RAB, KAM, etc.) and attendance flags, mirroring the employee's physical report card (Kartu Laporan).
+21. **Mandatory Operational Reason for Adjustments:** Any manual modification to firstIn, lastOut, or status requires a validated reason (min. 5 chars) written to both Adjustment and AuditLog tables per R-26 / R-31.
+22. **PPR Streaming Shell for Dynamic Route `/employees/[id]`:** Wrapped the dynamic employee profile view in Suspense to satisfy Next.js 16 Partial Prerendering while streaming personalized calendar data.
+23. **Audit Trail Immutability:** Adjusted attendance records retain both the original device timestamps in raw punches and the adjusted values in `AttendanceDay` flagged with `MANUAL_ADJUSTED`.
 
 ---
 
