@@ -4,19 +4,83 @@ services:
     container_name: absensi-postgres
     restart: always
     environment:
-      POSTGRES_USER: absensi_user
-      POSTGRES_PASSWORD: absensi_password
-      POSTGRES_DB: absensi_db
+      POSTGRES_USER: ${POSTGRES_USER:-absensi_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-absensi_password}
+      POSTGRES_DB: ${POSTGRES_DB:-absensi_db}
     ports:
       - "5432:5432"
     volumes:
       - absensi_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U absensi_user -d absensi_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-absensi_user} -d ${POSTGRES_DB:-absensi_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: absensi-app
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-absensi_user}:${POSTGRES_PASSWORD:-absensi_password}@postgres:5432/${POSTGRES_DB:-absensi_db}?schema=public
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-supersecret-better-auth-key-change-in-production}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: absensi-caddy
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+  backup:
+    image: postgres:16-alpine
+    container_name: absensi-backup
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER:-absensi_user}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-absensi_password}
+      PGDATABASE: ${POSTGRES_DB:-absensi_db}
+      BACKUP_KEEP_DAYS: 30
+    volumes:
+      - absensi_backups:/backups
+      - ./scripts/backup.sh:/backup.sh:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "0 2 * * * /backup.sh >> /var/log/backup.log 2>&1" > /etc/crontabs/root
+        echo "Cron backup configured: runs nightly at 02:00"
+        crond -f -l 2
+
 volumes:
   absensi_pgdata:
+    driver: local
+  absensi_backups:
+    driver: local
+  caddy_data:
+    driver: local
+  caddy_config:
     driver: local

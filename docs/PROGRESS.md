@@ -1,8 +1,8 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** M6 (Reports and XLSX/XLS Export Matching Reference Standard Report)
-* **Status:** COMPLETED (Awaiting user "continue" to begin Milestone M7)
+* **Milestone:** M7 (Hardening: Settings, Security Review, A11y, 375px Responsive, Deployment Files, README)
+* **Status:** COMPLETED (Awaiting user "continue" to begin final Milestone M8)
 
 ---
 
@@ -72,11 +72,36 @@
      - Expanded test suite to **57 passing tests across 13 test files** (`tests/export.test.ts` verifying XLSX and BIFF8 XLS re-read totals match target employee Marwan Sevanta 22090011).
      - Production build (`npm run build`) succeeded with 0 errors across all 19 routes.
      - Delivery gate report `docs/delivery-gate-M6.md`.
+9. **Milestone M7 Execution (Completed):**
+   - **Settings Module (`src/app/settings/`):**
+     - Complete Indonesian localization dictionary for settings, users, and audit logs with 0 em dashes (`src/lib/i18n/id.ts`).
+     - Server actions (`src/app/settings/actions.ts`): `getSettingsData`, `updateSystemSettings`, and `createUserAccount` with input validation, argon2id password hashing, and `AuditLog` event recording.
+     - Loading skeleton with accessibility attributes (`aria-busy="true"`, `aria-label`) (`SettingsSkeleton.tsx`).
+     - Comprehensive tabbed settings view (`SettingsView.tsx`) featuring General Configuration (timezone, grace minutes, duplicate window, overtime switch), User Management table with "Tambah Pengguna" modal, and Audit Trail Viewer.
+     - Partial Prerendered page (`src/app/settings/page.tsx`) with dynamic streaming.
+   - **Security & Privacy Audit:**
+     - UU PDP Compliance: verified biometric payloads (`FP`, `FACE`, `BIOPHOTO`) are acknowledged with `OK` and discarded without DB storage.
+     - Password Security: Argon2id via `@node-rs/argon2`.
+     - Structured logging with Pino: passwords and sensitive data are never logged.
+   - **Accessibility & Responsive Pass:**
+     - Evaluated all color pairs with `contrast-check.py`; adjusted amber, rose, and sky status badges to ensure > 5:1 contrast across light and dark modes per R-25.
+     - Tested viewports from mobile (375px) to tablet (768px) and desktop (1440px) with responsive tables, form stacking, and dialogs.
+     - Explicit Empty, Loading, and Error states verified across all application routes.
+   - **Production Deployment Suite:**
+     - Multi-stage non-root `Dockerfile` using Node 22 Alpine, dedicated `nextjs` user (UID 1001), and Next.js standalone output.
+     - Production `docker-compose.yml` with services: `postgres` (healthchecked), `app` (Next.js standalone), `caddy` (reverse proxy with TLS & SSE streaming), and `backup` (nightly pg_dump with 30-day retention).
+     - `Caddyfile` with `flush_interval -1` for low-latency Server-Sent Events.
+     - Database automation scripts: `scripts/backup.sh` (compressed timestamped backup) and `scripts/restore.sh` (safe database restoration).
+     - Comprehensive `README.md` documenting architecture, DNS records, firewall ports, ZKTeco ADMS device setup, simulator testing, and DR procedures.
+   - **Verification:**
+     - Vitest suite expanded to **61 passing tests across 14 test files** (`tests/settings.test.ts` added).
+     - Next.js production build succeeded with exit code 0 across all 19 routes with standalone output.
+     - Delivery gate report `docs/delivery-gate-M7.md`.
 
 ---
 
 ## Next Item
-* **Milestone M7:** Hardening: security review, accessibility pass (`contrast-check.py` ratios), 375px/tablet/desktop responsive pass, empty/loading/error states, deployment files, README.
+* **Milestone M8 (FINAL):** antislop-code comment cleanup (comments only, zero code changes), and final comprehensive Delivery Gate.
 
 ---
 

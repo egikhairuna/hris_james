@@ -64,3 +64,11 @@
 * **Decision (366-Day Date Range Cap):** Limits maximum export period to 366 days to prevent Node runtime heap memory exhaustion during workbook compilation.
 * **Decision (Streamed File Delivery with Audit Attribution):** Report downloads are streamed directly via HTTP route handler with content-disposition and recorded in AuditLog table with user, format, date range, and record counts.
 * **Decision (Multi-Tab On-Screen Preview):** A client-side tabbed layout renders identical tabular data across all 5 sheets (Jadwal Info, Stat. Absen, Lap. Log Absen, Exception Stat., Kartu Laporan) before downloading.
+
+## 11. Hardening, Settings & Deployment Decisions (Milestone M7)
+* **Decision (Unified Settings & Audit Storage):** Stored system-level configurations (timezone, grace period, duplicate window, overtime toggle) in dedicated `Setting` key-value table and logged every update to `AuditLog`.
+* **Decision (Argon2id Hash for User Creation):** Utilized `@node-rs/argon2` for password hashing to enforce cryptographic resilience against GPU brute-force attacks while preserving compatibility with Better Auth.
+* **Decision (Non-Root Multi-Stage Dockerfile):** Isolated build dependencies in builder stage and copied Next.js standalone output to a minimal Alpine runner running under unprivileged user `nextjs` (UID 1001) for container security.
+* **Decision (Reverse Proxy with Caddy & Dedicated SSE Streaming):** Configured Caddy with `flush_interval -1` to guarantee unbuffered low-latency Server-Sent Events delivery on `/api/live/stream` while managing TLS certificates.
+* **Decision (Automated Nightly Backup Service with 30-Day Retention):** Embedded a lightweight PostgreSQL client cron container running `pg_dump` with gzip compression at 02:00 WIB and automated cleanup of snapshots older than 30 days.
+* **Decision (Color Contrast Ratio Elevation > 5:1 across All Themes):** Tuned amber, rose, and sky tokens in `globals.css` ensuring all status badges exceed 5:1 contrast against their backgrounds in both light and dark modes per R-25.

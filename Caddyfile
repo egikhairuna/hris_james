@@ -1,0 +1,22 @@
+# Caddyfile for Absensi Real-time Attendance
+# Handles HTTPS termination and routes traffic to the Next.js app container
+
+{$DOMAIN:localhost} {
+    encode gzip zstd
+
+    # Dedicated logging
+    log {
+        output stdout
+        format console
+    }
+
+    # Proxy all traffic (including /iclock/* ADMS protocol endpoints) to the app container
+    reverse_proxy app:3000 {
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+
+        # Enable streaming support for Server-Sent Events (/api/live/stream)
+        flush_interval -1
+    }
+}
