@@ -1,0 +1,180 @@
+// Shift and Schedule Service
+// Governing Rule: R-02 (no em dashes)
+
+import { prisma } from "@/lib/db";
+import { logger } from "@/lib/logger";
+import { computeAttendanceDay } from "./engine";
+import { ShiftConfig } from "./types";
+import { getBusinessDateStr } from "../adms/date-utils";
+
+export class AttendanceScheduleService {
+  /**
+   * Ensures default Shift 1 (09:00 to 18:00, 540 min) exists.
+   */
+  static async ensureDefaultShift(): Promise<ShiftConfig> {
+    const existing = await prisma.shift.findUnique({
+      where: { code: 1 },
+    });
+
+    if (existing) {
+      return {
+        id: existing.id,
+        code: existing.code,
+        name: existing.name,
+        startTime: existing.startTime,
+        endTime: existing.endTime,
+        workMinutes: existing.workMinutes,
+        graceMinutes: existing.graceMinutes,
+        breakMinutes: existing.breakDeductionMin,
+        crossesMidnight: existing.crossesMidnight,
+        color: existing.color || "#1E3A8A",
+      };
+    }
+
+    const created = await prisma.shift.create({
+      data: {
+        code: 1,
+        name: "Shift 1",
+        startTime: "09:00",
+        endTime: "18:00",
+        workMinutes: 540,
+        graceMinutes: 0,
+        breakDeductionMin: 0,
+        crossesMidnight: false,
+        color: "#1E3A8A",
+      },
+    });
+
+    logger.info({ id: created.id }, "Seeded default Shift 1 (09:00 - 18:00)");
+
+    return {
+      id: created.id,
+      code: created.code,
+      name: created.name,
+      startTime: created.startTime,
+      endTime: created.endTime,
+      workMinutes: created.workMinutes,
+      graceMinutes: created.graceMinutes,
+      breakMinutes: created.breakDeductionMin,
+      crossesMidnight: created.crossesMidnight,
+      color: created.color || "#1E3A8A",
+    };
+  }
+
+  /**
+   * Recomputes AttendanceDay records for a specific employee across a date range.
+   */
+  static async recomputeEmployeeDays(
+    employeeId: string,
+    dates: Date[],
+    timezone = "Asia/Jakarta"
+  ): Promise<number> {
+    const defaultShift = await this.ensureDefaultShift();
+
+    const employee = await prisma.employee.findUnique({
+      where: { id: employeeId },
+      include: {
+        scheduleAssignments: true,
+        adjustments: true,
+      },
+    });
+
+    if (!employee) {
+      throw new Error(`Employee ${employeeId} not found`);
+    }
+
+    // Retrieve all punches for this employee PIN
+    const punches = await prisma.punch.findMany({
+      where: { pin: employee.pin },
+      orderBy: { punchTime: "asc" },
+    });
+
+    // Group punches by business date string ("YYYY-MM-DD")
+    const punchesByDate: Record<string, Date[]> = {};
+    for (const p of punches) {
+      const dStr = getBusinessDateStr(p.punchTime, timezone);
+      if (!punchesByDate[dStr]) {
+        punchesByDate[dStr] = [];
+      }
+      punchesByDate[dStr].push(p.punchTime);
+    }
+
+    let computedCount = 0;
+
+    for (const targetDate of dates) {
+      const dateStr = getBusinessDateStr(targetDate, timezone);
+      const dayPunches = punchesByDate[dateStr] || [];
+
+      // Find schedule assignment for this date
+      const assignment = employee.scheduleAssignments.find(
+        (a) => getBusinessDateStr(a.date, timezone) === dateStr
+      );
+
+      // Default to Shift 1 if no explicit schedule assignment (matching sample report)
+      const scheduleCode = assignment ? (assignment.specialCode !== null ? assignment.specialCode : 1) : 1;
+
+      // Find adjustments for this date
+      const dayAdjustments = employee.adjustments
+        .filter((adj) => getBusinessDateStr(adj.date, timezone) === dateStr)
+        .map((adj) => ({
+          field: adj.field,
+          value: adj.newValue,
+          reason: adj.reason,
+        }));
+
+      const computed = computeAttendanceDay({
+        employeeId,
+        dateStr,
+        punches: dayPunches,
+        shift: defaultShift,
+        scheduleCode,
+        adjustments: dayAdjustments,
+        settings: { appTimezone: timezone },
+      });
+
+      const dateUtcZero = new Date(`${dateStr}T00:00:00.000Z`);
+
+      await prisma.attendanceDay.upsert({
+        where: {
+          employeeId_date: {
+            employeeId,
+            date: dateUtcZero,
+          },
+        },
+        create: {
+          employeeId,
+          date: dateUtcZero,
+          shiftSnapshot: computed.shiftSnapshot as any,
+          firstIn: computed.firstIn,
+          lastOut: computed.lastOut,
+          lateMin: computed.lateMin,
+          earlyLeaveMin: computed.earlyLeaveMin,
+          absentMin: computed.absentMin,
+          workedMin: computed.workedMin,
+          overtimeMin: computed.overtimeMin,
+          status: computed.status,
+          flags: computed.flags,
+          rawPunchCount: dayPunches.length,
+        },
+        update: {
+          shiftSnapshot: computed.shiftSnapshot as any,
+          firstIn: computed.firstIn,
+          lastOut: computed.lastOut,
+          lateMin: computed.lateMin,
+          earlyLeaveMin: computed.earlyLeaveMin,
+          absentMin: computed.absentMin,
+          workedMin: computed.workedMin,
+          overtimeMin: computed.overtimeMin,
+          status: computed.status,
+          flags: computed.flags,
+          rawPunchCount: dayPunches.length,
+          computedAt: new Date(),
+        },
+      });
+
+      computedCount++;
+    }
+
+    return computedCount;
+  }
+}

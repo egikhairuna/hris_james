@@ -122,6 +122,28 @@ export const id = {
     mergeHint:
       "Semua ketukan absen dari PIN ini akan dialihkan ke karyawan terpilih.",
   },
+  schedules: {
+    pageTitle: "Jadwal & Shift",
+    pageSubtitle:
+      "Daftar shift kerja, jam masuk/keluar, dan matriks jadwal bulanan karyawan.",
+    shiftList: "Daftar Shift Kerja",
+    addShift: "Tambah Shift",
+    editShift: "Ubah Shift",
+    shiftCode: "Kode Shift",
+    shiftName: "Nama Shift",
+    startTime: "Jam Masuk",
+    endTime: "Jam Pulang",
+    workDuration: "Durasi Kerja",
+    graceMinutes: "Toleransi Keterlambatan",
+    crossesMidnight: "Melewati Tengah Malam",
+    monthlyGrid: "Matriks Jadwal Bulanan",
+    legend: "Shift Khusus: 25 Cuti, 26 Keluar, Kosong: Libur",
+    emptyShifts: "Belum ada shift kerja yang dibuat.",
+    saveShiftSuccess: "Shift berhasil disimpan.",
+    assignSuccess: "Jadwal berhasil diperbarui.",
+    minutes: "Menit",
+    monthNavigation: "Pilih Periode",
+  },
   states: {
     empty: "Belum ada rekaman data untuk periode ini.",
     loading: "Memuat data...",

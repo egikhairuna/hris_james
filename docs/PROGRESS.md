@@ -1,8 +1,8 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** M2 (Parser, Ingestion Pipeline, Idempotency, Pending-Enrollment Queue, Approval, Merge & Backfill)
-* **Status:** COMPLETED (Awaiting user "continue" to begin Milestone M3)
+* **Milestone:** M3 (Shifts, Schedules, Holidays, Pure Rules Engine & Golden Test)
+* **Status:** COMPLETED (Awaiting user "continue" to begin Milestone M4)
 
 ---
 
@@ -33,45 +33,51 @@
    - Device simulator script (`scripts/simulate-device.ts`) and test fixtures in `tests/fixtures/adms/`.
    - Device registry UI (`/devices`) with device list, pending filter, approval action, detail editor, user list command dispatcher, telemetry viewer, and ingest error viewer.
    - Delivery gate report `docs/delivery-gate-M1.md`.
-4. **Milestone M2 Execution (Completed):**
-   - **Resilient ADMS Parser (`src/server/adms/parser.ts`):**
-     - Parses tab-separated text lines from ATTLOG and USERINFO/OPERLOG payloads.
-     - Supports both standard positional columns and key-value formats.
-     - Resilient line-by-line parsing: handles CRLF, LF, trailing whitespace, and blank lines.
-     - Error isolation: corrupted/malformed lines are logged to `IngestError` without rejecting valid punches in the batch.
-   - **Timezone & Date Utilities (`src/server/adms/date-utils.ts`):**
-     - Accurately converts device timestamp strings (`YYYY-MM-DD HH:MM:SS`) to UTC Dates using the device's configured timezone (default: `Asia/Jakarta`, WIB, UTC+7).
-     - Formats UTC dates to business date strings (`YYYY-MM-DD`) with midnight boundary protection.
-   - **Idempotent Ingestion Pipeline (`src/server/adms/ingest.ts`):**
-     - Idempotent punch storage enforced by unique constraint `(deviceId, pin, punchTime)`.
-     - 60-second duplicate tap collapsing for identical PINs.
-     - Clock drift detection (> 5 minutes difference between punch time and receive time).
-     - Automatic enrollment of unknown PINs into `Employee` with `PENDING` status for administrator review.
-     - Historical attendance backfill engine aggregating stored punches into `AttendanceDay` records upon employee approval or merge.
-   - **Push Endpoint Integration (`src/app/iclock/cdata/route.ts`):**
-     - Integrated `POST /iclock/cdata` to stream ATTLOG and USERINFO payloads directly through the ingestion service with error safety.
-   - **"Menunggu ACC" Pending Employee Queue (`/employees/pending`):**
-     - Server actions in `actions.ts` covering data fetching, approval, merge, ignore, and bulk approval.
-     - Client component `PendingList.tsx` with selection toolbar, approve modal (name, department, join date), merge modal (PIN re-attribution), and ignore action.
-     - Partial Prerender (PPR) architecture using `<Suspense>` with animated loading skeleton (`PendingLoadingSkeleton`).
+4. **Milestone M2 Execution (Completed & Committed):**
+   - Resilient ADMS parser (`src/server/adms/parser.ts`) handling ATTLOG and USERINFO/OPERLOG payloads, CRLF, LF, trailing whitespace, and isolating malformed lines into `IngestError`.
+   - Timezone & date utilities (`src/server/adms/date-utils.ts`) converting device local times to UTC dates and business date strings in configurable timezone (`Asia/Jakarta`, UTC+7).
+   - Idempotent ingestion pipeline (`src/server/adms/ingest.ts`) with unique constraint `(deviceId, pin, punchTime)`, 60-second duplicate tap collapsing, clock drift detection (> 5 minutes), and automatic unknown PIN enrollment into `Employee` with `PENDING` status.
+   - Historical punch backfill engine aggregating stored punches into `AttendanceDay` records on employee approval or merge.
+   - "Menunggu ACC" Pending Employees Queue UI (`/employees/pending`) with selection toolbar, approve modal, merge modal, and ignore action under Partial Prerendering.
+   - Delivery gate report `docs/delivery-gate-M2.md`.
+5. **Milestone M3 Execution (Completed):**
+   - **Pure Rules Engine (`src/server/attendance/engine.ts`):**
+     - Authored `computeAttendanceDay` as a pure, deterministic function with zero side effects.
+     - Table-driven calculation covering: normal on-time, late only, early leave only, both late and early on the same day, single punch before midpoint 13:30 (MASUK with no keluar: late counted, absent = 540 - late), single punch after midpoint 13:30 (KELUAR with no masuk: early leave counted, absent = 540 - early), zero punches (ABSENT, 540 min), cross-midnight shifts, holiday/libur, special leave codes (25 Cuti, 26 Keluar, Sakit, Izin), and manual adjustments overlay.
+     - Proved exact mathematical formula for `Jam Kerja Real`: `Normal Work (270h = 16200m) - Total Exception Minutes (Late + Early + Absent)`.
+   - **Golden Test Acceptance (`tests/golden.test.ts`, `scripts/import-reference.ts`):**
+     - Evaluated all 20 employees and 600 employee-days from `reference/1_StandardReport.xls`.
+     - Verified 100% exact match across all 20 employees with **0 mismatches** in late counts, late minutes, early leave counts, early leave minutes, real work durations, and present days.
+     - Target employee Marwan Sevanta 22090011: Late 9x (1031m), Early 12x (1070m), Real Work 148:01, Hari Absen 30/21. (100% Match)
+   - **Shift and Schedule Service (`src/server/attendance/schedule.ts`):**
+     - Default seed shift: Shift 1 (09:00 - 18:00, 540 min, 0 grace, 0 break).
+     - Employee attendance recomputation runner updating `attendance_day` records upon schedule changes.
+   - **Schedules Management UI (`/schedules`):**
+     - Shift manager (`ShiftManager.tsx`) with shift listing, add shift modal, and edit shift capabilities.
+     - Monthly schedule matrix (`ScheduleGrid.tsx`) reproducing Sheet 1 "Jadwal Info" with Indonesian day abbreviations (SIL, RAB, KAM, JUM, SAB, MIN, SEN), sticky PIN/Name columns for mobile, and quick cell assignment modal (Shift 1, 25 Cuti, 26 Keluar, Libur).
+     - Next.js 16 Partial Prerendering (PPR) using `<Suspense>` with animated loading skeleton (`SchedulesLoadingSkeleton`).
    - **Automated Testing & Verification:**
-     - Expanded Vitest test suite to 30 passing tests across 6 test suites:
+     - Expanded Vitest test suite to 43 passing tests across 8 test suites:
        - `tests/antislop.test.ts` (1 test): 0 em dashes across all `src/` files.
-       - `tests/parser.test.ts` (9 tests): fixture parsing, key-value formats, CRLF handling, error isolation, date conversions.
-       - `tests/ingest.test.ts` (5 tests): idempotency, duplicate collapsing, clock drift warning, unknown PIN enrollment, attendance backfill.
+       - `tests/golden.test.ts` (2 tests): golden test on all 20 employees and target Marwan Sevanta 22090011.
+       - `tests/rules.test.ts` (11 tests): table-driven engine cases.
+       - `tests/parser.test.ts` (9 tests): fixture parsing, CRLF, error isolation.
+       - `tests/ingest.test.ts` (5 tests): idempotency, duplicate collapsing, clock drift, backfill.
        - `tests/adms.test.ts` (10 tests): protocol responders, route handlers, UU PDP biometric discard.
-       - `tests/env.test.ts` (3 tests): environment schema and validation.
-       - `tests/auth.test.ts` (2 tests): argon2id password hashing and Better Auth instance.
+       - `tests/env.test.ts` (3 tests): environment schema.
+       - `tests/auth.test.ts` (2 tests): argon2id hashing.
      - Next.js production build (`npm run build`) succeeded with 0 compilation errors across all 15 routes.
-     - Authored `docs/delivery-gate-M2.md` with measurable evidence.
+     - Authored `docs/delivery-gate-M3.md` with measurable evidence.
 
 ---
 
 ## Next Item
-* **Milestone M3:** Shifts, schedules, holidays, rules engine + golden test against sample.
-  - Implement shift CRUD and monthly schedule assignments matching `reference/1_StandardReport.xls`.
-  - Pure deterministic `computeAttendanceDay` calculation engine (late minutes, early leave, worked minutes, absent minutes).
-  - Golden test script `scripts/import-reference.ts` verifying calculation output against all 20 employees in the sample report with mismatch table.
+* **Milestone M4:** Live board (home page via SSE) + daily statistics + devices health.
+  - Real-time tap feed powered by SSE stream on `/api/live/stream`.
+  - Today's live count cards from real data: Sudah Masuk, Belum Masuk, Terlambat, Sudah Pulang, Belum Terjadwal/Libur.
+  - Connection state indicator (Live / Reconnecting / Offline) with SSE resume (`Last-Event-ID`).
+  - Device health strip with clock drift warning.
+  - Daily statistics page with date picker, department breakdowns, and accessible charts.
 
 ---
 
@@ -84,8 +90,11 @@
 6. **Biometric Privacy (UU PDP):** Biometric payload tables (`FP`, `FACE`, `BIOPHOTO`) acknowledged with 200 OK and immediately discarded.
 7. **Line-by-Line Error Isolation:** Corrupted lines in ADMS payloads captured into `IngestError` without rejecting valid punches in the same batch.
 8. **Composite Deduplication:** `unique(deviceId, pin, punchTime)` and 60-second duplicate tap collapsing guarantee idempotent ingestion.
-9. **Automatic Pending Enrollment:** Unregistered PINs are enrolled with status `PENDING` so unverified taps never pollute official attendance records before HR approval.
-10. **Historical Punch Backfill:** Approving or merging a pending employee triggers an immediate punch rollup to create initial `AttendanceDay` records.
+9. **Pure Deterministic Calculation:** `computeAttendanceDay` implemented as a pure function with zero database side-effects, enabling instant replay and testing.
+10. **Shift Midpoint Classification:** Single punch days are partitioned at the shift midpoint (13:30) as Masuk without Keluar or Keluar without Masuk.
+11. **Real Work Derivation:** Real work duration is computed as `Normal Work - Total Exception Minutes (Late + Early Leave + Absent)`, matching the reference report across all 20 employees.
+12. **Manual Overtime Restriction:** Overtime is default OFF matching the sample report where late punches show 0:00 overtime without an approved manual record.
+13. **Matrix Weekday Notation:** Monthly schedule grid reproduces exact Indonesian day abbreviations (SIL, RAB, KAM, JUM, SAB, MIN, SEN) matching Sheet 1 of the standard report.
 
 ---
 

@@ -36,3 +36,10 @@
 * **Decision (Composite Deduplication Key):** Constraint unique(deviceId, pin, punchTime) combined with a 60-second duplicate tap window guarantees idempotent ingestion across terminal resends.
 * **Decision (Automatic Pending Enrollment):** Unregistered PINs are enrolled with status PENDING so unverified taps never pollute official attendance records before HR approval.
 * **Decision (Historical Punch Backfill):** Approving or merging a pending employee triggers an immediate punch rollup to create initial AttendanceDay records.
+
+## 7. Attendance Rules & Calculation Engine Decisions (Milestone M3)
+* **Decision (Pure Deterministic Calculation):** computeAttendanceDay is implemented as a pure function with zero database side-effects, enabling instant replay and testing.
+* **Decision (Shift Midpoint Classification):** Single punch days are partitioned at the shift midpoint (13:30) as Masuk without Keluar or Keluar without Masuk, matching physical device firmware.
+* **Decision (Real Work Derivation):** Real work duration is computed as Normal Work minus Total Exception Minutes (Late + Early Leave + Absent), matching the reference report across all 20 employees.
+* **Decision (Manual Overtime Restriction):** Overtime is default OFF matching the sample report where late punches show 0:00 overtime without an approved manual record.
+* **Decision (Matrix Weekday Notation):** Monthly schedule grid reproduces exact Indonesian day abbreviations (SIL, RAB, KAM, JUM, SAB, MIN, SEN) matching Sheet 1 of the standard report.
