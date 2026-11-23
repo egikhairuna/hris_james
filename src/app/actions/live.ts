@@ -1,7 +1,8 @@
 "use server";
 
-// Server Actions for Live Board
-// Queries real-time counts, device health status, and recent taps with graceful fallback.
+// Server Actions for Live Attendance Board
+// Queries real-time counts, device health status, and recent taps with employee avatars,
+// Nomor Induk, status chips, accurate KPIs from AttendanceDay, and date-based ledgering.
 // Governing Rule: R-02 (no em dashes)
 
 import { connection } from "next/server";
@@ -20,13 +21,31 @@ export interface LiveDeviceHealth {
   hasClockDrift: boolean;
 }
 
+export type LiveSegment =
+  | "ALL"
+  | "SUDAH_MASUK"
+  | "BELUM_MASUK"
+  | "TERLAMBAT"
+  | "SUDAH_PULANG"
+  | "BELUM_TERJADWAL";
+
 export interface LiveTapItem {
   id: string;
   pin: string;
+  employeeId?: string;
+  employeeNo?: string | null;
+  photoPath?: string | null;
+  photoUpdatedAt?: string | null;
   employeeName: string;
   punchTime: string;
   timeFormatted: string;
   punchType: "MASUK" | "KELUAR";
+  direction: "MASUK" | "KELUAR" | "AUTO";
+  statusChip: {
+    label: string;
+    tone: "emerald" | "amber" | "blue" | "slate";
+  };
+  segments: LiveSegment[];
   deviceSn: string;
   deviceName: string;
 }
@@ -45,7 +64,17 @@ export interface LiveBoardData {
   recentTaps: LiveTapItem[];
   pendingCount: number;
   dateStr: string;
+  isHistorical: boolean;
   error: string | null;
+}
+
+interface EmployeeLookup {
+  id: string;
+  pin: string;
+  employeeNo: string | null;
+  photoPath: string | null;
+  photoUpdatedAt: string | null;
+  name: string;
 }
 
 /**
@@ -54,6 +83,13 @@ export interface LiveBoardData {
 export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoardData> {
   await connection();
   await requireSession();
+
+  const timezone = "Asia/Jakarta";
+  const todayWib = getBusinessDateStr(new Date(), timezone);
+  const dateStr = targetDateStr && /^\d{4}-\d{2}-\d{2}$/.test(targetDateStr)
+    ? targetDateStr
+    : todayWib;
+  const isHistorical = dateStr !== todayWib;
 
   const fallbackData: LiveBoardData = {
     counts: {
@@ -66,115 +102,189 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
     devices: [],
     recentTaps: [],
     pendingCount: 0,
-    dateStr: targetDateStr || getBusinessDateStr(new Date(), "Asia/Jakarta"),
+    dateStr,
+    isHistorical,
     error: null,
   };
 
   try {
-    const timezone = "Asia/Jakarta";
-    const dateStr = targetDateStr || getBusinessDateStr(new Date(), timezone);
-    fallbackData.dateStr = dateStr;
-
     const startOfDayUtc = convertDeviceTimeToUtc(`${dateStr} 00:00:00`, timezone);
     const endOfDayUtc = convertDeviceTimeToUtc(`${dateStr} 23:59:59`, timezone);
 
-    // Run parallel queries across devices, punches, employees, and assignments
-    const [devices, pendingCount, recentPunches, dayPunches, activeEmployees, assignments] =
-      await Promise.all([
-        prisma.device.findMany({
-          orderBy: { createdAt: "asc" },
-          select: {
-            id: true,
-            sn: true,
-            name: true,
-            status: true,
-            lastSeenAt: true,
+    // Parallel queries
+    const [
+      devices,
+      pendingCount,
+      activeEmployees,
+      attendanceDayRows,
+      assignments,
+      punchesForLedger,
+    ] = await Promise.all([
+      prisma.device.findMany({
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          sn: true,
+          name: true,
+          status: true,
+          lastSeenAt: true,
+        },
+      }),
+      prisma.employee.count({
+        where: { status: "PENDING" },
+      }),
+      prisma.employee.findMany({
+        where: { status: "ACTIVE" },
+        select: {
+          id: true,
+          pin: true,
+          employeeNo: true,
+          photoPath: true,
+          photoUpdatedAt: true,
+          name: true,
+          pinAliases: {
+            select: { pin: true },
           },
-        }),
-        prisma.employee.count({
-          where: { status: "PENDING" },
-        }),
-        prisma.punch.findMany({
-          take: 50,
-          orderBy: { punchTime: "desc" },
-          select: {
-            id: true,
-            pin: true,
-            punchTime: true,
-            device: { select: { sn: true, name: true } },
+        },
+      }),
+      prisma.attendanceDay.findMany({
+        where: {
+          date: {
+            gte: startOfDayUtc,
+            lte: endOfDayUtc,
           },
-        }),
-        prisma.punch.findMany({
-          where: {
-            punchTime: {
-              gte: startOfDayUtc,
-              lte: endOfDayUtc,
+        },
+        select: {
+          employeeId: true,
+          status: true,
+          firstIn: true,
+          lastOut: true,
+          lateMin: true,
+          earlyLeaveMin: true,
+        },
+      }),
+      prisma.scheduleAssignment.findMany({
+        where: {
+          date: new Date(`${dateStr}T00:00:00.000Z`),
+        },
+        select: {
+          employeeId: true,
+          shiftId: true,
+          specialCode: true,
+        },
+      }),
+      // Query punches for the ledger:
+      // If today, take latest 50 punches. If historical, take punches on that date.
+      isHistorical
+        ? prisma.punch.findMany({
+            where: {
+              punchTime: {
+                gte: startOfDayUtc,
+                lte: endOfDayUtc,
+              },
             },
-          },
-          orderBy: { punchTime: "asc" },
-          select: {
-            id: true,
-            pin: true,
-            punchTime: true,
-          },
-        }),
-        prisma.employee.findMany({
-          where: { status: "ACTIVE" },
-          select: {
-            id: true,
-            pin: true,
-            name: true,
-            pinAliases: {
-              select: { pin: true },
+            take: 100,
+            orderBy: { punchTime: "desc" },
+            select: {
+              id: true,
+              pin: true,
+              punchTime: true,
+              device: { select: { sn: true, name: true } },
             },
-          },
-        }),
-        prisma.scheduleAssignment.findMany({
-          where: {
-            date: new Date(`${dateStr}T00:00:00.000Z`),
-          },
-          select: {
-            employeeId: true,
-            shiftId: true,
-            specialCode: true,
-          },
-        }),
-      ]);
+          })
+        : prisma.punch.findMany({
+            take: 50,
+            orderBy: { punchTime: "desc" },
+            select: {
+              id: true,
+              pin: true,
+              punchTime: true,
+              device: { select: { sn: true, name: true } },
+            },
+          }),
+    ]);
 
-    // Build PIN to Employee Name lookup
-    const employeeMap = new Map<string, string>();
-    const employeeIdToPin = new Map<string, string>();
+    // Build PIN to Employee lookup
+    const pinToEmployee = new Map<string, EmployeeLookup>();
+    const empIdToEmployee = new Map<string, EmployeeLookup>();
+
     for (const emp of activeEmployees) {
-      employeeMap.set(emp.pin, emp.name);
-      employeeIdToPin.set(emp.id, emp.pin);
+      const lookup: EmployeeLookup = {
+        id: emp.id,
+        pin: emp.pin,
+        employeeNo: emp.employeeNo,
+        photoPath: emp.photoPath,
+        photoUpdatedAt: emp.photoUpdatedAt ? emp.photoUpdatedAt.toISOString() : null,
+        name: emp.name,
+      };
+      pinToEmployee.set(emp.pin, lookup);
+      empIdToEmployee.set(emp.id, lookup);
       for (const a of emp.pinAliases) {
-        employeeMap.set(a.pin, emp.name);
+        pinToEmployee.set(a.pin, lookup);
       }
     }
 
-    // Also fetch names for unknown PINs in recent punches if any
-    const unknownPins = recentPunches
+    // Lookup extra employees for any unknown PINs in the ledger
+    const missingPins = punchesForLedger
       .map((p) => p.pin)
-      .filter((pin) => !employeeMap.has(pin));
+      .filter((pin) => !pinToEmployee.has(pin));
 
-    if (unknownPins.length > 0) {
-      const uniqueUnknown = Array.from(new Set(unknownPins));
+    if (missingPins.length > 0) {
+      const uniqueMissing = Array.from(new Set(missingPins));
       const [extraEmps, extraAliases] = await Promise.all([
         prisma.employee.findMany({
-          where: { pin: { in: uniqueUnknown } },
-          select: { pin: true, name: true },
+          where: { pin: { in: uniqueMissing } },
+          select: {
+            id: true,
+            pin: true,
+            employeeNo: true,
+            photoPath: true,
+            photoUpdatedAt: true,
+            name: true,
+          },
         }),
         prisma.employeePinAlias.findMany({
-          where: { pin: { in: uniqueUnknown } },
-          include: { employee: { select: { name: true } } },
+          where: { pin: { in: uniqueMissing } },
+          include: {
+            employee: {
+              select: {
+                id: true,
+                pin: true,
+                employeeNo: true,
+                photoPath: true,
+                photoUpdatedAt: true,
+                name: true,
+              },
+            },
+          },
         }),
       ]);
-      for (const emp of extraEmps) {
-        employeeMap.set(emp.pin, emp.name);
+
+      for (const e of extraEmps) {
+        const lookup: EmployeeLookup = {
+          id: e.id,
+          pin: e.pin,
+          employeeNo: e.employeeNo,
+          photoPath: e.photoPath,
+          photoUpdatedAt: e.photoUpdatedAt ? e.photoUpdatedAt.toISOString() : null,
+          name: e.name,
+        };
+        pinToEmployee.set(e.pin, lookup);
       }
+
       for (const alias of extraAliases) {
-        if (alias.employee?.name) {
-          employeeMap.set(alias.pin, alias.employee.name);
+        if (alias.employee) {
+          const lookup: EmployeeLookup = {
+            id: alias.employee.id,
+            pin: alias.employee.pin,
+            employeeNo: alias.employee.employeeNo,
+            photoPath: alias.employee.photoPath,
+            photoUpdatedAt: alias.employee.photoUpdatedAt
+              ? alias.employee.photoUpdatedAt.toISOString()
+              : null,
+            name: alias.employee.name,
+          };
+          pinToEmployee.set(alias.pin, lookup);
         }
       }
     }
@@ -187,21 +297,20 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
           ? now - dev.lastSeenAt.getTime() <= 5 * 60 * 1000
           : false;
 
-        // Query device's latest punch
-        const lastPunch = await prisma.punch.findFirst({
-          where: { deviceId: dev.id },
-          orderBy: { punchTime: "desc" },
-          select: { punchTime: true },
-        });
-
-        // Check ingest errors for clock drift within last 24h
-        const driftError = await prisma.ingestError.findFirst({
-          where: {
-            deviceId: dev.id,
-            errorType: "CLOCK_DRIFT",
-            occurredAt: { gte: new Date(now - 24 * 60 * 60 * 1000) },
-          },
-        });
+        const [lastPunch, driftError] = await Promise.all([
+          prisma.punch.findFirst({
+            where: { deviceId: dev.id },
+            orderBy: { punchTime: "desc" },
+            select: { punchTime: true },
+          }),
+          prisma.ingestError.findFirst({
+            where: {
+              deviceId: dev.id,
+              errorType: "CLOCK_DRIFT",
+              occurredAt: { gte: new Date(now - 24 * 60 * 60 * 1000) },
+            },
+          }),
+        ]);
 
         return {
           sn: dev.sn,
@@ -215,103 +324,143 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
       })
     );
 
-    // 2. Format Recent Taps
-    const formattedRecentTaps: LiveTapItem[] = recentPunches.map((punch) => {
-      const punchDate = new Date(punch.punchTime);
-      const timeFormatter = new Intl.DateTimeFormat("id-ID", {
-        timeZone: timezone,
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      });
+    // 2. Map AttendanceDay rows by Employee ID
+    const attendanceMap = new Map(attendanceDayRows.map((ad) => [ad.employeeId, ad]));
+    const assignmentMap = new Map(assignments.map((a) => [a.employeeId, a]));
 
-      // Hour in Jakarta to classify Masuk vs Keluar
-      const hourFormatter = new Intl.DateTimeFormat("en-US", {
-        timeZone: timezone,
-        hour: "numeric",
-        hour12: false,
-      });
-      const hourNum = parseInt(hourFormatter.format(punchDate), 10);
-      const punchType = hourNum < 13 ? "MASUK" : "KELUAR";
-
-      return {
-        id: punch.id,
-        pin: punch.pin,
-        employeeName: employeeMap.get(punch.pin) || `Pegawai Baru (${punch.pin})`,
-        punchTime: punch.punchTime.toISOString(),
-        timeFormatted: timeFormatter.format(punchDate),
-        punchType,
-        deviceSn: punch.device.sn,
-        deviceName: punch.device.name,
-      };
-    });
-
-    // 3. Compute Live Counts for Today
-    // Group target day's punches by PIN
-    const punchesByPin = new Map<string, Date[]>();
-    for (const p of dayPunches) {
-      const list = punchesByPin.get(p.pin) || [];
-      list.push(new Date(p.punchTime));
-      punchesByPin.set(p.pin, list);
-    }
-
-    const assignmentByEmpId = new Map(assignments.map((a) => [a.employeeId, a]));
-
+    // 3. Compute accurate Live Stats KPIs from AttendanceDay
     let sudahMasuk = 0;
     let belumMasuk = 0;
     let terlambat = 0;
     let sudahPulang = 0;
     let belumTerjadwal = 0;
 
+    // Track employee segment membership
+    const employeeSegmentsMap = new Map<string, Set<LiveSegment>>();
+
     for (const emp of activeEmployees) {
-      const assignment = assignmentByEmpId.get(emp.id);
+      const segs = new Set<LiveSegment>(["ALL"]);
+      const att = attendanceMap.get(emp.id);
+      const assignment = assignmentMap.get(emp.id);
+
       const isOffOrLeave =
-        assignment &&
-        (assignment.specialCode === 25 ||
-          assignment.specialCode === 26 ||
-          assignment.shiftId === null);
+        (assignment &&
+          (assignment.specialCode === 25 ||
+            assignment.specialCode === 26 ||
+            assignment.shiftId === null)) ||
+        att?.status === "HOLIDAY" ||
+        att?.status === "LEAVE";
 
       if (isOffOrLeave) {
         belumTerjadwal++;
-        continue;
+        segs.add("BELUM_TERJADWAL");
+      } else if (att) {
+        const isPresentOrLogged =
+          Boolean(att.firstIn) ||
+          att.status === "PRESENT" ||
+          att.status === "LATE" ||
+          att.status === "EARLY_LEAVE" ||
+          att.status === "INCOMPLETE" ||
+          att.status === "LATE_AND_EARLY";
+
+        if (isPresentOrLogged) {
+          sudahMasuk++;
+          segs.add("SUDAH_MASUK");
+
+          if (att.lateMin > 0 || att.status === "LATE" || att.status === "LATE_AND_EARLY") {
+            terlambat++;
+            segs.add("TERLAMBAT");
+          }
+
+          if (Boolean(att.lastOut) || att.status === "EARLY_LEAVE") {
+            sudahPulang++;
+            segs.add("SUDAH_PULANG");
+          }
+        } else {
+          belumMasuk++;
+          segs.add("BELUM_MASUK");
+        }
+      } else {
+        belumMasuk++;
+        segs.add("BELUM_MASUK");
       }
 
-      const empPunches = punchesByPin.get(emp.pin);
-      if (!empPunches || empPunches.length === 0) {
-        belumMasuk++;
-      } else {
-        sudahMasuk++;
+      employeeSegmentsMap.set(emp.id, segs);
+      employeeSegmentsMap.set(emp.pin, segs);
+    }
 
-        // First punch
-        const firstPunch = empPunches[0];
-        const timeParts = new Intl.DateTimeFormat("en-US", {
-          timeZone: timezone,
-          hour: "numeric",
-          minute: "numeric",
-          hour12: false,
-        }).formatToParts(firstPunch);
+    // 4. Format Tap Ledger Items
+    const timeFormatter = new Intl.DateTimeFormat("id-ID", {
+      timeZone: timezone,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    });
 
-        const h = parseInt(timeParts.find((p) => p.type === "hour")?.value || "0", 10);
-        const m = parseInt(timeParts.find((p) => p.type === "minute")?.value || "0", 10);
-        const firstPunchMinutes = h * 60 + m;
+    const hourFormatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      hour: "numeric",
+      hour12: false,
+    });
 
-        // Shift 1 start is 09:00 = 540 minutes
-        if (firstPunchMinutes > 540) {
-          terlambat++;
-        }
+    const formattedRecentTaps: LiveTapItem[] = punchesForLedger.map((punch) => {
+      const punchDate = new Date(punch.punchTime);
+      const emp = pinToEmployee.get(punch.pin);
+      const hourNum = parseInt(hourFormatter.format(punchDate), 10);
+      const punchType = hourNum < 13 ? "MASUK" : "KELUAR";
 
-        // Sudah pulang if at least 2 punches or single punch >= 13:30 (810 minutes)
-        if (empPunches.length >= 2) {
-          sudahPulang++;
-        } else {
-          const loneMinutes = firstPunchMinutes;
-          if (loneMinutes >= 810) {
-            sudahPulang++;
+      // Determine status chip
+      let statusChip: LiveTapItem["statusChip"] = {
+        label: punchType === "MASUK" ? "Masuk" : "Keluar",
+        tone: punchType === "MASUK" ? "emerald" : "blue",
+      };
+
+      if (emp) {
+        const att = attendanceMap.get(emp.id);
+        if (att) {
+          if (att.lateMin > 0) {
+            statusChip = {
+              label: `Terlambat ${att.lateMin} mnt`,
+              tone: "amber",
+            };
+          } else if (att.status === "PRESENT" && punchType === "MASUK") {
+            statusChip = {
+              label: "Tepat Waktu",
+              tone: "emerald",
+            };
+          } else if (punchType === "KELUAR") {
+            statusChip = {
+              label: "Pulang",
+              tone: "blue",
+            };
           }
         }
       }
-    }
+
+      const defaultSegs: LiveSegment[] = ["ALL"];
+      const segs: LiveSegment[] = emp
+        ? Array.from(employeeSegmentsMap.get(emp.id) || defaultSegs)
+        : defaultSegs;
+
+      return {
+        id: punch.id,
+        pin: punch.pin,
+        employeeId: emp?.id,
+        employeeNo: emp?.employeeNo,
+        photoPath: emp?.photoPath,
+        photoUpdatedAt: emp?.photoUpdatedAt,
+        employeeName: emp?.name || `PIN ${punch.pin}`,
+        punchTime: punch.punchTime.toISOString(),
+        timeFormatted: timeFormatter.format(punchDate),
+        punchType,
+        direction: punchType,
+        statusChip,
+        segments: segs,
+        deviceSn: punch.device.sn,
+        deviceName: punch.device.name,
+      };
+    });
 
     return {
       counts: {
@@ -325,10 +474,11 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
       recentTaps: formattedRecentTaps,
       pendingCount,
       dateStr,
+      isHistorical,
       error: null,
     };
   } catch (err) {
-    logger.error({ err }, "Error fetching live board data");
+    logger.error({ err, dateStr }, "Error fetching live board data");
     return {
       ...fallbackData,
       error: "Gagal memuat data live board dari server.",

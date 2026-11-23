@@ -1,13 +1,21 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** F3 (Employees: Grid cards + List, Photos)
-* **Status:** COMPLETED (Gate delivery-gate-F3.md PASS; Waiting for user "continue" to proceed to F4)
+* **Milestone:** F4 (Live Board & Real-Time Polish)
+* **Status:** COMPLETED (Gate delivery-gate-F4.md PASS; Waiting for user "continue" to proceed to F5)
 
 ---
 
 ## Done Items
-1. **Milestone F3 Execution (Fix Pack: Employee Directory Grid & List, Photo Upload & Management):**
+1. **Milestone F4 Execution (Fix Pack: Live Board Responsive Polish, Historical Mode, SSE Resilience):**
+   - **Responsive Layout:** KPI cards adapt smoothly across viewports (1 column at 375px mobile, 2 at sm, 5 at lg+), eliminating horizontal overflow on small devices. Table is contained in an explicit horizontal scroll element.
+   - **Date Picker & Historical Mode:** Added date toolbar with quick presets (Hari Ini, Sep 2026). When viewing past dates, SSE stream is paused, connection badge reflects "Historis (Jeda)", and a prominent banner is rendered with a 1-click button to return to real-time mode.
+   - **Real-Time Tap Ledger Polish:** Taps display small square employee photo avatars (with initials fallback), employee name with detail link, quiet NIK, terminal name with SN, direction badge, timestamp, and status chip derived from `AttendanceDay`.
+   - **SSE Resilience & 4-State Badge:** Exponential backoff auto-reconnect (1s, 2s, 4s, 8s, 16s, up to 30s) passing `Last-Event-ID` to replay missed events from the 100-event circular replay buffer. Connection status badge renders 4 distinct states: "Terhubung (Real-time)", "Menghubungkan ulang...", "Terputus (Mode Polling)", and "Historis (Jeda)".
+   - **Audio / Visual Pulse Notifications:** Visual pulse highlights incoming taps with a gentle emerald fade over 2 seconds. Audio chime toggle button activates browser-native Web Audio API dual-tone chime (880Hz / 1174Hz sine wave, zero external asset dependencies), persisting preference in `localStorage`.
+   - **KPI Card Segment Filtering:** Calculates accurate counts from `AttendanceDay` and same-day punch rollups. Clicking any KPI card filters the tap ledger below to that segment with active visual ring and clear button.
+   - **Testing & Gates:** 101 tests passing across 20 test files; Next.js production build clean across all 22 routes. Delivery gate documented in `docs/delivery-gate-F4.md`.
+2. **Milestone F3 Execution (Fix Pack: Employee Directory Grid & List, Photo Upload & Management):**
    - **View Toggle & URL Synchronization:** Added Grid and List toggle on `/employees` (default Grid), persisting selection in `localStorage` (safeguarded in `try/catch`) and synchronizing with URL search query (`?view=grid|list&q=&dept=&status=&page=`).
    - **Card (Grid) Architecture:** Implemented card grid responsive across viewports (1 column at 375px compact horizontal card, 2 at sm, 3 at lg, 4 to 5 at 2xl). Features square photo area with initials avatar fallback in `DESIGN.md` palette (never stock or AI faces per R-22/R-23), name hierarchy, quiet NIK, department, status badge, formatted tenure (`X thn Y bln`), and real-time attendance chip from `AttendanceDay`. Documented R-14 exception in `docs/design-decisions.md`.
    - **Dense List Table:** Added compact table view inside horizontal scroll container with thumbnail avatar, NIK, name, department, status, tenure, today's chip, and actions.
