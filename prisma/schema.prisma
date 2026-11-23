@@ -319,10 +319,11 @@ model Adjustment {
   employeeId  String
   employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   date        DateTime @db.Date
-  field       String   // e.g. "firstIn", "lastOut", "status"
+  field       String   // e.g. "firstIn", "lastOut", "status", "shift"
   oldValue    String?
   newValue    String
-  reason      String   // Mandatory reason per R-26 / R-31
+  category    String?  @default("Lainnya") // e.g. "Koreksi Lupa Tap", "Tugas Luar Kantor", "Kesalahan Mesin", "Izin Khusus", "Lainnya"
+  reason      String   // Mandatory reason per R-26 / R-31 (min 10 chars)
   createdById String
   createdBy   User     @relation(fields: [createdById], references: [id])
   createdAt   DateTime @default(now()) @db.Timestamptz(6)

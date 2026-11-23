@@ -7,10 +7,14 @@ import { AttendanceLedger, AttendanceSkeleton } from "./AttendanceLedger";
 
 interface AttendancePageProps {
   searchParams: Promise<{
+    from?: string;
+    to?: string;
     date?: string;
+    q?: string;
+    search?: string;
+    dept?: string;
     departmentId?: string;
     status?: string;
-    search?: string;
     page?: string;
   }>;
 }
@@ -18,10 +22,12 @@ interface AttendancePageProps {
 async function AttendanceContent({ searchParams }: AttendancePageProps) {
   const resolved = await searchParams;
   const initialData = await getAttendanceRecordsData({
+    from: resolved?.from,
+    to: resolved?.to,
     date: resolved?.date,
-    departmentId: resolved?.departmentId,
+    departmentId: resolved?.dept || resolved?.departmentId,
     status: resolved?.status,
-    search: resolved?.search,
+    search: resolved?.q || resolved?.search,
     page: resolved?.page ? parseInt(resolved.page, 10) : 1,
   });
 

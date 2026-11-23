@@ -1,13 +1,20 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** F4 (Live Board & Real-Time Polish)
-* **Status:** COMPLETED (Gate delivery-gate-F4.md PASS; Waiting for user "continue" to proceed to F5)
+* **Milestone:** F5 (Attendance Ledger, Manual Adjustments, Audit Trail)
+* **Status:** COMPLETED (Gate delivery-gate-F5.md PASS; Waiting for user "continue" to proceed to F6)
 
 ---
 
 ## Done Items
-1. **Milestone F4 Execution (Fix Pack: Live Board Responsive Polish, Historical Mode, SSE Resilience):**
+1. **Milestone F5 Execution (Fix Pack: Attendance Ledger, Manual Adjustments, Audit Trail):**
+   - **Date Range & Presets:** Added date range filtering (`from` / `to`) to `/attendance` defaulting to the current month in WIB (`YYYY-MM-01` to today), with quick preset shortcuts (Hari Ini, 7 Hari Terakhir, Bulan Ini, Bulan Lalu, Sep 2026), and single-day mode (`from === to`). Preserves URL query parameters.
+   - **Rich Ledger Rows:** Table displays square thumbnail photos with initials fallback, NIK (`employeeNo`), employee name, date, shift name/code, check-in, check-out, late minutes, early leave minutes, real worked time, and status badges. Rows with adjustments display a "Disesuaikan" badge with hover tooltip detailing past changes.
+   - **Raw Punches Inspector Modal:** Built accessible modal per row showing physical ADMS punches: time in WIB, direction (MASUK / KELUAR), device name, device SN, and verification method.
+   - **Engine Recomputation & Manual Adjustments (ADMIN/HR):** Added `category` field to `Adjustment` model in Prisma. Allowed modifying check-in, check-out, shift, and status. Enforced minimum 10-character reason and standardized operational categories (Koreksi Lupa Tap, Tugas Luar Kantor, Kesalahan Mesin, Izin Khusus, Lainnya). Synthesizes punches and executes pure `computeAttendanceDay` engine to recalculate `lateMin`, `earlyLeaveMin`, `workedMin`, `absentMin`, and `status`. Persists records to both `Adjustment` and `AuditLog` with real `session.user.id`.
+   - **Audit Penyesuaian Tab:** Built accessible tab toggle displaying dedicated audit trail of manual adjustments: timestamp, employee name, field changes, category, full reason, and operator user/role attribution.
+   - **Testing & Gates:** 102 tests passing across 20 test files; Next.js production build clean across all 21 routes. Delivery gate documented in `docs/delivery-gate-F5.md`.
+2. **Milestone F4 Execution (Fix Pack: Live Board Responsive Polish, Historical Mode, SSE Resilience):**
    - **Responsive Layout:** KPI cards adapt smoothly across viewports (1 column at 375px mobile, 2 at sm, 5 at lg+), eliminating horizontal overflow on small devices. Table is contained in an explicit horizontal scroll element.
    - **Date Picker & Historical Mode:** Added date toolbar with quick presets (Hari Ini, Sep 2026). When viewing past dates, SSE stream is paused, connection badge reflects "Historis (Jeda)", and a prominent banner is rendered with a 1-click button to return to real-time mode.
    - **Real-Time Tap Ledger Polish:** Taps display small square employee photo avatars (with initials fallback), employee name with detail link, quiet NIK, terminal name with SN, direction badge, timestamp, and status chip derived from `AttendanceDay`.

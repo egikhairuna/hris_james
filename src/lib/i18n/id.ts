@@ -233,6 +233,8 @@ export const id = {
     adjustSuccess: "Penyesuaian kehadiran berhasil disimpan ke audit log.",
     allStatuses: "Semua Status",
     filterStatus: "Filter Status",
+    noData: "Belum Ada Catatan Kehadiran",
+    noDataHint: "Belum ada rekaman kehadiran untuk filter atau periode yang dipilih.",
   },
   settings: {
     pageTitle: "Pengaturan Sistem",
