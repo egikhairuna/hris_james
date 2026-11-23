@@ -8,6 +8,7 @@ import { connection } from "next/server";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { convertDeviceTimeToUtc, getBusinessDateStr } from "@/server/adms/date-utils";
+import { requireSession } from "@/lib/auth-guard";
 
 export interface LiveDeviceHealth {
   sn: string;
@@ -52,6 +53,7 @@ export interface LiveBoardData {
  */
 export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoardData> {
   await connection();
+  await requireSession();
 
   const fallbackData: LiveBoardData = {
     counts: {

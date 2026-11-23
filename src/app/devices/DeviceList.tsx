@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { id } from "@/lib/i18n/id";
 import { approveDevice, updateDevice, requestUserListFromDevice } from "./actions";
+import { useCurrentUser } from "@/lib/auth-client";
 
 type DeviceRow = {
   id: string;
@@ -143,6 +144,7 @@ function DeviceEditForm({
 }
 
 function DeviceCard({ device }: { device: DeviceRow }) {
+  const { isAdmin } = useCurrentUser();
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -282,37 +284,39 @@ function DeviceCard({ device }: { device: DeviceRow }) {
             </p>
           )}
 
-          <div className="flex flex-wrap gap-2 pt-1">
-            {device.status === "PENDING" && (
+          {isAdmin && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {device.status === "PENDING" && (
+                <button
+                  type="button"
+                  onClick={handleApprove}
+                  disabled={isPending}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[var(--status-emerald)] text-white hover:opacity-90 disabled:opacity-50"
+                >
+                  {id.device.approveDevice}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleApprove}
-                disabled={isPending}
-                className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[var(--status-emerald)] text-white hover:opacity-90 disabled:opacity-50"
+                onClick={() => setEditing(!editing)}
+                className="px-3 py-1.5 text-xs font-semibold rounded-md border border-[var(--border)] text-[var(--muted)] hover:text-[var(--foreground)]"
               >
-                {id.device.approveDevice}
+                {id.device.editDevice}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setEditing(!editing)}
-              className="px-3 py-1.5 text-xs font-semibold rounded-md border border-[var(--border)] text-[var(--muted)] hover:text-[var(--foreground)]"
-            >
-              {id.device.editDevice}
-            </button>
-            {device.status === "ACTIVE" && (
-              <button
-                type="button"
-                onClick={handleRequestUserList}
-                disabled={isPending}
-                className="px-3 py-1.5 text-xs font-semibold rounded-md border border-[var(--border)] text-[var(--status-sky)] hover:bg-[var(--status-sky-bg)]"
-              >
-                {id.device.requestUserList}
-              </button>
-            )}
-          </div>
+              {device.status === "ACTIVE" && (
+                <button
+                  type="button"
+                  onClick={handleRequestUserList}
+                  disabled={isPending}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-md border border-[var(--border)] text-[var(--status-sky)] hover:bg-[var(--status-sky-bg)]"
+                >
+                  {id.device.requestUserList}
+                </button>
+              )}
+            </div>
+          )}
 
-          {editing && (
+          {isAdmin && editing && (
             <DeviceEditForm
               device={device}
               onClose={() => setEditing(false)}

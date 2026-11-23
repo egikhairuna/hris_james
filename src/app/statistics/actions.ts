@@ -11,6 +11,7 @@ import { convertDeviceTimeToUtc, getBusinessDateStr } from "@/server/adms/date-u
 import { computeAttendanceDay } from "@/server/attendance/engine";
 import { ShiftConfig } from "@/server/attendance/types";
 import { AttendanceStatus } from "@prisma/client";
+import { requireSession } from "@/lib/auth-guard";
 
 export interface IncompleteItem {
   pin: string;
@@ -85,6 +86,7 @@ export async function getDailyStatisticsData(
   targetDateStr?: string
 ): Promise<DailyStatisticsData> {
   await connection();
+  await requireSession();
 
   const timezone = "Asia/Jakarta";
   const selectedDate = targetDateStr || getBusinessDateStr(new Date(), timezone);

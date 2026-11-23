@@ -3,10 +3,12 @@
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { AttendanceScheduleService } from "@/server/attendance/schedule";
-import { EmployeeStatus } from "@prisma/client";
+import { EmployeeStatus, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { requireSession, requireRole } from "@/lib/auth-guard";
 
 export async function getSchedulesData(year = 2026, month = 9) {
+  await requireSession();
   try {
     // Ensure default Shift 1 exists
     await AttendanceScheduleService.ensureDefaultShift();
@@ -104,6 +106,7 @@ export async function saveShift(data: {
   color?: string;
 }) {
   try {
+    await requireRole(UserRole.ADMIN, UserRole.HR);
     const codeNum = parseInt(String(data.code), 10);
 
     if (data.id) {
@@ -153,6 +156,7 @@ export async function assignScheduleCell(
   code: string // "1", "25", "26", or "" (Libur)
 ) {
   try {
+    await requireRole(UserRole.ADMIN, UserRole.HR);
     const targetDate = new Date(`${dateStr}T00:00:00.000Z`);
 
     if (!code || code === "LIBUR") {

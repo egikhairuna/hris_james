@@ -8,8 +8,9 @@ import { connection } from "next/server";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { convertDeviceTimeToUtc, getBusinessDateStr } from "@/server/adms/date-utils";
-import { AttendanceStatus } from "@prisma/client";
+import { AttendanceStatus, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { requireSession, requireRole } from "@/lib/auth-guard";
 
 export interface AttendanceRecordItem {
   id: string;
@@ -62,6 +63,7 @@ export async function getAttendanceRecordsData(params?: {
   pageSize?: number;
 }): Promise<AttendanceRecordsResult> {
   await connection();
+  await requireSession();
 
   const timezone = "Asia/Jakarta";
   const dateStr = params?.date || "2026-09-01";
@@ -180,6 +182,7 @@ export async function getRawPunchesForDay(
   dateStr: string
 ): Promise<{ punches: RawPunchItem[]; error: string | null }> {
   await connection();
+  await requireSession();
 
   const timezone = "Asia/Jakarta";
   try {
@@ -244,6 +247,7 @@ export async function createManualAdjustment(params: {
   reason: string;
 }): Promise<{ success: boolean; error: string | null }> {
   await connection();
+  const session = await requireRole(UserRole.ADMIN, UserRole.HR);
 
   const reason = params.reason.trim();
   if (reason.length < 5) {
@@ -260,18 +264,6 @@ export async function createManualAdjustment(params: {
 
     if (!currentRecord) {
       return { success: false, error: "Rekaman kehadiran tidak ditemukan." };
-    }
-
-    // Ensure system user exists for audit log attribution
-    let adminUser = await prisma.user.findFirst();
-    if (!adminUser) {
-      adminUser = await prisma.user.create({
-        data: {
-          name: "Administrator HR",
-          email: "admin@hris.local",
-          role: "ADMIN",
-        },
-      });
     }
 
     let oldValue: string | null = null;
@@ -341,14 +333,14 @@ export async function createManualAdjustment(params: {
         oldValue: oldValue ? String(oldValue) : null,
         newValue: params.newValue,
         reason,
-        createdById: adminUser.id,
+        createdById: session.user.id,
       },
     });
 
     // Create AuditLog entry
     await prisma.auditLog.create({
       data: {
-        userId: adminUser.id,
+        userId: session.user.id,
         action: "MANUAL_ADJUSTMENT",
         entityType: "AttendanceDay",
         entityId: params.attendanceDayId,

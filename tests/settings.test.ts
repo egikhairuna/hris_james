@@ -24,6 +24,21 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
+vi.mock("@/lib/auth-guard", () => ({
+  getCurrentSession: vi.fn().mockResolvedValue({
+    user: { id: "usr_1", name: "Admin Utama", email: "admin@perusahaan.co.id", role: "ADMIN" },
+    session: { id: "sess_1", userId: "usr_1" },
+  }),
+  requireSession: vi.fn().mockResolvedValue({
+    user: { id: "usr_1", name: "Admin Utama", email: "admin@perusahaan.co.id", role: "ADMIN" },
+    session: { id: "sess_1", userId: "usr_1" },
+  }),
+  requireRole: vi.fn().mockResolvedValue({
+    user: { id: "usr_1", name: "Admin Utama", email: "admin@perusahaan.co.id", role: "ADMIN" },
+    session: { id: "sess_1", userId: "usr_1" },
+  }),
+}));
+
 describe("Settings Module & User Management", () => {
   beforeEach(() => {
     vi.clearAllMocks();

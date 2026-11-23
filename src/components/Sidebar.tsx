@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { id } from "@/lib/i18n/id";
+import { useCurrentUser } from "@/lib/auth-client";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -11,8 +12,9 @@ interface SidebarProps {
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const { role: userRole } = useCurrentUser();
 
-  const navItems = [
+  const allNavItems = [
     {
       href: "/",
       label: id.nav.liveBoard,
@@ -106,6 +108,13 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       ),
     },
   ];
+
+  const navItems = allNavItems.filter((item) => {
+    if (item.href === "/settings") {
+      return userRole === "ADMIN";
+    }
+    return true;
+  });
 
   return (
     <>

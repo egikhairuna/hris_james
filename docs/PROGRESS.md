@@ -1,13 +1,21 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** M8 (antislop-code Comment Cleanup & Final Delivery Gate)
-* **Status:** COMPLETED (ALL MILESTONES M0-M8 FINISHED)
+* **Milestone:** F0 (Auth Enforcement & Role Matrix)
+* **Status:** COMPLETED (Gate delivery-gate-F0.md PASS; Waiting for user "continue" to proceed to F1)
 
 ---
 
 ## Done Items
-1. **Section 0 Requirements (Completed in M0):**
+1. **Milestone F0 Execution (Fix Pack: Auth Enforcement & Role Matrix):**
+   - **Verification:** Audited all external review findings; verified missing `/login`, missing `proxy.ts`, unauthenticated server actions/endpoints, and anonymous user creation vulnerabilities.
+   - **Authentication Pages:** Built accessible `/login` page and one-time `/setup` page (active only when 0 users exist) in Bahasa Indonesia per `DESIGN.md`.
+   - **Edge Proxy & Guards:** Added `src/proxy.ts` (Next.js 16 Edge proxy) redirecting unauthenticated visitors to `/login`, and layered server-side guards `requireSession()` / `requireRole()` across all server actions, SSE stream, and reports export.
+   - **Role Matrix Enforced:** Configured role hierarchy (`ADMIN`, `HR`, `VIEWER`). Blocked mutations and exports for `VIEWER` at server level and hid controls in UI.
+   - **Admin Bootstrap:** Built idempotent `npm run create-admin` script reading environment variables or prompting. Disabled public sign-up in Better Auth (`disableSignUp: true`).
+   - **Attribution & Security:** Replaced `prisma.user.findFirst()` and `admin@hris.local` hacks with real `session.user.id` in `Adjustment`, `AuditLog`, and export routes. Implemented login sliding-window rate limiting. Enforced 32+ character `BETTER_AUTH_SECRET` fail-fast validation.
+   - **Testing & Gates:** Added 19 new tests in `tests/auth-guard.test.ts` and `tests/auth-actions.test.ts`. 81 tests passing (100%), Next.js production build succeeded with 0 errors across all 21 routes. Delivery gate documented in `docs/delivery-gate-F0.md`.
+2. **Section 0 Requirements (Completed in M0):**
    - Initialized Git repository with strict `.gitignore` excluding `reference/` (which holds sensitive employee personal data).
    - Loaded antislop rules and announced session mode: `antislop active: during (session override)`.
    - Inspected all 11 sheets of `reference/1_StandardReport.xls` programmatically via script.

@@ -7,6 +7,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { id } from "@/lib/i18n/id";
+import { useCurrentUser } from "@/lib/auth-client";
 import {
   AttendanceRecordsResult,
   AttendanceRecordItem,
@@ -21,6 +22,7 @@ interface AttendanceLedgerProps {
 }
 
 export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
+  const { canMutate: canAdjust } = useCurrentUser();
   const [data, setData] = useState<AttendanceRecordsResult>(initialData);
   const [selectedDate, setSelectedDate] = useState<string>(initialData.date);
   const [selectedDept, setSelectedDept] = useState<string>("ALL");
@@ -482,14 +484,16 @@ export function AttendanceLedger({ initialData }: AttendanceLedgerProps) {
                         >
                           {id.attendanceRecords.rawPunches}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => openAdjustment(rec)}
-                          className="min-h-[32px] px-2 py-1 text-[11px] font-semibold rounded border border-[var(--brand)] text-[var(--brand)] hover:bg-[var(--brand)] hover:text-white transition-colors focus-visible:outline-2"
-                          title="Sesuaikan data jam atau status dengan audit log"
-                        >
-                          {id.attendanceRecords.adjust}
-                        </button>
+                        {canAdjust && (
+                          <button
+                            type="button"
+                            onClick={() => openAdjustment(rec)}
+                            className="min-h-[32px] px-2 py-1 text-[11px] font-semibold rounded border border-[var(--brand)] text-[var(--brand)] hover:bg-[var(--brand)] hover:text-white transition-colors focus-visible:outline-2"
+                            title="Sesuaikan data jam atau status dengan audit log"
+                          >
+                            {id.attendanceRecords.adjust}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

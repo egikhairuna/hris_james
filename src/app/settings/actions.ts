@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { hash } from "@node-rs/argon2";
 import { revalidatePath } from "next/cache";
+import { requireRole } from "@/lib/auth-guard";
+import { UserRole } from "@prisma/client";
 
 export interface SystemSettingsState {
   timezone: string;
@@ -37,6 +39,8 @@ export async function getSettingsData(): Promise<{
   auditLogs: AuditItem[];
   error: string | null;
 }> {
+  await requireRole(UserRole.ADMIN);
+
   const defaultSettings: SystemSettingsState = {
     timezone: "Asia/Jakarta",
     graceMinutes: 0,
@@ -121,6 +125,8 @@ export async function updateSystemSettings(data: {
   overtimeEnabled: boolean;
 }): Promise<{ success: boolean; error?: string }> {
   try {
+    const session = await requireRole(UserRole.ADMIN);
+
     const pairs: [string, string, string][] = [
       ["system_timezone", data.timezone, "Zona waktu default sistem"],
       ["grace_minutes", String(Math.max(0, data.graceMinutes)), "Toleransi keterlambatan dalam menit"],
@@ -138,6 +144,7 @@ export async function updateSystemSettings(data: {
 
     await prisma.auditLog.create({
       data: {
+        userId: session.user.id,
         action: "UPDATE_SETTINGS",
         entityType: "Setting",
         entityId: "system",
@@ -165,6 +172,8 @@ export async function createUserAccount(data: {
   password: string;
 }): Promise<{ success: boolean; error?: string }> {
   try {
+    const session = await requireRole(UserRole.ADMIN);
+
     const trimmedName = data.name.trim();
     const trimmedEmail = data.email.trim().toLowerCase();
 
@@ -204,6 +213,7 @@ export async function createUserAccount(data: {
 
     await prisma.auditLog.create({
       data: {
+        userId: session.user.id,
         action: "CREATE_USER",
         entityType: "User",
         entityId: user.id,

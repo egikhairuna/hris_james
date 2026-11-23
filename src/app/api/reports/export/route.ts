@@ -8,8 +8,26 @@ import { logger } from "@/lib/logger";
 import { fetchReportDataset } from "@/server/reports/data";
 import { buildExcelJsWorkbook } from "@/server/reports/exceljs-generator";
 import { buildSheetJsBiff8Buffer } from "@/server/reports/sheetjs-generator";
+import { getCurrentSession } from "@/lib/auth-guard";
+import { UserRole } from "@prisma/client";
 
 export async function GET(req: NextRequest) {
+  // Enforce session and authorization: ADMIN and HR can export; VIEWER cannot export personal data
+  const session = await getCurrentSession();
+  if (!session) {
+    return new Response(JSON.stringify({ error: "UNAUTHORIZED" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  if (session.user.role !== UserRole.ADMIN && session.user.role !== UserRole.HR) {
+    return new Response(JSON.stringify({ error: "FORBIDDEN: Peran Pengamat tidak diizinkan mengekspor data laporan." }), {
+      status: 403,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
   try {
     const searchParams = req.nextUrl.searchParams;
     const startDate = searchParams.get("startDate") || "2026-09-01";
@@ -67,10 +85,9 @@ export async function GET(req: NextRequest) {
 
     // Record AuditLog entry
     try {
-      const adminUser = await prisma.user.findFirst();
       await prisma.auditLog.create({
         data: {
-          userId: adminUser?.id,
+          userId: session.user.id,
           action: "EXPORT_REPORT",
           entityType: "Report",
           details: {

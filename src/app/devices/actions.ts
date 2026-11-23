@@ -3,10 +3,12 @@
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { AdmsCommandService } from "@/server/adms/command";
-import { DeviceStatus } from "@prisma/client";
+import { DeviceStatus, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { requireSession, requireRole } from "@/lib/auth-guard";
 
 export async function getDevicesData() {
+  await requireSession();
   try {
     const devices = await prisma.device.findMany({
       orderBy: { createdAt: "desc" },
@@ -31,6 +33,7 @@ export async function getDevicesData() {
 }
 
 export async function getRawRequests(limit = 50, snFilter?: string) {
+  await requireSession();
   try {
     const whereClause: { sn?: string } = {};
     if (snFilter && snFilter !== "ALL") {
@@ -52,6 +55,7 @@ export async function getRawRequests(limit = 50, snFilter?: string) {
 
 export async function approveDevice(deviceId: string) {
   try {
+    await requireRole(UserRole.ADMIN);
     const updated = await prisma.device.update({
       where: { id: deviceId },
       data: { status: DeviceStatus.ACTIVE },
@@ -61,9 +65,10 @@ export async function approveDevice(deviceId: string) {
     revalidatePath("/devices");
     revalidatePath("/");
     return { success: true, error: null };
-  } catch (err) {
+  } catch (err: unknown) {
+    const isAuthErr = err instanceof Error && (err.message.startsWith("UNAUTHORIZED") || err.message.startsWith("FORBIDDEN"));
     logger.error({ err, deviceId }, "Failed to approve device");
-    return { success: false, error: "Gagal menyetujui perangkat." };
+    return { success: false, error: isAuthErr ? (err as Error).message : "Gagal menyetujui perangkat." };
   }
 }
 
@@ -72,6 +77,7 @@ export async function updateDevice(
   formData: { name: string; timezone: string }
 ) {
   try {
+    await requireRole(UserRole.ADMIN);
     await prisma.device.update({
       where: { id: deviceId },
       data: {
@@ -83,25 +89,29 @@ export async function updateDevice(
     logger.info({ deviceId }, "Updated device details");
     revalidatePath("/devices");
     return { success: true, error: null };
-  } catch (err) {
+  } catch (err: unknown) {
+    const isAuthErr = err instanceof Error && (err.message.startsWith("UNAUTHORIZED") || err.message.startsWith("FORBIDDEN"));
     logger.error({ err, deviceId }, "Failed to update device");
-    return { success: false, error: "Gagal memperbarui perangkat." };
+    return { success: false, error: isAuthErr ? (err as Error).message : "Gagal memperbarui perangkat." };
   }
 }
 
 export async function requestUserListFromDevice(deviceId: string) {
   try {
+    await requireRole(UserRole.ADMIN);
     const cmdId = await AdmsCommandService.requestUserList(deviceId);
     logger.info({ deviceId, cmdId }, "Dispatched requestUserList command");
     revalidatePath("/devices");
     return { success: true, cmdId, error: null };
-  } catch (err) {
+  } catch (err: unknown) {
+    const isAuthErr = err instanceof Error && (err.message.startsWith("UNAUTHORIZED") || err.message.startsWith("FORBIDDEN"));
     logger.error({ err, deviceId }, "Failed to queue user list command");
-    return { success: false, error: "Gagal mengirimkan perintah ke perangkat." };
+    return { success: false, error: isAuthErr ? (err as Error).message : "Gagal mengirimkan perintah ke perangkat." };
   }
 }
 
 export async function getIngestErrors(limit = 50, snFilter?: string) {
+  await requireSession();
   try {
     const whereClause: { sn?: string } = {};
     if (snFilter && snFilter !== "ALL") {

@@ -4,9 +4,17 @@
 
 import { NextRequest } from "next/server";
 import { getBufferedEventsSince, subscribeLiveEvents, LiveEvent } from "@/server/live/events";
-
+import { getCurrentSession } from "@/lib/auth-guard";
 
 export async function GET(req: NextRequest) {
+  const session = await getCurrentSession();
+  if (!session) {
+    return new Response(JSON.stringify({ error: "UNAUTHORIZED" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
   const lastEventId =
     req.headers.get("last-event-id") || req.nextUrl.searchParams.get("lastEventId");
 

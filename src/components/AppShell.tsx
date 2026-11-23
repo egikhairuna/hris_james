@@ -1,11 +1,23 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+function AppShellInner({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const pathname = usePathname();
+
+  const isAuthRoute =
+    pathname === "/login" ||
+    pathname === "/setup" ||
+    pathname?.startsWith("/login/") ||
+    pathname?.startsWith("/setup/");
+
+  if (isAuthRoute) {
+    return <main className="min-h-screen bg-[var(--background)]">{children}</main>;
+  }
 
   return (
     <div className="min-h-screen bg-[var(--background)] flex">
@@ -21,5 +33,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
     </div>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<main className="min-h-screen bg-[var(--background)]">{children}</main>}>
+      <AppShellInner>{children}</AppShellInner>
+    </Suspense>
   );
 }

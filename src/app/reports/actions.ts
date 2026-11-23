@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { fetchReportDataset } from "@/server/reports/data";
 import { ReportDataset } from "@/server/reports/types";
+import { requireSession } from "@/lib/auth-guard";
 
 export interface ReportsPageData {
   dataset: ReportDataset;
@@ -23,6 +24,7 @@ export async function getReportsData(params?: {
   employeeIds?: string[];
 }): Promise<ReportsPageData> {
   await connection();
+  await requireSession();
 
   const startDate = params?.startDate || "2026-09-01";
   const endDate = params?.endDate || "2026-09-30";

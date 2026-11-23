@@ -1,10 +1,14 @@
 import { z } from "zod";
 
+const isTest = process.env.NODE_ENV === "test";
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_TIMEZONE: z.string().default("Asia/Jakarta"),
   DATABASE_URL: z.string().default("postgresql://absensi_user:absensi_password@localhost:5432/absensi_db?schema=public"),
-  BETTER_AUTH_SECRET: z.string().default("dev-better-auth-secret-key-32-chars-long"),
+  BETTER_AUTH_SECRET: isTest
+    ? z.string().min(32).default("test-better-auth-secret-key-32-chars-long")
+    : z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters long"),
   BETTER_AUTH_URL: z.string().default("http://localhost:3000"),
   ADMS_HTTP_PORT: z.coerce.number().default(3000),
   ADMS_TIMEZONE: z.string().default("Asia/Jakarta"),

@@ -3,10 +3,12 @@
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { AdmsIngestService } from "@/server/adms/ingest";
-import { EmployeeStatus } from "@prisma/client";
+import { EmployeeStatus, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { requireSession, requireRole } from "@/lib/auth-guard";
 
 export async function getPendingEmployeesData() {
+  await requireSession();
   try {
     // Ensure default department "JAMES BOOGIE" exists per Section 1
     let defaultDept = await prisma.department.findUnique({
@@ -99,6 +101,7 @@ export async function approvePendingEmployee(
   }
 ) {
   try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
     const updated = await prisma.employee.update({
       where: { id: employeeId },
       data: {
@@ -106,6 +109,17 @@ export async function approvePendingEmployee(
         departmentId: formData.departmentId || null,
         status: EmployeeStatus.ACTIVE,
         joinedAt: formData.joinedAt ? new Date(formData.joinedAt) : new Date(),
+      },
+    });
+
+    // Record audit log entry
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "APPROVE_EMPLOYEE",
+        entityType: "Employee",
+        entityId: employeeId,
+        details: { name: updated.name, pin: updated.pin },
       },
     });
 
@@ -125,9 +139,10 @@ export async function approvePendingEmployee(
     revalidatePath("/");
 
     return { success: true, backfilledDays, error: null };
-  } catch (err) {
+  } catch (err: unknown) {
+    const isAuthErr = err instanceof Error && (err.message.startsWith("UNAUTHORIZED") || err.message.startsWith("FORBIDDEN"));
     logger.error({ err, employeeId }, "Failed to approve employee");
-    return { success: false, backfilledDays: 0, error: "Gagal menyetujui karyawan." };
+    return { success: false, backfilledDays: 0, error: isAuthErr ? (err as Error).message : "Gagal menyetujui karyawan." };
   }
 }
 
@@ -136,6 +151,7 @@ export async function mergePendingEmployee(
   targetEmployeeId: string
 ) {
   try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
     const pending = await prisma.employee.findUnique({
       where: { id: pendingId },
     });
@@ -159,6 +175,16 @@ export async function mergePendingEmployee(
       where: { id: pendingId },
     });
 
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "MERGE_EMPLOYEE",
+        entityType: "Employee",
+        entityId: targetEmployeeId,
+        details: { sourcePin: pending.pin, targetPin: target.pin },
+      },
+    });
+
     // Re-run backfill on target employee
     const backfilledDays = await AdmsIngestService.backfillEmployeeAttendance(target.id);
 
@@ -173,26 +199,38 @@ export async function mergePendingEmployee(
     revalidatePath("/");
 
     return { success: true, backfilledDays, error: null };
-  } catch (err) {
+  } catch (err: unknown) {
+    const isAuthErr = err instanceof Error && (err.message.startsWith("UNAUTHORIZED") || err.message.startsWith("FORBIDDEN"));
     logger.error({ err, pendingId, targetEmployeeId }, "Failed to merge employee");
-    return { success: false, error: "Gagal menggabungkan karyawan." };
+    return { success: false, error: isAuthErr ? (err as Error).message : "Gagal menggabungkan karyawan." };
   }
 }
 
 export async function ignorePendingEmployee(employeeId: string) {
   try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
     await prisma.employee.update({
       where: { id: employeeId },
       data: { status: EmployeeStatus.INACTIVE },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "IGNORE_EMPLOYEE",
+        entityType: "Employee",
+        entityId: employeeId,
+      },
     });
 
     logger.info({ employeeId }, "Marked pending employee as INACTIVE (ignored)");
 
     revalidatePath("/employees/pending");
     return { success: true, error: null };
-  } catch (err) {
+  } catch (err: unknown) {
+    const isAuthErr = err instanceof Error && (err.message.startsWith("UNAUTHORIZED") || err.message.startsWith("FORBIDDEN"));
     logger.error({ err, employeeId }, "Failed to ignore employee");
-    return { success: false, error: "Gagal mengabaikan karyawan." };
+    return { success: false, error: isAuthErr ? (err as Error).message : "Gagal mengabaikan karyawan." };
   }
 }
 
@@ -201,6 +239,7 @@ export async function bulkApprovePendingEmployees(
   defaultDepartmentId?: string
 ) {
   try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
     let approvedCount = 0;
     for (const id of employeeIds) {
       await prisma.employee.update({
@@ -220,6 +259,15 @@ export async function bulkApprovePendingEmployees(
       approvedCount++;
     }
 
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "BULK_APPROVE_EMPLOYEES",
+        entityType: "Employee",
+        details: { approvedCount, employeeIds },
+      },
+    });
+
     logger.info({ approvedCount }, "Completed bulk approval of pending employees");
 
     revalidatePath("/employees/pending");
@@ -228,8 +276,9 @@ export async function bulkApprovePendingEmployees(
     revalidatePath("/");
 
     return { success: true, approvedCount, error: null };
-  } catch (err) {
+  } catch (err: unknown) {
+    const isAuthErr = err instanceof Error && (err.message.startsWith("UNAUTHORIZED") || err.message.startsWith("FORBIDDEN"));
     logger.error({ err }, "Failed bulk approval");
-    return { success: false, approvedCount: 0, error: "Gagal melakukan persetujuan massal." };
+    return { success: false, approvedCount: 0, error: isAuthErr ? (err as Error).message : "Gagal melakukan persetujuan massal." };
   }
 }

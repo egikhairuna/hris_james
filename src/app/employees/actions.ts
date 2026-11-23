@@ -8,6 +8,7 @@ import { connection } from "next/server";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { EmployeeStatus } from "@prisma/client";
+import { requireSession } from "@/lib/auth-guard";
 
 export interface EmployeeListItem {
   id: string;
@@ -85,6 +86,7 @@ export async function getEmployeesData(params?: {
   pageSize?: number;
 }): Promise<EmployeesDataResult> {
   await connection();
+  await requireSession();
 
   const page = Math.max(1, params?.page || 1);
   const pageSize = Math.min(50, Math.max(5, params?.pageSize || 15));
@@ -187,6 +189,7 @@ export async function getEmployeeDetail(
   month = 9
 ): Promise<EmployeeDetailResult> {
   await connection();
+  await requireSession();
 
   const fallback: EmployeeDetailResult = {
     employee: null,

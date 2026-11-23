@@ -8,6 +8,7 @@ import {
   ignorePendingEmployee,
   bulkApprovePendingEmployees,
 } from "./actions";
+import { useCurrentUser } from "@/lib/auth-client";
 
 export interface PendingEmployeeItem {
   id: string;
@@ -315,6 +316,7 @@ export function PendingList({
   departments: DepartmentItem[];
   activeEmployees: ActiveEmployeeItem[];
 }) {
+  const { canMutate } = useCurrentUser();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [approvingItem, setApprovingItem] = useState<PendingEmployeeItem | null>(null);
   const [mergingItem, setMergingItem] = useState<PendingEmployeeItem | null>(null);
@@ -391,35 +393,37 @@ export function PendingList({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-xs">
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 cursor-pointer font-medium text-[var(--foreground)]">
-            <input
-              type="checkbox"
-              checked={allSelected}
-              onChange={toggleSelectAll}
-              className="rounded border-[var(--border)] text-[var(--brand)] focus:ring-[var(--brand)]"
-            />
-            <span>Pilih Semua ({pendingEmployees.length})</span>
-          </label>
+      {canMutate && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-xs">
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2 cursor-pointer font-medium text-[var(--foreground)]">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={toggleSelectAll}
+                className="rounded border-[var(--border)] text-[var(--brand)] focus:ring-[var(--brand)]"
+              />
+              <span>Pilih Semua ({pendingEmployees.length})</span>
+            </label>
+            {selectedIds.length > 0 && (
+              <span className="text-[var(--muted)]">
+                {selectedIds.length} dipilih
+              </span>
+            )}
+          </div>
+
           {selectedIds.length > 0 && (
-            <span className="text-[var(--muted)]">
-              {selectedIds.length} dipilih
-            </span>
+            <button
+              type="button"
+              onClick={handleBulkApprove}
+              disabled={isPending}
+              className="px-3.5 py-1.5 font-semibold rounded-md bg-[var(--status-emerald)] text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {isPending ? id.states.loading : `${id.pendingApproval.bulkApprove} (${selectedIds.length})`}
+            </button>
           )}
         </div>
-
-        {selectedIds.length > 0 && (
-          <button
-            type="button"
-            onClick={handleBulkApprove}
-            disabled={isPending}
-            className="px-3.5 py-1.5 font-semibold rounded-md bg-[var(--status-emerald)] text-white hover:opacity-90 disabled:opacity-50"
-          >
-            {isPending ? id.states.loading : `${id.pendingApproval.bulkApprove} (${selectedIds.length})`}
-          </button>
-        )}
-      </div>
+      )}
 
       {feedback && (
         <div
@@ -485,28 +489,34 @@ export function PendingList({
                     {formatTimestamp(emp.lastSeen)}
                   </td>
                   <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => setApprovingItem(emp)}
-                      className="px-2.5 py-1 font-semibold rounded bg-[var(--status-emerald)] text-white hover:opacity-90"
-                    >
-                      {id.pendingApproval.approve}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMergingItem(emp)}
-                      disabled={activeEmployees.length === 0}
-                      className="px-2.5 py-1 font-semibold rounded border border-[var(--border)] text-[var(--brand)] hover:bg-[var(--background)] disabled:opacity-40"
-                    >
-                      {id.pendingApproval.merge}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleIgnore(emp)}
-                      className="px-2.5 py-1 font-semibold rounded border border-[var(--border)] text-[var(--status-rose)] hover:bg-[var(--status-rose-bg)]"
-                    >
-                      {id.pendingApproval.ignore}
-                    </button>
+                    {canMutate ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setApprovingItem(emp)}
+                          className="px-2.5 py-1 font-semibold rounded bg-[var(--status-emerald)] text-white hover:opacity-90"
+                        >
+                          {id.pendingApproval.approve}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMergingItem(emp)}
+                          disabled={activeEmployees.length === 0}
+                          className="px-2.5 py-1 font-semibold rounded border border-[var(--border)] text-[var(--brand)] hover:bg-[var(--background)] disabled:opacity-40"
+                        >
+                          {id.pendingApproval.merge}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleIgnore(emp)}
+                          className="px-2.5 py-1 font-semibold rounded border border-[var(--border)] text-[var(--status-rose)] hover:bg-[var(--status-rose-bg)]"
+                        >
+                          {id.pendingApproval.ignore}
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-[var(--muted)]">Hanya Lihat</span>
+                    )}
                   </td>
                 </tr>
               );
