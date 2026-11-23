@@ -34,6 +34,11 @@ export class AdmsCaptureService {
           where: { sn },
         });
 
+        if (device && device.status === DeviceStatus.DISABLED) {
+          logger.info({ sn }, "Ignored request from DISABLED device: storing nothing");
+          return { device, rawRequestId: "" };
+        }
+
         const pushver = req.query.pushver || req.query.PushVer || null;
         const firmware = req.query.language || null;
 

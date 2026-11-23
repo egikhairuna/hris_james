@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
+import { PendingDeviceBanner } from "./PendingDeviceBanner";
 
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -28,6 +29,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
       <div className="flex-1 flex flex-col md:pl-64 min-w-0">
         <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
+        <PendingDeviceBanner />
         <main className="flex-1 p-4 md:p-6 w-full">
           {children}
         </main>

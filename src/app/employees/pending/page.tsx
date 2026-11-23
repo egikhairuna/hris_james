@@ -13,7 +13,7 @@ function PendingLoadingSkeleton() {
 }
 
 async function PendingContent() {
-  const { pendingEmployees, departments, activeEmployees, error } =
+  const { pendingEmployees, ignoredEmployees, departments, activeEmployees, error } =
     await getPendingEmployeesData();
 
   return (
@@ -29,6 +29,7 @@ async function PendingContent() {
 
       <PendingList
         pendingEmployees={pendingEmployees}
+        ignoredEmployees={ignoredEmployees || []}
         departments={departments}
         activeEmployees={activeEmployees}
       />

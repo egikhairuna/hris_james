@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { AdmsCommandService } from "@/server/adms/command";
+import { AdmsReconcileService } from "@/server/adms/reconcile";
 import { DeviceStatus, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireSession, requireRole } from "@/lib/auth-guard";
@@ -53,6 +54,26 @@ export async function getRawRequests(limit = 50, snFilter?: string) {
   }
 }
 
+export async function getPendingDeviceBannerStatus(): Promise<{
+  hasPending: boolean;
+  pendingDevice: { id: string; sn: string; name: string } | null;
+}> {
+  try {
+    const pendingDevice = await prisma.device.findFirst({
+      where: { status: DeviceStatus.PENDING },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, sn: true, name: true },
+    });
+
+    return {
+      hasPending: pendingDevice !== null,
+      pendingDevice,
+    };
+  } catch {
+    return { hasPending: false, pendingDevice: null };
+  }
+}
+
 export async function approveDevice(deviceId: string) {
   try {
     await requireRole(UserRole.ADMIN);
@@ -61,8 +82,19 @@ export async function approveDevice(deviceId: string) {
       data: { status: DeviceStatus.ACTIVE },
     });
 
-    logger.info({ deviceId, sn: updated.sn }, "Device approved to ACTIVE");
+    // Run reconciliation job for stored punches and USERINFO
+    let reconcileResult = { createdPendingCount: 0, recomputedActiveCount: 0 };
+    try {
+      reconcileResult = await AdmsReconcileService.reconcileDeviceData(deviceId);
+    } catch (reconcileErr) {
+      logger.error({ reconcileErr, deviceId }, "Error during device reconciliation");
+    }
+
+    logger.info({ deviceId, sn: updated.sn, reconcileResult }, "Device approved to ACTIVE and reconciled");
     revalidatePath("/devices");
+    revalidatePath("/employees/pending");
+    revalidatePath("/employees");
+    revalidatePath("/attendance");
     revalidatePath("/");
     return { success: true, error: null };
   } catch (err: unknown) {

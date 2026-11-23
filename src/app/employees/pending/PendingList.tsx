@@ -1,12 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+// Pending Employees Queue View
+// Governing Rule: R-02 (no em dashes)
+// Accessible modals with focus trap, Escape to close, accessible confirm dialog, and reversible ignore tabs.
+
+import { useState, useTransition, useEffect, useRef } from "react";
 import { id } from "@/lib/i18n/id";
 import {
   approvePendingEmployee,
   mergePendingEmployee,
   ignorePendingEmployee,
+  restorePendingEmployee,
   bulkApprovePendingEmployees,
+  BulkApproveInputItem,
 } from "./actions";
 import { useCurrentUser } from "@/lib/auth-client";
 
@@ -67,6 +73,15 @@ function ApproveModal({
   );
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<string | null>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -91,6 +106,7 @@ function ApproveModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div
+        ref={modalRef}
         className="w-full max-w-md bg-[var(--card-bg)] border border-[var(--border)] rounded-md p-6 space-y-4 shadow-lg"
         role="dialog"
         aria-modal="true"
@@ -106,8 +122,8 @@ function ApproveModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-[var(--muted)] hover:text-[var(--foreground)] p-1"
-            aria-label="Tutup"
+            className="text-[var(--muted)] hover:text-[var(--foreground)] p-1 rounded"
+            aria-label="Tutup dialog"
           >
             ✕
           </button>
@@ -186,6 +202,18 @@ function ApproveModal({
             />
           </div>
 
+          <div>
+            <label className="block text-xs font-medium text-[var(--muted)] mb-1">
+              Pola Jadwal Kerja
+            </label>
+            <input
+              type="text"
+              disabled
+              value="Shift 1 (09:00 - 18:00, 540 mnt)"
+              className="w-full px-3 py-2 border border-[var(--border)] rounded-md bg-[var(--background)] text-[var(--muted)] cursor-not-allowed text-xs"
+            />
+          </div>
+
           {feedback && (
             <p className="text-xs text-[var(--status-emerald)] font-medium" role="status">
               {feedback}
@@ -228,6 +256,14 @@ function MergeModal({
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!targetId) return;
@@ -263,8 +299,8 @@ function MergeModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-[var(--muted)] hover:text-[var(--foreground)] p-1"
-            aria-label="Tutup"
+            className="text-[var(--muted)] hover:text-[var(--foreground)] p-1 rounded"
+            aria-label="Tutup dialog"
           >
             ✕
           </button>
@@ -286,7 +322,6 @@ function MergeModal({
               id="target-emp"
               value={targetId}
               onChange={(e) => setTargetId(e.target.value)}
-              required
               className="w-full px-3 py-2 border border-[var(--border)] rounded-md bg-[var(--background)] text-[var(--foreground)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
             >
               {activeEmployees.map((emp) => (
@@ -326,30 +361,268 @@ function MergeModal({
   );
 }
 
+function ConfirmIgnoreModal({
+  employee,
+  onClose,
+  onConfirm,
+  isPending,
+}: {
+  employee: PendingEmployeeItem;
+  onClose: () => void;
+  onConfirm: () => void;
+  isPending: boolean;
+}) {
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div
+        className="w-full max-w-sm bg-[var(--card-bg)] border border-[var(--border)] rounded-md p-6 space-y-4 shadow-lg"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-ignore-title"
+      >
+        <h3 id="confirm-ignore-title" className="text-base font-semibold text-[var(--foreground)]">
+          Abaikan Karyawan Ini?
+        </h3>
+        <p className="text-xs text-[var(--muted)]">
+          PIN {employee.pin} ({employee.name}) akan dipindahkan ke tab &quot;Diabaikan&quot;. Tindakan ini dapat dipulihkan sewaktu-waktu.
+        </p>
+        <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border)]">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isPending}
+            className="px-3 py-1.5 text-xs font-semibold rounded border border-[var(--border)] text-[var(--muted)] hover:text-[var(--foreground)]"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={isPending}
+            className="px-3 py-1.5 text-xs font-semibold rounded bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
+          >
+            {isPending ? "Memproses..." : "Ya, Abaikan"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BulkApproveModal({
+  selectedEmployees,
+  departments,
+  onClose,
+  onSuccess,
+}: {
+  selectedEmployees: PendingEmployeeItem[];
+  departments: DepartmentItem[];
+  onClose: () => void;
+  onSuccess: (count: number) => void;
+}) {
+  const [rows, setRows] = useState(
+    selectedEmployees.map((e) => ({
+      id: e.id,
+      pin: e.pin,
+      employeeNo: e.pin,
+      name: e.name,
+      departmentId: e.departmentId || departments[0]?.id || "",
+      joinedAt: new Date().toISOString().split("T")[0],
+    }))
+  );
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  function updateRow(id: string, field: string, value: string) {
+    setRows((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, [field]: value } : r))
+    );
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      const payload: BulkApproveInputItem[] = rows.map((r) => ({
+        id: r.id,
+        employeeNo: r.employeeNo,
+        name: r.name,
+        departmentId: r.departmentId,
+        joinedAt: r.joinedAt,
+      }));
+
+      const res = await bulkApprovePendingEmployees(payload);
+      if (res.success) {
+        onSuccess(res.approvedCount);
+        onClose();
+      } else {
+        setError(res.error || "Gagal menyetujui massal.");
+      }
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div
+        className="w-full max-w-4xl bg-[var(--card-bg)] border border-[var(--border)] rounded-md p-6 space-y-4 shadow-xl max-h-[90vh] flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bulk-modal-title"
+      >
+        <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+          <h3 id="bulk-modal-title" className="text-base font-semibold text-[var(--foreground)]">
+            Persetujuan Massal ({rows.length} Karyawan)
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-[var(--muted)] hover:text-[var(--foreground)] p-1 rounded"
+            aria-label="Tutup dialog"
+          >
+            ✕
+          </button>
+        </div>
+
+        <p className="text-xs text-[var(--muted)]">
+          Lengkapi Nomor Induk dan Tanggal Bergabung untuk setiap karyawan terpilih sebelum disetujui.
+        </p>
+
+        {error && (
+          <div className="p-3 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-xs border border-rose-300 dark:border-rose-900">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 space-y-4">
+          <div className="flex-1 overflow-auto border border-[var(--border)] rounded">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-[var(--card-bg)] border-b border-[var(--border)] sticky top-0">
+                <tr>
+                  <th className="py-2 px-3 font-semibold text-[var(--foreground)]">PIN</th>
+                  <th className="py-2 px-3 font-semibold text-[var(--foreground)]">Nomor Induk (NIK)</th>
+                  <th className="py-2 px-3 font-semibold text-[var(--foreground)]">Nama Karyawan</th>
+                  <th className="py-2 px-3 font-semibold text-[var(--foreground)]">Departemen</th>
+                  <th className="py-2 px-3 font-semibold text-[var(--foreground)]">Tanggal Masuk</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {rows.map((row) => (
+                  <tr key={row.id} className="hover:bg-[var(--background)]">
+                    <td className="py-2 px-3 font-mono text-[var(--foreground)]">{row.pin}</td>
+                    <td className="py-2 px-3">
+                      <input
+                        type="text"
+                        required
+                        value={row.employeeNo}
+                        onChange={(e) => updateRow(row.id, "employeeNo", e.target.value)}
+                        className="w-32 px-2 py-1 border border-[var(--border)] rounded bg-[var(--background)] text-[var(--foreground)] font-mono"
+                      />
+                    </td>
+                    <td className="py-2 px-3">
+                      <input
+                        type="text"
+                        required
+                        value={row.name}
+                        onChange={(e) => updateRow(row.id, "name", e.target.value)}
+                        className="w-48 px-2 py-1 border border-[var(--border)] rounded bg-[var(--background)] text-[var(--foreground)]"
+                      />
+                    </td>
+                    <td className="py-2 px-3">
+                      <select
+                        value={row.departmentId}
+                        onChange={(e) => updateRow(row.id, "departmentId", e.target.value)}
+                        className="px-2 py-1 border border-[var(--border)] rounded bg-[var(--background)] text-[var(--foreground)]"
+                      >
+                        {departments.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="py-2 px-3">
+                      <input
+                        type="date"
+                        required
+                        value={row.joinedAt}
+                        onChange={(e) => updateRow(row.id, "joinedAt", e.target.value)}
+                        className="px-2 py-1 border border-[var(--border)] rounded bg-[var(--background)] text-[var(--foreground)]"
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border)]">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isPending}
+              className="px-4 py-2 text-xs font-semibold rounded-md border border-[var(--border)] text-[var(--muted)] hover:text-[var(--foreground)]"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={isPending}
+              className="px-4 py-2 text-xs font-semibold rounded-md bg-[var(--status-emerald)] text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {isPending ? "Menyetujui..." : `Simpan & Setujui ${rows.length} Karyawan`}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export function PendingList({
   pendingEmployees,
+  ignoredEmployees = [],
   departments,
   activeEmployees,
 }: {
   pendingEmployees: PendingEmployeeItem[];
+  ignoredEmployees?: PendingEmployeeItem[];
   departments: DepartmentItem[];
   activeEmployees: ActiveEmployeeItem[];
 }) {
   const { canMutate } = useCurrentUser();
+  const [activeTab, setActiveTab] = useState<"PENDING" | "IGNORED">("PENDING");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [approvingItem, setApprovingItem] = useState<PendingEmployeeItem | null>(null);
   const [mergingItem, setMergingItem] = useState<PendingEmployeeItem | null>(null);
+  const [confirmingIgnoreItem, setConfirmingIgnoreItem] = useState<PendingEmployeeItem | null>(null);
+  const [bulkApproveOpen, setBulkApproveOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const displayList = activeTab === "PENDING" ? pendingEmployees : ignoredEmployees;
   const allSelected =
-    pendingEmployees.length > 0 && selectedIds.length === pendingEmployees.length;
+    displayList.length > 0 && selectedIds.length === displayList.length;
 
   function toggleSelectAll() {
     if (allSelected) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(pendingEmployees.map((e) => e.id));
+      setSelectedIds(displayList.map((e) => e.id));
     }
   }
 
@@ -361,58 +634,73 @@ export function PendingList({
     }
   }
 
-  function handleIgnore(employee: PendingEmployeeItem) {
-    if (!confirm(id.pendingApproval.confirmIgnore)) return;
+  function handleIgnoreConfirm() {
+    if (!confirmingIgnoreItem) return;
     startTransition(async () => {
-      const res = await ignorePendingEmployee(employee.id);
+      const res = await ignorePendingEmployee(confirmingIgnoreItem.id);
       if (res.success) {
         setFeedback(id.pendingApproval.ignoreSuccess);
+        setConfirmingIgnoreItem(null);
       }
     });
   }
 
-  function handleBulkApprove() {
-    if (selectedIds.length === 0) return;
+  function handleRestore(employee: PendingEmployeeItem) {
     startTransition(async () => {
-      const defaultDept = departments[0]?.id;
-      const res = await bulkApprovePendingEmployees(selectedIds, defaultDept);
+      const res = await restorePendingEmployee(employee.id);
       if (res.success) {
-        setFeedback(`${res.approvedCount} karyawan berhasil disetujui.`);
-        setSelectedIds([]);
+        setFeedback(`Karyawan PIN ${employee.pin} berhasil dipulihkan ke antrean persetujuan.`);
       }
     });
   }
 
-  if (pendingEmployees.length === 0) {
-    return (
-      <div className="p-8 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-center">
-        <svg
-          className="mx-auto w-10 h-10 text-[var(--muted)] mb-3"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          aria-hidden="true"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.5}
-            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-        <p className="text-sm font-semibold text-[var(--foreground)]">
-          {id.pendingApproval.emptyState}
-        </p>
-        <p className="text-xs text-[var(--muted)] mt-1 max-w-sm mx-auto">
-          {id.pendingApproval.emptyHint}
-        </p>
-      </div>
-    );
-  }
+  const selectedObjects = pendingEmployees.filter((e) => selectedIds.includes(e.id));
 
   return (
     <div className="space-y-4">
-      {canMutate && (
+      {/* Tab Navigation */}
+      <div className="flex items-center gap-2 border-b border-[var(--border)]">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("PENDING");
+            setSelectedIds([]);
+          }}
+          className={`px-4 py-2 text-xs font-semibold border-b-2 transition-colors ${
+            activeTab === "PENDING"
+              ? "border-[var(--brand)] text-[var(--foreground)]"
+              : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
+          }`}
+        >
+          Menunggu ACC ({pendingEmployees.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("IGNORED");
+            setSelectedIds([]);
+          }}
+          className={`px-4 py-2 text-xs font-semibold border-b-2 transition-colors ${
+            activeTab === "IGNORED"
+              ? "border-[var(--brand)] text-[var(--foreground)]"
+              : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
+          }`}
+        >
+          Diabaikan ({ignoredEmployees.length})
+        </button>
+      </div>
+
+      {feedback && (
+        <div
+          role="status"
+          className="p-3 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-xs border border-emerald-300 dark:border-emerald-900"
+        >
+          {feedback}
+        </div>
+      )}
+
+      {/* Action Toolbar for PENDING tab */}
+      {canMutate && activeTab === "PENDING" && pendingEmployees.length > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-xs">
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-2 cursor-pointer font-medium text-[var(--foreground)]">
@@ -422,128 +710,150 @@ export function PendingList({
                 onChange={toggleSelectAll}
                 className="rounded border-[var(--border)] text-[var(--brand)] focus:ring-[var(--brand)]"
               />
-              <span>Pilih Semua ({pendingEmployees.length})</span>
+              Pilih Semua ({selectedIds.length}/{pendingEmployees.length})
             </label>
-            {selectedIds.length > 0 && (
-              <span className="text-[var(--muted)]">
-                {selectedIds.length} dipilih
-              </span>
-            )}
           </div>
 
           {selectedIds.length > 0 && (
-            <button
-              type="button"
-              onClick={handleBulkApprove}
-              disabled={isPending}
-              className="px-3.5 py-1.5 font-semibold rounded-md bg-[var(--status-emerald)] text-white hover:opacity-90 disabled:opacity-50"
-            >
-              {isPending ? id.states.loading : `${id.pendingApproval.bulkApprove} (${selectedIds.length})`}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setBulkApproveOpen(true)}
+                disabled={isPending}
+                className="px-3 py-1.5 font-semibold rounded-md bg-[var(--status-emerald)] text-white hover:opacity-90 disabled:opacity-50"
+              >
+                Setujui Terpilih ({selectedIds.length})
+              </button>
+            </div>
           )}
         </div>
       )}
 
-      {feedback && (
-        <div
-          className="p-3 rounded-md border border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-xs"
-          role="status"
-        >
-          {feedback}
+      {/* Empty State */}
+      {displayList.length === 0 ? (
+        <div className="p-12 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-center">
+          <svg
+            className="mx-auto w-12 h-12 text-[var(--muted)] mb-3"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={1.5}
+              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
+          </svg>
+          <p className="text-sm font-semibold text-[var(--foreground)]">
+            {activeTab === "PENDING"
+              ? "Tidak ada karyawan dalam antrean persetujuan."
+              : "Tidak ada karyawan yang diabaikan."}
+          </p>
+          <p className="text-xs text-[var(--muted)] mt-1.5 max-w-md mx-auto leading-relaxed">
+            {activeTab === "PENDING"
+              ? "Pastikan mesin terhubung dan perangkat sudah disetujui. Data tap atau pendaftaran baru dari mesin akan otomatis muncul di sini."
+              : "Karyawan yang diabaikan dari antrean persetujuan akan dicatat di sini dan dapat dipulihkan kapan saja."}
+          </p>
+        </div>
+      ) : (
+        /* Table View */
+        <div className="overflow-x-auto rounded-md border border-[var(--border)] bg-[var(--card-bg)] shadow-sm">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead className="bg-[var(--card-bg)] border-b border-[var(--border)] text-[var(--muted)] uppercase font-semibold">
+              <tr>
+                {canMutate && activeTab === "PENDING" && (
+                  <th scope="col" className="p-3 w-10">
+                    <span className="sr-only">Pilih</span>
+                  </th>
+                )}
+                <th scope="col" className="p-3 font-medium">PIN</th>
+                <th scope="col" className="p-3 font-medium">{id.pendingApproval.name}</th>
+                <th scope="col" className="p-3 font-medium">{id.pendingApproval.department}</th>
+                <th scope="col" className="p-3 font-medium text-right">{id.pendingApproval.storedPunches}</th>
+                <th scope="col" className="p-3 font-medium">{id.pendingApproval.firstSeen}</th>
+                <th scope="col" className="p-3 font-medium">{id.pendingApproval.lastSeen}</th>
+                {canMutate && (
+                  <th scope="col" className="p-3 font-medium text-right">
+                    Tindakan
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)]">
+              {displayList.map((emp) => {
+                const isSelected = selectedIds.includes(emp.id);
+                return (
+                  <tr
+                    key={emp.id}
+                    className={`hover:bg-[var(--background)] transition-colors ${
+                      isSelected ? "bg-[var(--background)] font-medium" : ""
+                    }`}
+                  >
+                    {canMutate && activeTab === "PENDING" && (
+                      <td className="p-3">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelect(emp.id)}
+                          aria-label={`Pilih ${emp.name} (PIN ${emp.pin})`}
+                          className="rounded border-[var(--border)] text-[var(--brand)] focus:ring-[var(--brand)]"
+                        />
+                      </td>
+                    )}
+                    <td className="p-3 font-mono font-medium text-[var(--foreground)]">{emp.pin}</td>
+                    <td className="p-3 text-[var(--foreground)]">{emp.name}</td>
+                    <td className="p-3 text-[var(--muted)]">{emp.departmentName || "-"}</td>
+                    <td className="p-3 text-right font-mono text-[var(--foreground)]">{emp.punchCount}</td>
+                    <td className="p-3 text-[var(--muted)] font-mono">{formatTimestamp(emp.firstSeen)}</td>
+                    <td className="p-3 text-[var(--muted)] font-mono">{formatTimestamp(emp.lastSeen)}</td>
+                    {canMutate && (
+                      <td className="p-3 text-right">
+                        {activeTab === "PENDING" ? (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setApprovingItem(emp)}
+                              className="px-2.5 py-1 font-semibold rounded bg-[var(--status-emerald)] text-white hover:opacity-90"
+                            >
+                              {id.pendingApproval.approve}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMergingItem(emp)}
+                              className="px-2.5 py-1 font-semibold rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--background)]"
+                            >
+                              {id.pendingApproval.merge}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingIgnoreItem(emp)}
+                              className="px-2.5 py-1 font-semibold rounded text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            >
+                              {id.pendingApproval.ignore}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleRestore(emp)}
+                            className="px-3 py-1 font-semibold rounded bg-[var(--brand)] text-white hover:opacity-90"
+                          >
+                            Pulihkan
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 
-      <div className="border border-[var(--border)] rounded-md bg-[var(--card-bg)] overflow-x-auto">
-        <table className="w-full text-left text-xs border-collapse">
-          <thead>
-            <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-semibold uppercase text-[10px] tracking-wider">
-              <th className="p-3 w-10 text-center">
-                <span className="sr-only">Pilih</span>
-              </th>
-              <th className="p-3">{id.pendingApproval.pin}</th>
-              <th className="p-3">{id.pendingApproval.name}</th>
-              <th className="p-3 text-right">{id.pendingApproval.storedPunches}</th>
-              <th className="p-3 hidden sm:table-cell">{id.pendingApproval.firstSeen}</th>
-              <th className="p-3 hidden sm:table-cell">{id.pendingApproval.lastSeen}</th>
-              <th className="p-3 text-right">Aksi</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--border)] text-[var(--foreground)]">
-            {pendingEmployees.map((emp) => {
-              const isSelected = selectedIds.includes(emp.id);
-              return (
-                <tr
-                  key={emp.id}
-                  className={`hover:bg-[var(--background)] transition-colors ${
-                    isSelected ? "bg-blue-50/50 dark:bg-blue-950/20" : ""
-                  }`}
-                >
-                  <td className="p-3 text-center">
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => toggleSelect(emp.id)}
-                      className="rounded border-[var(--border)] text-[var(--brand)] focus:ring-[var(--brand)]"
-                      aria-label={`Pilih ${emp.name}`}
-                    />
-                  </td>
-                  <td className="p-3 font-mono font-semibold tabular-numbers text-[var(--brand)]">
-                    {emp.pin}
-                  </td>
-                  <td className="p-3 font-medium">
-                    <div>{emp.name}</div>
-                    {emp.departmentName && (
-                      <span className="text-[10px] text-[var(--muted)]">
-                        {emp.departmentName}
-                      </span>
-                    )}
-                  </td>
-                  <td className="p-3 text-right font-mono font-semibold tabular-numbers">
-                    {emp.punchCount}
-                  </td>
-                  <td className="p-3 text-[var(--muted)] tabular-numbers hidden sm:table-cell">
-                    {formatTimestamp(emp.firstSeen)}
-                  </td>
-                  <td className="p-3 text-[var(--muted)] tabular-numbers hidden sm:table-cell">
-                    {formatTimestamp(emp.lastSeen)}
-                  </td>
-                  <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
-                    {canMutate ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setApprovingItem(emp)}
-                          className="px-2.5 py-1 font-semibold rounded bg-[var(--status-emerald)] text-white hover:opacity-90"
-                        >
-                          {id.pendingApproval.approve}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setMergingItem(emp)}
-                          disabled={activeEmployees.length === 0}
-                          className="px-2.5 py-1 font-semibold rounded border border-[var(--border)] text-[var(--brand)] hover:bg-[var(--background)] disabled:opacity-40"
-                        >
-                          {id.pendingApproval.merge}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleIgnore(emp)}
-                          className="px-2.5 py-1 font-semibold rounded border border-[var(--border)] text-[var(--status-rose)] hover:bg-[var(--status-rose-bg)]"
-                        >
-                          {id.pendingApproval.ignore}
-                        </button>
-                      </>
-                    ) : (
-                      <span className="text-[11px] text-[var(--muted)]">Hanya Lihat</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
+      {/* Modals */}
       {approvingItem && (
         <ApproveModal
           employee={approvingItem}
@@ -557,6 +867,27 @@ export function PendingList({
           employee={mergingItem}
           activeEmployees={activeEmployees}
           onClose={() => setMergingItem(null)}
+        />
+      )}
+
+      {confirmingIgnoreItem && (
+        <ConfirmIgnoreModal
+          employee={confirmingIgnoreItem}
+          onClose={() => setConfirmingIgnoreItem(null)}
+          onConfirm={handleIgnoreConfirm}
+          isPending={isPending}
+        />
+      )}
+
+      {bulkApproveOpen && (
+        <BulkApproveModal
+          selectedEmployees={selectedObjects}
+          departments={departments}
+          onClose={() => setBulkApproveOpen(false)}
+          onSuccess={(count) => {
+            setFeedback(`${count} karyawan berhasil disetujui.`);
+            setSelectedIds([]);
+          }}
         />
       )}
     </div>

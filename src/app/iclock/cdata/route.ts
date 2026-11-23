@@ -40,7 +40,15 @@ export async function GET(req: NextRequest) {
   const sn = rawReq.query.SN || rawReq.query.sn || "UNKNOWN";
 
   // Capture mode: store raw request telemetry
-  await AdmsCaptureService.captureRequest(rawReq);
+  const { device } = await AdmsCaptureService.captureRequest(rawReq);
+
+  // DISABLED devices: respond OK but store nothing
+  if (device?.status === "DISABLED") {
+    return new Response("OK\n", {
+      status: 200,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
 
   // Return standard handshake options
   const response = AdmsResponder.generateHandshakeResponse(sn);
@@ -67,7 +75,19 @@ export async function POST(req: NextRequest) {
   const table = rawReq.query.table || rawReq.query.TABLE || "UNKNOWN";
 
   // Capture mode: store raw request telemetry
-  await AdmsCaptureService.captureRequest(rawReq);
+  const { device } = await AdmsCaptureService.captureRequest(rawReq);
+
+  // DISABLED devices: respond OK but store nothing
+  if (device?.status === "DISABLED") {
+    const response = AdmsResponder.generateUploadAck();
+    return new Response(response.body, {
+      status: response.statusCode,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+      },
+    });
+  }
 
   // If device uploads biometric templates (FP/FACE/BIOPHOTO), acknowledge and discard (UU PDP)
   if (table === "FP" || table === "FACE" || table === "BIOPHOTO") {

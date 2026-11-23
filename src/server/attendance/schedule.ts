@@ -180,3 +180,6 @@ export class AttendanceScheduleService {
     return computedCount;
   }
 }
+
+export const ScheduleService = AttendanceScheduleService;
+export type ScheduleService = AttendanceScheduleService;

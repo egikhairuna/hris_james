@@ -8,6 +8,7 @@ import { parseAttlogPayload, parseUserInfoPayload, ParsedPunch, ParsedUserInfo }
 import { convertDeviceTimeToUtc, getBusinessDateStr } from "./date-utils";
 import { publishLiveEvent } from "../live/events";
 import { Device, DeviceStatus, EmployeeStatus, AttendanceStatus } from "@prisma/client";
+import { ScheduleService } from "../attendance/schedule";
 
 export interface IngestResult {
   totalLines: number;
@@ -68,7 +69,17 @@ export class AdmsIngestService {
       };
     }
 
-    let inserted = 0;
+    if (device?.status === DeviceStatus.DISABLED) {
+      logger.info({ sn }, "Ignored ATTLOG payload from DISABLED device");
+      return {
+        totalLines: parseResult.records.length + parseResult.errors.length,
+        insertedPunches: 0,
+        duplicatePunches: 0,
+        errorCount: parseResult.errors.length,
+        clockDriftWarning: false,
+      };
+    }
+
     let duplicates = 0;
     let hasClockDrift = false;
 
@@ -78,101 +89,192 @@ export class AdmsIngestService {
       return a.punchTimeStr.localeCompare(b.punchTimeStr);
     });
 
+    // Determine query bounds for DB-level deduplication window
+    const timestampsUtc = sortedRecords.map((r) =>
+      convertDeviceTimeToUtc(r.punchTimeStr, deviceTz).getTime()
+    );
+    const minTime = timestampsUtc.length > 0 ? new Date(Math.min(...timestampsUtc) - 60000) : new Date();
+    const maxTime = timestampsUtc.length > 0 ? new Date(Math.max(...timestampsUtc) + 60000) : new Date();
+    const distinctBatchPins = Array.from(new Set(sortedRecords.map((r) => r.pin)));
+
+    const existingDbPunches = await prisma.punch.findMany({
+      where: {
+        pin: { in: distinctBatchPins },
+        punchTime: { gte: minTime, lte: maxTime },
+      },
+      select: {
+        pin: true,
+        punchTime: true,
+        deviceId: true,
+      },
+    });
+
+    const dbPunchesByPin = new Map<string, number[]>();
+    for (const p of existingDbPunches) {
+      const list = dbPunchesByPin.get(p.pin) || [];
+      list.push(p.punchTime.getTime());
+      dbPunchesByPin.set(p.pin, list);
+    }
+
     // Map to track last accepted tap per PIN within this batch (1 minute dedup window)
-    const lastTapPerPin: Record<string, number> = {};
+    const acceptedTapsPerPin: Record<string, number[]> = {};
+
+    interface ValidPunchItem {
+      deviceId: string;
+      pin: string;
+      punchTime: Date;
+      receivedAt: Date;
+      rawStatus: number | null;
+      rawVerify: number | null;
+      rawLine: string;
+    }
+
+    const punchesToInsert: ValidPunchItem[] = [];
 
     for (const record of sortedRecords) {
       const punchTimeUtc = convertDeviceTimeToUtc(record.punchTimeStr, deviceTz);
+      const timeMs = punchTimeUtc.getTime();
 
       // Check clock drift (> 5 minutes difference for punches arriving currently)
-      const diffMs = Math.abs(receivedAt.getTime() - punchTimeUtc.getTime());
+      const diffMs = Math.abs(receivedAt.getTime() - timeMs);
       if (diffMs > 5 * 60 * 1000) {
         hasClockDrift = true;
       }
 
-      // 1-minute duplicate collapsing for identical PIN
-      const prevTapTime = lastTapPerPin[record.pin];
-      if (prevTapTime !== undefined && Math.abs(punchTimeUtc.getTime() - prevTapTime) < 60 * 1000) {
+      // Check 1-minute deduplication against database punches
+      const dbTimes = dbPunchesByPin.get(record.pin) || [];
+      const hasDbCollision = dbTimes.some((t) => Math.abs(t - timeMs) < 60 * 1000);
+      if (hasDbCollision) {
         duplicates++;
         continue;
       }
 
-      // Check if punch already exists in database (Idempotent check)
-      const existing = await prisma.punch.findUnique({
-        where: {
-          deviceId_pin_punchTime: {
-            deviceId,
-            pin: record.pin,
-            punchTime: punchTimeUtc,
-          },
-        },
-      });
-
-      if (existing) {
+      // Check 1-minute deduplication against earlier punches accepted in this batch
+      const batchTimes = acceptedTapsPerPin[record.pin] || [];
+      const hasBatchCollision = batchTimes.some((t) => Math.abs(t - timeMs) < 60 * 1000);
+      if (hasBatchCollision) {
         duplicates++;
-        lastTapPerPin[record.pin] = punchTimeUtc.getTime();
         continue;
       }
 
-      // Insert new punch
-      await prisma.punch.create({
-        data: {
-          deviceId,
-          pin: record.pin,
-          punchTime: punchTimeUtc,
-          receivedAt,
-          rawStatus: record.rawStatus,
-          rawVerify: record.rawVerify,
-          rawLine: record.rawLine,
-        },
-      });
-
-      inserted++;
-      lastTapPerPin[record.pin] = punchTimeUtc.getTime();
-
-      // Publish live tap event to connected SSE clients
-      publishLiveEvent("TAP", {
-        pin: record.pin,
-        punchTime: punchTimeUtc.toISOString(),
+      // Valid punch to insert
+      punchesToInsert.push({
         deviceId,
-        sn,
+        pin: record.pin,
+        punchTime: punchTimeUtc,
+        receivedAt,
         rawStatus: record.rawStatus,
         rawVerify: record.rawVerify,
+        rawLine: record.rawLine,
       });
 
-      // If device is ACTIVE, ensure employee exists (auto-queue unknown PIN to PENDING)
-      if (isDeviceActive) {
-        const employee = await prisma.employee.findUnique({
-          where: { pin: record.pin },
+      if (!acceptedTapsPerPin[record.pin]) {
+        acceptedTapsPerPin[record.pin] = [];
+      }
+      acceptedTapsPerPin[record.pin].push(timeMs);
+    }
+
+    const activeEmployeesToRecompute: { employeeId: string; dates: Date[] }[] = [];
+
+    // Execute punch insertion and employee discovery inside a single atomic transaction
+    await prisma.$transaction(async (tx) => {
+      if (punchesToInsert.length > 0) {
+        await tx.punch.createMany({
+          data: punchesToInsert,
+          skipDuplicates: true,
         });
+      }
 
-        const alias = employee
-          ? null
-          : await prisma.employeePinAlias.findUnique({
-              where: { pin: record.pin },
-            });
+      // If device is ACTIVE, process employee registration and plan recomputations
+      if (isDeviceActive && punchesToInsert.length > 0) {
+        const distinctInsertedPins = Array.from(new Set(punchesToInsert.map((p) => p.pin)));
 
-        if (!employee && !alias) {
-          await prisma.employee.create({
-            data: {
-              pin: record.pin,
-              name: `Karyawan ${record.pin}`,
-              status: EmployeeStatus.PENDING,
-            },
-          });
-          logger.info({ pin: record.pin }, "Auto-enrolled unknown PIN into Menunggu ACC queue");
+        const [existingEmployees, existingAliases] = await Promise.all([
+          tx.employee.findMany({
+            where: { pin: { in: distinctInsertedPins } },
+            include: { pinAliases: true },
+          }),
+          tx.employeePinAlias.findMany({
+            where: { pin: { in: distinctInsertedPins } },
+            include: { employee: { include: { pinAliases: true } } },
+          }),
+        ]);
+
+        const pinToEmp = new Map<string, any>();
+        for (const emp of existingEmployees) {
+          pinToEmp.set(emp.pin, emp);
         }
+        for (const a of existingAliases) {
+          if (a.employee) {
+            pinToEmp.set(a.pin, a.employee);
+          }
+        }
+
+        const activeEmpDatesMap = new Map<string, Set<string>>();
+
+        for (const pin of distinctInsertedPins) {
+          const emp = pinToEmp.get(pin);
+          if (!emp) {
+            // Unknown PIN on ACTIVE device: create pending employee (do NOT compute attendance)
+            await tx.employee.create({
+              data: {
+                pin,
+                name: `Karyawan ${pin}`,
+                status: EmployeeStatus.PENDING,
+              },
+            });
+            logger.info({ pin }, "Auto-enrolled unknown PIN into Menunggu ACC queue");
+          } else if (emp.status === EmployeeStatus.ACTIVE) {
+            // Active employee: collect affected business dates for AttendanceDay recomputation
+            const empPunches = punchesToInsert.filter((p) => {
+              return p.pin === emp.pin || emp.pinAliases?.some((a: any) => a.pin === p.pin);
+            });
+            for (const p of empPunches) {
+              const dStr = getBusinessDateStr(p.punchTime, deviceTz);
+              if (!activeEmpDatesMap.has(emp.id)) {
+                activeEmpDatesMap.set(emp.id, new Set());
+              }
+              activeEmpDatesMap.get(emp.id)!.add(dStr);
+            }
+          }
+        }
+
+        for (const [empId, dateStrs] of activeEmpDatesMap.entries()) {
+          const dates = Array.from(dateStrs).map((dStr) => new Date(`${dStr}T00:00:00.000Z`));
+          activeEmployeesToRecompute.push({ employeeId: empId, dates });
+        }
+      }
+    });
+
+    // Recompute AttendanceDay for affected active employees using pure rules engine
+    for (const item of activeEmployeesToRecompute) {
+      try {
+        await ScheduleService.recomputeEmployeeDays(item.employeeId, item.dates, deviceTz);
+      } catch (recomputeErr) {
+        logger.error({ recomputeErr, employeeId: item.employeeId }, "Failed to recompute attendance after punch ingestion");
       }
     }
 
+    // AFTER transaction commit: publish live events to connected SSE clients
+    for (const p of punchesToInsert) {
+      publishLiveEvent("TAP", {
+        pin: p.pin,
+        punchTime: p.punchTime.toISOString(),
+        deviceId: p.deviceId,
+        sn,
+        rawStatus: p.rawStatus,
+        rawVerify: p.rawVerify,
+      });
+    }
+
     logger.info(
-      { sn, inserted, duplicates, errors: parseResult.errors.length },
+      { sn, inserted: punchesToInsert.length, duplicates, errors: parseResult.errors.length },
       "Completed ATTLOG batch ingestion"
     );
 
     return {
       totalLines: parseResult.records.length + parseResult.errors.length,
-      insertedPunches: inserted,
+      insertedPunches: punchesToInsert.length,
       duplicatePunches: duplicates,
       errorCount: parseResult.errors.length,
       clockDriftWarning: hasClockDrift,
@@ -181,11 +283,18 @@ export class AdmsIngestService {
 
   /**
    * Ingests USERINFO / OPERLOG payload to update employee names and metadata.
+   * Only active devices process employee mutations; unknown/pending devices store raw only.
    */
   static async ingestUserInfo(
     sn: string,
     rawBody: string | null | undefined
   ): Promise<{ updated: number; created: number }> {
+    const device = await prisma.device.findUnique({ where: { sn } });
+    if (!device || device.status !== DeviceStatus.ACTIVE) {
+      logger.info({ sn, status: device?.status }, "Deferred USERINFO processing: device is not ACTIVE");
+      return { updated: 0, created: 0 };
+    }
+
     const parseResult = parseUserInfoPayload(rawBody);
     let updated = 0;
     let created = 0;
@@ -231,7 +340,7 @@ export class AdmsIngestService {
   }
 
   /**
-   * Backfills AttendanceDay records for an employee from all their stored punches.
+   * Backfills AttendanceDay records for an employee using the pure calculation engine.
    */
   static async backfillEmployeeAttendance(
     employeeId: string,
@@ -257,59 +366,28 @@ export class AdmsIngestService {
       return 0;
     }
 
-    // Group punches by business date (YYYY-MM-DD in specified timezone)
-    const punchesByDate: Record<string, typeof punches> = {};
+    // Determine all distinct business dates from the stored punches
+    const uniqueDateStrs = new Set<string>();
     for (const p of punches) {
-      const dateStr = getBusinessDateStr(p.punchTime, timezone);
-      if (!punchesByDate[dateStr]) {
-        punchesByDate[dateStr] = [];
-      }
-      punchesByDate[dateStr].push(p);
+      uniqueDateStrs.add(getBusinessDateStr(p.punchTime, timezone));
     }
 
-    let backfilledDays = 0;
-
-    for (const [dateStr, dayPunches] of Object.entries(punchesByDate)) {
-      const firstIn = dayPunches[0].punchTime;
-      const lastOut = dayPunches.length > 1 ? dayPunches[dayPunches.length - 1].punchTime : null;
-      const dateObj = new Date(`${dateStr}T00:00:00.000Z`);
-
-      // Determine initial status based on punch count
-      const status: AttendanceStatus =
-        dayPunches.length >= 2 ? AttendanceStatus.PRESENT : AttendanceStatus.INCOMPLETE;
-
-      await prisma.attendanceDay.upsert({
-        where: {
-          employeeId_date: {
-            employeeId,
-            date: dateObj,
-          },
-        },
-        create: {
-          employeeId,
-          date: dateObj,
-          firstIn,
-          lastOut,
-          rawPunchCount: dayPunches.length,
-          status,
-          flags: dayPunches.length === 1 ? ["INCOMPLETE_PUNCH"] : [],
-        },
-        update: {
-          firstIn,
-          lastOut,
-          rawPunchCount: dayPunches.length,
-          status,
-        },
-      });
-
-      backfilledDays++;
-    }
-
-    logger.info(
-      { employeeId, pin: employee.pin, backfilledDays },
-      "Completed attendance backfill for employee"
+    const dates = Array.from(uniqueDateStrs).map(
+      (dStr) => new Date(`${dStr}T00:00:00.000Z`)
     );
 
-    return backfilledDays;
+    // Call pure attendance engine via ScheduleService to compute full metrics
+    const computedDays = await ScheduleService.recomputeEmployeeDays(
+      employeeId,
+      dates,
+      timezone
+    );
+
+    logger.info(
+      { employeeId, pin: employee.pin, computedDays },
+      "Completed pure attendance backfill for employee"
+    );
+
+    return computedDays;
   }
 }

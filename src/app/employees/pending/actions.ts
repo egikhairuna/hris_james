@@ -24,10 +24,17 @@ export async function getPendingEmployeesData() {
       });
     }
 
-    const [pendingEmployees, allDepartments, activeEmployees] = await Promise.all([
+    const [pendingEmployees, ignoredEmployees, allDepartments, activeEmployees] = await Promise.all([
       prisma.employee.findMany({
         where: { status: EmployeeStatus.PENDING },
         orderBy: { createdAt: "desc" },
+        include: {
+          department: true,
+        },
+      }),
+      prisma.employee.findMany({
+        where: { status: EmployeeStatus.INACTIVE },
+        orderBy: { updatedAt: "desc" },
         include: {
           department: true,
         },
@@ -42,41 +49,81 @@ export async function getPendingEmployeesData() {
       }),
     ]);
 
-    // For each pending employee, fetch punch statistics (count, first seen, last seen)
-    const pendingWithStats = await Promise.all(
-      pendingEmployees.map(async (emp) => {
-        const [punchCount, firstPunch, lastPunch] = await Promise.all([
-          prisma.punch.count({
-            where: { pin: emp.pin },
-          }),
-          prisma.punch.findFirst({
-            where: { pin: emp.pin },
-            orderBy: { punchTime: "asc" },
-            select: { punchTime: true },
-          }),
-          prisma.punch.findFirst({
-            where: { pin: emp.pin },
-            orderBy: { punchTime: "desc" },
-            select: { punchTime: true },
-          }),
-        ]);
+    // Single grouped query for pending employees (eliminates 3N queries per row)
+    const pendingPins = pendingEmployees.map((e) => e.pin);
+    const pendingPunchStats = await prisma.punch.groupBy({
+      by: ["pin"],
+      where: { pin: { in: pendingPins } },
+      _count: { _all: true },
+      _min: { punchTime: true },
+      _max: { punchTime: true },
+    });
 
-        return {
-          id: emp.id,
-          pin: emp.pin,
-          name: emp.name,
-          departmentId: emp.departmentId,
-          departmentName: emp.department?.name ?? null,
-          createdAt: emp.createdAt.toISOString(),
-          punchCount,
-          firstSeen: firstPunch?.punchTime.toISOString() ?? null,
-          lastSeen: lastPunch?.punchTime.toISOString() ?? null,
-        };
-      })
+    const pendingStatsMap = new Map(
+      pendingPunchStats.map((ps) => [
+        ps.pin,
+        {
+          count: ps._count._all,
+          firstSeen: ps._min.punchTime?.toISOString() ?? null,
+          lastSeen: ps._max.punchTime?.toISOString() ?? null,
+        },
+      ])
     );
+
+    const pendingWithStats = pendingEmployees.map((emp) => {
+      const stat = pendingStatsMap.get(emp.pin);
+      return {
+        id: emp.id,
+        pin: emp.pin,
+        name: emp.name,
+        departmentId: emp.departmentId,
+        departmentName: emp.department?.name ?? null,
+        createdAt: emp.createdAt.toISOString(),
+        punchCount: stat?.count ?? 0,
+        firstSeen: stat?.firstSeen ?? null,
+        lastSeen: stat?.lastSeen ?? null,
+      };
+    });
+
+    // Single grouped query for ignored employees
+    const ignoredPins = ignoredEmployees.map((e) => e.pin);
+    const ignoredPunchStats = await prisma.punch.groupBy({
+      by: ["pin"],
+      where: { pin: { in: ignoredPins } },
+      _count: { _all: true },
+      _min: { punchTime: true },
+      _max: { punchTime: true },
+    });
+
+    const ignoredStatsMap = new Map(
+      ignoredPunchStats.map((ps) => [
+        ps.pin,
+        {
+          count: ps._count._all,
+          firstSeen: ps._min.punchTime?.toISOString() ?? null,
+          lastSeen: ps._max.punchTime?.toISOString() ?? null,
+        },
+      ])
+    );
+
+    const ignoredWithStats = ignoredEmployees.map((emp) => {
+      const stat = ignoredStatsMap.get(emp.pin);
+      return {
+        id: emp.id,
+        pin: emp.pin,
+        name: emp.name,
+        departmentId: emp.departmentId,
+        departmentName: emp.department?.name ?? null,
+        createdAt: emp.createdAt.toISOString(),
+        punchCount: stat?.count ?? 0,
+        firstSeen: stat?.firstSeen ?? null,
+        lastSeen: stat?.lastSeen ?? null,
+      };
+    });
 
     return {
       pendingEmployees: pendingWithStats,
+      ignoredEmployees: ignoredWithStats,
       departments: allDepartments.map((d) => ({ id: d.id, name: d.name })),
       activeEmployees,
       error: null,
@@ -289,45 +336,106 @@ export async function ignorePendingEmployee(employeeId: string) {
   }
 }
 
+export async function restorePendingEmployee(employeeId: string) {
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+    const updated = await prisma.employee.update({
+      where: { id: employeeId },
+      data: { status: EmployeeStatus.PENDING },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "RESTORE_EMPLOYEE",
+        entityType: "Employee",
+        entityId: employeeId,
+        details: { name: updated.name, pin: updated.pin },
+      },
+    });
+
+    logger.info({ employeeId }, "Restored ignored employee back to PENDING queue");
+
+    revalidatePath("/employees/pending");
+    return { success: true, error: null };
+  } catch (err: unknown) {
+    const isAuthErr = err instanceof Error && (err.message.startsWith("UNAUTHORIZED") || err.message.startsWith("FORBIDDEN"));
+    logger.error({ err, employeeId }, "Failed to restore employee");
+    return { success: false, error: isAuthErr ? (err as Error).message : "Gagal memulihkan karyawan." };
+  }
+}
+
+export interface BulkApproveInputItem {
+  id: string;
+  employeeNo?: string;
+  name?: string;
+  departmentId?: string;
+  joinedAt?: string;
+}
+
 export async function bulkApprovePendingEmployees(
-  employeeIds: string[],
+  items: (string | BulkApproveInputItem)[],
   defaultDepartmentId?: string
 ) {
   try {
     const session = await requireRole(UserRole.ADMIN, UserRole.HR);
     let approvedCount = 0;
-    for (const id of employeeIds) {
-      const emp = await prisma.employee.findUnique({ where: { id } });
+    const errors: string[] = [];
+
+    for (const rawItem of items) {
+      const item: BulkApproveInputItem =
+        typeof rawItem === "string" ? { id: rawItem } : rawItem;
+
+      const emp = await prisma.employee.findUnique({ where: { id: item.id } });
       if (!emp) continue;
 
-      const employeeNo = emp.employeeNo || emp.pin;
+      const employeeNo = (item.employeeNo?.trim() || emp.employeeNo || emp.pin).trim();
+      const name = item.name?.trim() || emp.name;
+      const deptId = item.departmentId || defaultDepartmentId || emp.departmentId;
+      const joinedAtDate = item.joinedAt ? new Date(item.joinedAt) : emp.joinedAt || new Date();
+
+      // Check unique employeeNo across database
+      const existing = await prisma.employee.findFirst({
+        where: {
+          employeeNo,
+          id: { not: item.id },
+        },
+      });
+
+      if (existing) {
+        errors.push(`Nomor Induk ${employeeNo} sudah digunakan oleh ${existing.name}.`);
+        continue;
+      }
 
       await prisma.employee.update({
-        where: { id },
+        where: { id: item.id },
         data: {
-          status: EmployeeStatus.ACTIVE,
+          name,
           employeeNo,
-          departmentId: defaultDepartmentId || emp.departmentId,
-          joinedAt: emp.joinedAt || new Date(),
+          departmentId: deptId || null,
+          status: EmployeeStatus.ACTIVE,
+          joinedAt: joinedAtDate,
         },
       });
 
       try {
-        await AdmsIngestService.backfillEmployeeAttendance(id);
+        await AdmsIngestService.backfillEmployeeAttendance(item.id);
       } catch (backfillErr) {
-        logger.error({ backfillErr, id }, "Backfill error during bulk approval");
+        logger.error({ backfillErr, id: item.id }, "Backfill error during bulk approval");
       }
       approvedCount++;
     }
 
-    await prisma.auditLog.create({
-      data: {
-        userId: session.user.id,
-        action: "BULK_APPROVE_EMPLOYEES",
-        entityType: "Employee",
-        details: { approvedCount, employeeIds },
-      },
-    });
+    if (approvedCount > 0) {
+      await prisma.auditLog.create({
+        data: {
+          userId: session.user.id,
+          action: "BULK_APPROVE_EMPLOYEES",
+          entityType: "Employee",
+          details: { approvedCount, itemsTotal: items.length },
+        },
+      });
+    }
 
     logger.info({ approvedCount }, "Completed bulk approval of pending employees");
 
@@ -336,7 +444,11 @@ export async function bulkApprovePendingEmployees(
     revalidatePath("/attendance");
     revalidatePath("/");
 
-    return { success: true, approvedCount, error: null };
+    return {
+      success: errors.length === 0,
+      approvedCount,
+      error: errors.length > 0 ? errors.join("; ") : null,
+    };
   } catch (err: unknown) {
     const isAuthErr = err instanceof Error && (err.message.startsWith("UNAUTHORIZED") || err.message.startsWith("FORBIDDEN"));
     logger.error({ err }, "Failed bulk approval");

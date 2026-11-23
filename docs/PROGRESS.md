@@ -1,13 +1,22 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** F1 (Schema: Nomor Induk, Photo, PIN Aliases)
-* **Status:** COMPLETED (Gate delivery-gate-F1.md PASS; Waiting for user "continue" to proceed to F2)
+* **Milestone:** F2 (Device to ACC Flow)
+* **Status:** COMPLETED (Gate delivery-gate-F2.md PASS; Waiting for user "continue" to proceed to F3)
 
 ---
 
 ## Done Items
-1. **Milestone F1 Execution (Fix Pack: Schema, Nomor Induk, Photo & PIN Aliases):**
+1. **Milestone F2 Execution (Fix Pack: Device to ACC Flow End-to-End):**
+   - **Reconciliation & Status Rules:** Enforced single device data rule: raw storage only for unknown/PENDING devices; DISABLED devices return 200 OK immediately without storing data. Built `AdmsReconcileService.reconcileDeviceData(deviceId)` which on device approval creates "Menunggu ACC" employees from all distinct PINs in stored punches and raw USERINFO requests, and processes stored punches.
+   - **Pending Device Banner:** Added `<PendingDeviceBanner />` to AppShell on all pages displaying pending device count with 1-click "Setujui Sekarang" button for ADMIN.
+   - **Transactional Batch Ingest:** Refactored `AdmsIngestService.ingestAttlog` with `prisma.$transaction`, batch `createMany` with `skipDuplicates`, 60-second database-level dedup window, pure engine attendance recomputation for active employees, and deferred SSE `TAP` broadcasting post-commit.
+   - **Pure Engine Backfill:** Refactored `backfillEmployeeAttendance` to invoke `ScheduleService.recomputeEmployeeDays` with `computeAttendanceDay` (shift, schedule, holidays, adjustments). Added `tests/device-acc-flow.test.ts` verifying approval of 30-day fixture punches yields exact golden reference results (PIN 22090011).
+   - **ACC & Bulk Approve Modals:** Single approval requires unique Nomor Induk (NIK) and join date. Implemented `<BulkApproveModal />` with inline-editable table collecting specific NIK and join date per employee.
+   - **Optimized Pending List:** Removed N+1 query pattern in `getPendingEmployeesData` using single `prisma.punch.groupBy`. Added accessible `<ConfirmIgnoreModal />` with focus trap and Escape handler. Added "Diabaikan" tab with reversible "Pulihkan" (Restore) action.
+   - **Actionable Empty State:** Added guiding empty state ("Pastikan mesin terhubung dan perangkat sudah disetujui...").
+   - **Testing & Gates:** 88 tests passing across 18 test files; Next.js production build clean across all 21 routes. Delivery gate documented in `docs/delivery-gate-F2.md`.
+2. **Milestone F1 Execution (Fix Pack: Schema, Nomor Induk, Photo & PIN Aliases):**
    - **Schema & Migration:** Added `employeeNo String? @unique`, `photoPath String?`, `photoUpdatedAt DateTime?` to `Employee`. Created `EmployeePinAlias` model (`pin unique`, `employeeId`). Generated and deployed migration `20261123150000_f1_employee_no_photo_pin_alias` with automatic backfill of `employeeNo = pin` for existing ACTIVE employees.
    - **Non-Destructive Merge:** Refactored `mergePendingEmployee` to eliminate `prisma.punch.updateMany`. All raw hardware punches remain untouched. Re-enrolled PINs are recorded in `EmployeePinAlias` table atomically, fully eliminating unique constraint collision risks `unique([deviceId, pin, punchTime])`.
    - **Unified Punch Resolution:** Updated `AdmsIngestService` (`ingestAttLog`, `ingestUserInfo`, `backfillEmployeeAttendance`), `ScheduleService.recomputeEmployeeDays`, `getLiveBoardData`, `getEmployeesData`, `getEmployeeDetail`, `getRawPunchesForDay`, and report data assembly to dynamically resolve punches across primary PINs and all aliases (`[employee.pin, ...pinAliases]`).
