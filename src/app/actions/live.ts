@@ -124,6 +124,9 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
             id: true,
             pin: true,
             name: true,
+            pinAliases: {
+              select: { pin: true },
+            },
           },
         }),
         prisma.scheduleAssignment.findMany({
@@ -144,6 +147,9 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
     for (const emp of activeEmployees) {
       employeeMap.set(emp.pin, emp.name);
       employeeIdToPin.set(emp.id, emp.pin);
+      for (const a of emp.pinAliases) {
+        employeeMap.set(a.pin, emp.name);
+      }
     }
 
     // Also fetch names for unknown PINs in recent punches if any
@@ -152,12 +158,24 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
       .filter((pin) => !employeeMap.has(pin));
 
     if (unknownPins.length > 0) {
-      const extraEmps = await prisma.employee.findMany({
-        where: { pin: { in: Array.from(new Set(unknownPins)) } },
-        select: { pin: true, name: true },
-      });
+      const uniqueUnknown = Array.from(new Set(unknownPins));
+      const [extraEmps, extraAliases] = await Promise.all([
+        prisma.employee.findMany({
+          where: { pin: { in: uniqueUnknown } },
+          select: { pin: true, name: true },
+        }),
+        prisma.employeePinAlias.findMany({
+          where: { pin: { in: uniqueUnknown } },
+          include: { employee: { select: { name: true } } },
+        }),
+      ]);
       for (const emp of extraEmps) {
         employeeMap.set(emp.pin, emp.name);
+      }
+      for (const alias of extraAliases) {
+        if (alias.employee?.name) {
+          employeeMap.set(alias.pin, alias.employee.name);
+        }
       }
     }
 

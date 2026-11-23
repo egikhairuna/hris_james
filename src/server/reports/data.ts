@@ -64,12 +64,19 @@ export async function fetchReportDataset(options: {
 
   const employees = await prisma.employee.findMany({
     where: empWhere,
-    include: { department: true },
+    include: { department: true, pinAliases: true },
     orderBy: { pin: "asc" },
   });
 
   const empIds = employees.map((e) => e.id);
-  const empPins = employees.map((e) => e.pin);
+  const pinToPrimaryPin = new Map<string, string>();
+  for (const emp of employees) {
+    pinToPrimaryPin.set(emp.pin, emp.pin);
+    for (const a of emp.pinAliases) {
+      pinToPrimaryPin.set(a.pin, emp.pin);
+    }
+  }
+  const allEmpPins = Array.from(pinToPrimaryPin.keys());
 
   // 3. Query Schedule Assignments
   const assignments = await prisma.scheduleAssignment.findMany({
@@ -104,7 +111,7 @@ export async function fetchReportDataset(options: {
 
   const punches = await prisma.punch.findMany({
     where: {
-      pin: { in: empPins },
+      pin: { in: allEmpPins },
       punchTime: { gte: startUtc, lte: endUtc },
     },
     orderBy: { punchTime: "asc" },
@@ -121,7 +128,8 @@ export async function fetchReportDataset(options: {
   const punchesMap = new Map<string, string[]>();
   for (const p of punches) {
     const pDateStr = getBusinessDateStr(p.punchTime, timezone);
-    const key = `${p.pin}_${pDateStr}`;
+    const primaryPin = pinToPrimaryPin.get(p.pin) || p.pin;
+    const key = `${primaryPin}_${pDateStr}`;
     const list = punchesMap.get(key) || [];
     list.push(punchTimeFormatter.format(p.punchTime));
     punchesMap.set(key, list);

@@ -76,6 +76,7 @@ export class AttendanceScheduleService {
       include: {
         scheduleAssignments: true,
         adjustments: true,
+        pinAliases: true,
       },
     });
 
@@ -83,9 +84,10 @@ export class AttendanceScheduleService {
       throw new Error(`Employee ${employeeId} not found`);
     }
 
-    // Retrieve all punches for this employee PIN
+    // Retrieve all punches for this employee PIN and any aliases
+    const allPins = [employee.pin, ...(employee.pinAliases?.map((a) => a.pin) ?? [])];
     const punches = await prisma.punch.findMany({
-      where: { pin: employee.pin },
+      where: { pin: { in: allPins } },
       orderBy: { punchTime: "asc" },
     });
 

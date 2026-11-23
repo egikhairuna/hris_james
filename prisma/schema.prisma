@@ -206,6 +206,9 @@ enum EmployeeStatus {
 model Employee {
   id                  String               @id @default(cuid())
   pin                 String               @unique // Leading zeros preserved (e.g. 22090011)
+  employeeNo          String?              @unique // Required when status becomes ACTIVE; prefilled with pin, editable
+  photoPath           String?
+  photoUpdatedAt      DateTime?            @db.Timestamptz(6)
   name                String
   departmentId        String?
   department          Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
@@ -218,10 +221,23 @@ model Employee {
   scheduleAssignments ScheduleAssignment[]
   adjustments         Adjustment[]
   attendanceDays      AttendanceDay[]
+  pinAliases          EmployeePinAlias[]
 
   @@index([pin])
+  @@index([employeeNo])
   @@index([departmentId])
   @@map("employee")
+}
+
+model EmployeePinAlias {
+  id         String   @id @default(cuid())
+  pin        String   @unique
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([employeeId])
+  @@map("employee_pin_alias")
 }
 
 // --------------------------------------------------------

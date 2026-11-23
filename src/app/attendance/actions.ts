@@ -107,6 +107,7 @@ export async function getAttendanceRecordsData(params?: {
         OR: [
           { pin: { contains: q, mode: "insensitive" } },
           { name: { contains: q, mode: "insensitive" } },
+          { employeeNo: { contains: q, mode: "insensitive" } },
         ],
       };
     }
@@ -189,9 +190,20 @@ export async function getRawPunchesForDay(
     const startUtc = convertDeviceTimeToUtc(`${dateStr} 00:00:00`, timezone);
     const endUtc = convertDeviceTimeToUtc(`${dateStr} 23:59:59`, timezone);
 
+    const emp = await prisma.employee.findFirst({
+      where: {
+        OR: [
+          { pin },
+          { pinAliases: { some: { pin } } },
+        ],
+      },
+      include: { pinAliases: true },
+    });
+    const allPins = emp ? [emp.pin, ...emp.pinAliases.map((a) => a.pin)] : [pin];
+
     const punches = await prisma.punch.findMany({
       where: {
-        pin,
+        pin: { in: allPins },
         punchTime: {
           gte: startUtc,
           lte: endUtc,

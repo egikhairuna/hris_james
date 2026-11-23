@@ -13,6 +13,9 @@ import { requireSession } from "@/lib/auth-guard";
 export interface EmployeeListItem {
   id: string;
   pin: string;
+  employeeNo: string | null;
+  photoPath: string | null;
+  photoUpdatedAt: string | null;
   name: string;
   departmentName: string;
   departmentId: string | null;
@@ -61,11 +64,15 @@ export interface EmployeeDetailResult {
   employee: {
     id: string;
     pin: string;
+    employeeNo: string | null;
+    photoPath: string | null;
+    photoUpdatedAt: string | null;
     name: string;
     departmentName: string;
     status: EmployeeStatus;
     joinedAt: string | null;
     notes: string | null;
+    pinAliases?: string[];
   } | null;
   year: number;
   month: number;
@@ -118,6 +125,7 @@ export async function getEmployeesData(params?: {
       where.OR = [
         { pin: { contains: q, mode: "insensitive" } },
         { name: { contains: q, mode: "insensitive" } },
+        { employeeNo: { contains: q, mode: "insensitive" } },
       ];
     }
 
@@ -130,6 +138,7 @@ export async function getEmployeesData(params?: {
         orderBy: [{ status: "asc" }, { pin: "asc" }],
         include: {
           department: true,
+          pinAliases: true,
           _count: {
             select: { attendanceDays: true },
           },
@@ -141,26 +150,33 @@ export async function getEmployeesData(params?: {
       }),
     ]);
 
-    const pins = emps.map((e) => e.pin);
+    const allPins = emps.flatMap((e) => [e.pin, ...e.pinAliases.map((a) => a.pin)]);
     const punchCounts = await prisma.punch.groupBy({
       by: ["pin"],
-      where: { pin: { in: pins } },
+      where: { pin: { in: allPins } },
       _count: { _all: true },
     });
     const punchMap = new Map(punchCounts.map((pc) => [pc.pin, pc._count._all]));
 
     const totalPages = Math.ceil(total / pageSize);
 
-    const employees: EmployeeListItem[] = emps.map((e) => ({
-      id: e.id,
-      pin: e.pin,
-      name: e.name,
-      departmentName: e.department?.name || "JAMES BOOGIE",
-      departmentId: e.departmentId,
-      status: e.status,
-      joinedAt: e.joinedAt ? e.joinedAt.toISOString() : null,
-      punchCount: punchMap.get(e.pin) || 0,
-    }));
+    const employees: EmployeeListItem[] = emps.map((e) => {
+      const pinsForEmp = [e.pin, ...e.pinAliases.map((a) => a.pin)];
+      const totalPunches = pinsForEmp.reduce((sum, p) => sum + (punchMap.get(p) || 0), 0);
+      return {
+        id: e.id,
+        pin: e.pin,
+        employeeNo: e.employeeNo,
+        photoPath: e.photoPath,
+        photoUpdatedAt: e.photoUpdatedAt ? e.photoUpdatedAt.toISOString() : null,
+        name: e.name,
+        departmentName: e.department?.name || "JAMES BOOGIE",
+        departmentId: e.departmentId,
+        status: e.status,
+        joinedAt: e.joinedAt ? e.joinedAt.toISOString() : null,
+        punchCount: totalPunches,
+      };
+    });
 
     return {
       employees,
@@ -206,6 +222,7 @@ export async function getEmployeeDetail(
       where: { id: employeeId },
       include: {
         department: true,
+        pinAliases: true,
       },
     });
 
@@ -316,11 +333,15 @@ export async function getEmployeeDetail(
       employee: {
         id: employee.id,
         pin: employee.pin,
+        employeeNo: employee.employeeNo,
+        photoPath: employee.photoPath,
+        photoUpdatedAt: employee.photoUpdatedAt ? employee.photoUpdatedAt.toISOString() : null,
         name: employee.name,
         departmentName: employee.department?.name || "JAMES BOOGIE",
         status: employee.status,
         joinedAt: employee.joinedAt ? employee.joinedAt.toISOString() : null,
         notes: employee.notes,
+        pinAliases: employee.pinAliases.map((a) => a.pin),
       },
       year,
       month,

@@ -58,6 +58,7 @@ function ApproveModal({
   onClose: () => void;
 }) {
   const [name, setName] = useState(employee.name);
+  const [employeeNo, setEmployeeNo] = useState(employee.pin);
   const [departmentId, setDepartmentId] = useState(
     employee.departmentId || (departments[0]?.id ?? "")
   );
@@ -72,6 +73,7 @@ function ApproveModal({
     startTransition(async () => {
       const res = await approvePendingEmployee(employee.id, {
         name,
+        employeeNo,
         departmentId,
         joinedAt,
       });
@@ -112,6 +114,23 @@ function ApproveModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3 text-sm">
+          <div>
+            <label
+              htmlFor="emp-no"
+              className="block text-xs font-medium text-[var(--muted)] mb-1"
+            >
+              Nomor Induk Karyawan (NIK)
+            </label>
+            <input
+              id="emp-no"
+              type="text"
+              value={employeeNo}
+              onChange={(e) => setEmployeeNo(e.target.value)}
+              required
+              className="w-full px-3 py-2 border border-[var(--border)] rounded-md bg-[var(--background)] text-[var(--foreground)] focus-visible:outline-2 focus-visible:outline-[var(--brand)] font-mono"
+            />
+          </div>
+
           <div>
             <label
               htmlFor="emp-name"

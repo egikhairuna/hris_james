@@ -1,13 +1,19 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** F0 (Auth Enforcement & Role Matrix)
-* **Status:** COMPLETED (Gate delivery-gate-F0.md PASS; Waiting for user "continue" to proceed to F1)
+* **Milestone:** F1 (Schema: Nomor Induk, Photo, PIN Aliases)
+* **Status:** COMPLETED (Gate delivery-gate-F1.md PASS; Waiting for user "continue" to proceed to F2)
 
 ---
 
 ## Done Items
-1. **Milestone F0 Execution (Fix Pack: Auth Enforcement & Role Matrix):**
+1. **Milestone F1 Execution (Fix Pack: Schema, Nomor Induk, Photo & PIN Aliases):**
+   - **Schema & Migration:** Added `employeeNo String? @unique`, `photoPath String?`, `photoUpdatedAt DateTime?` to `Employee`. Created `EmployeePinAlias` model (`pin unique`, `employeeId`). Generated and deployed migration `20261123150000_f1_employee_no_photo_pin_alias` with automatic backfill of `employeeNo = pin` for existing ACTIVE employees.
+   - **Non-Destructive Merge:** Refactored `mergePendingEmployee` to eliminate `prisma.punch.updateMany`. All raw hardware punches remain untouched. Re-enrolled PINs are recorded in `EmployeePinAlias` table atomically, fully eliminating unique constraint collision risks `unique([deviceId, pin, punchTime])`.
+   - **Unified Punch Resolution:** Updated `AdmsIngestService` (`ingestAttLog`, `ingestUserInfo`, `backfillEmployeeAttendance`), `ScheduleService.recomputeEmployeeDays`, `getLiveBoardData`, `getEmployeesData`, `getEmployeeDetail`, `getRawPunchesForDay`, and report data assembly to dynamically resolve punches across primary PINs and all aliases (`[employee.pin, ...pinAliases]`).
+   - **ACC Dialog & Validation:** Added required, prefilled, and editable Nomor Induk (NIK) input to `ApproveModal` in `PendingList.tsx`. Enforced unique NIK validation before activating employees.
+   - **Testing & Verification:** Added `tests/merge-collision.test.ts` verifying non-destructive merge and collision safety. Total test suite expanded to 85 passing tests across 17 files. Next.js production build passed with 0 errors across all 21 routes. Delivery gate documented in `docs/delivery-gate-F1.md`.
+2. **Milestone F0 Execution (Fix Pack: Auth Enforcement & Role Matrix):**
    - **Verification:** Audited all external review findings; verified missing `/login`, missing `proxy.ts`, unauthenticated server actions/endpoints, and anonymous user creation vulnerabilities.
    - **Authentication Pages:** Built accessible `/login` page and one-time `/setup` page (active only when 0 users exist) in Bahasa Indonesia per `DESIGN.md`.
    - **Edge Proxy & Guards:** Added `src/proxy.ts` (Next.js 16 Edge proxy) redirecting unauthenticated visitors to `/login`, and layered server-side guards `requireSession()` / `requireRole()` across all server actions, SSE stream, and reports export.

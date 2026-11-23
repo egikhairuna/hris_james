@@ -146,7 +146,13 @@ export class AdmsIngestService {
           where: { pin: record.pin },
         });
 
-        if (!employee) {
+        const alias = employee
+          ? null
+          : await prisma.employeePinAlias.findUnique({
+              where: { pin: record.pin },
+            });
+
+        if (!employee && !alias) {
           await prisma.employee.create({
             data: {
               pin: record.pin,
@@ -189,11 +195,20 @@ export class AdmsIngestService {
         where: { pin: record.pin },
       });
 
-      if (existing) {
+      const alias = existing
+        ? null
+        : await prisma.employeePinAlias.findUnique({
+            where: { pin: record.pin },
+            include: { employee: true },
+          });
+
+      const matchedEmployee = existing || alias?.employee;
+
+      if (matchedEmployee) {
         // If employee has a default placeholder name, update with device name
-        if (existing.name.startsWith("Karyawan ") && record.name !== existing.name) {
+        if (matchedEmployee.name.startsWith("Karyawan ") && record.name !== matchedEmployee.name) {
           await prisma.employee.update({
-            where: { id: existing.id },
+            where: { id: matchedEmployee.id },
             data: { name: record.name },
           });
           updated++;
@@ -224,15 +239,17 @@ export class AdmsIngestService {
   ): Promise<number> {
     const employee = await prisma.employee.findUnique({
       where: { id: employeeId },
+      include: { pinAliases: true },
     });
 
     if (!employee) {
       throw new Error(`Employee with ID ${employeeId} not found`);
     }
 
-    // Retrieve all punches for this employee PIN
+    // Retrieve all punches for this employee PIN and all associated aliases
+    const allPins = [employee.pin, ...(employee.pinAliases?.map((a) => a.pin) ?? [])];
     const punches = await prisma.punch.findMany({
-      where: { pin: employee.pin },
+      where: { pin: { in: allPins } },
       orderBy: { punchTime: "asc" },
     });
 

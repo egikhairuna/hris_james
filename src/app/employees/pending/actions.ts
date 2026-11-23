@@ -96,16 +96,45 @@ export async function approvePendingEmployee(
   employeeId: string,
   formData: {
     name: string;
+    employeeNo?: string;
     departmentId?: string;
     joinedAt?: string;
   }
 ) {
   try {
     const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+    const employee = await prisma.employee.findUnique({
+      where: { id: employeeId },
+    });
+
+    if (!employee) {
+      return { success: false, backfilledDays: 0, error: "Karyawan tidak ditemukan." };
+    }
+
+    const employeeNo = (formData.employeeNo?.trim() || employee.pin).trim();
+    if (!employeeNo) {
+      return { success: false, backfilledDays: 0, error: "Nomor Induk wajib diisi saat aktivasi karyawan." };
+    }
+
+    const existingEmpNo = await prisma.employee.findFirst({
+      where: {
+        employeeNo,
+        id: { not: employeeId },
+      },
+    });
+    if (existingEmpNo) {
+      return {
+        success: false,
+        backfilledDays: 0,
+        error: `Nomor Induk ${employeeNo} sudah digunakan oleh karyawan lain (${existingEmpNo.name}).`,
+      };
+    }
+
     const updated = await prisma.employee.update({
       where: { id: employeeId },
       data: {
         name: formData.name.trim(),
+        employeeNo,
         departmentId: formData.departmentId || null,
         status: EmployeeStatus.ACTIVE,
         joinedAt: formData.joinedAt ? new Date(formData.joinedAt) : new Date(),
@@ -119,7 +148,7 @@ export async function approvePendingEmployee(
         action: "APPROVE_EMPLOYEE",
         entityType: "Employee",
         entityId: employeeId,
-        details: { name: updated.name, pin: updated.pin },
+        details: { name: updated.name, pin: updated.pin, employeeNo: updated.employeeNo },
       },
     });
 
@@ -131,7 +160,7 @@ export async function approvePendingEmployee(
       logger.error({ backfillErr, employeeId }, "Attendance backfill encountered error");
     }
 
-    logger.info({ employeeId, pin: updated.pin, backfilledDays }, "Approved employee and backfilled attendance");
+    logger.info({ employeeId, pin: updated.pin, employeeNo: updated.employeeNo, backfilledDays }, "Approved employee and backfilled attendance");
 
     revalidatePath("/employees/pending");
     revalidatePath("/employees");
@@ -154,43 +183,69 @@ export async function mergePendingEmployee(
     const session = await requireRole(UserRole.ADMIN, UserRole.HR);
     const pending = await prisma.employee.findUnique({
       where: { id: pendingId },
+      include: { pinAliases: true },
     });
 
     const target = await prisma.employee.findUnique({
       where: { id: targetEmployeeId },
+      include: { pinAliases: true },
     });
 
     if (!pending || !target) {
       return { success: false, error: "Karyawan tidak ditemukan." };
     }
 
-    // Reattribute punches from pending PIN to target PIN
-    await prisma.punch.updateMany({
-      where: { pin: pending.pin },
-      data: { pin: target.pin },
+    const migratedPins = [pending.pin, ...pending.pinAliases.map((a) => a.pin)];
+
+    // Atomically create PIN alias and clean up pending record without rewriting Punch.pin
+    await prisma.$transaction(async (tx) => {
+      // Re-link any existing aliases from pending to target
+      if (pending.pinAliases.length > 0) {
+        await tx.employeePinAlias.updateMany({
+          where: { employeeId: pendingId },
+          data: { employeeId: targetEmployeeId },
+        });
+      }
+
+      // Upsert alias for the pending employee's primary PIN
+      await tx.employeePinAlias.upsert({
+        where: { pin: pending.pin },
+        create: {
+          pin: pending.pin,
+          employeeId: targetEmployeeId,
+        },
+        update: {
+          employeeId: targetEmployeeId,
+        },
+      });
+
+      // Delete the pending employee record
+      await tx.employee.delete({
+        where: { id: pendingId },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          userId: session.user.id,
+          action: "MERGE_EMPLOYEE",
+          entityType: "Employee",
+          entityId: targetEmployeeId,
+          details: {
+            sourcePin: pending.pin,
+            targetPin: target.pin,
+            sourceEmployeeId: pendingId,
+            migratedPins,
+          },
+        },
+      });
     });
 
-    // Delete the pending record
-    await prisma.employee.delete({
-      where: { id: pendingId },
-    });
-
-    await prisma.auditLog.create({
-      data: {
-        userId: session.user.id,
-        action: "MERGE_EMPLOYEE",
-        entityType: "Employee",
-        entityId: targetEmployeeId,
-        details: { sourcePin: pending.pin, targetPin: target.pin },
-      },
-    });
-
-    // Re-run backfill on target employee
+    // Re-run backfill on target employee (reads punches across target.pin AND all pinAliases)
     const backfilledDays = await AdmsIngestService.backfillEmployeeAttendance(target.id);
 
     logger.info(
       { pendingPin: pending.pin, targetPin: target.pin, backfilledDays },
-      "Merged pending employee into target employee"
+      "Merged pending employee into target employee via PIN alias"
     );
 
     revalidatePath("/employees/pending");
@@ -242,12 +297,18 @@ export async function bulkApprovePendingEmployees(
     const session = await requireRole(UserRole.ADMIN, UserRole.HR);
     let approvedCount = 0;
     for (const id of employeeIds) {
+      const emp = await prisma.employee.findUnique({ where: { id } });
+      if (!emp) continue;
+
+      const employeeNo = emp.employeeNo || emp.pin;
+
       await prisma.employee.update({
         where: { id },
         data: {
           status: EmployeeStatus.ACTIVE,
-          departmentId: defaultDepartmentId || undefined,
-          joinedAt: new Date(),
+          employeeNo,
+          departmentId: defaultDepartmentId || emp.departmentId,
+          joinedAt: emp.joinedAt || new Date(),
         },
       });
 
