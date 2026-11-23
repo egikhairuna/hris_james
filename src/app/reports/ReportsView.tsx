@@ -29,7 +29,9 @@ export function ReportsView({ initialData }: ReportsViewProps) {
   const [endDate, setEndDate] = useState<string>(initialData.dataset.endDate);
   const [departmentId, setDepartmentId] = useState<string>("ALL");
   const [format, setFormat] = useState<"xlsx" | "xls">("xlsx");
-  const [activeTab, setActiveTab] = useState<TabType>("statAbsen");
+  const [activeTab, setActiveTab] = useState<TabType>("lapLogAbsen");
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
   const [isPending, startTransition] = useTransition();
 
   const [sheets, setSheets] = useState({
@@ -41,6 +43,13 @@ export function ReportsView({ initialData }: ReportsViewProps) {
   });
 
   const dataset = data.dataset;
+  const totalEmployees = dataset.employees.length;
+  const totalPages = Math.max(1, Math.ceil(totalEmployees / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedEmployees = dataset.employees.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
 
   const handleRefreshPreview = (newStart?: string, newEnd?: string, newDept?: string) => {
     const s = newStart || startDate;
@@ -92,7 +101,20 @@ export function ReportsView({ initialData }: ReportsViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="pb-4 border-b border-[var(--border)]">
+      {/* Print-Only Professional Header */}
+      <div className="print-only mb-6 pb-4 border-b border-slate-300">
+        <h1 className="text-xl font-bold text-black tracking-tight">
+          Laporan Rekapitulasi Presensi Karyawan
+        </h1>
+        <div className="text-xs text-slate-600 mt-1 flex flex-wrap gap-4">
+          <span><strong>Periode:</strong> {dataset.dateRangeStr}</span>
+          <span><strong>Departemen:</strong> {departmentId === "ALL" ? "Semua Departemen" : departmentId}</span>
+          <span><strong>Total Karyawan:</strong> {totalEmployees}</span>
+          <span><strong>Dicetak pada:</strong> {new Date().toLocaleDateString("id-ID")}</span>
+        </div>
+      </div>
+
+      <div className="pb-4 border-b border-[var(--border)] no-print">
         <h1 className="text-xl font-bold text-[var(--foreground)] tracking-tight">
           {id.nav.reports}
         </h1>
@@ -295,16 +317,19 @@ export function ReportsView({ initialData }: ReportsViewProps) {
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="font-semibold text-[var(--foreground)] mr-2">Pratinjau Lembar:</span>
             {[
-              { key: "statAbsen", label: "2. Stat. Absen" },
-              { key: "jadwalInfo", label: "1. Jadwal Info" },
-              { key: "lapLogAbsen", label: "3. Lap. Log Absen" },
-              { key: "exceptionStat", label: "4. Exception Stat." },
-              { key: "kartuLaporan", label: "5. Kartu Laporan" },
+              { key: "lapLogAbsen", label: "Daily Attendance (Log Absen)" },
+              { key: "statAbsen", label: "Statistik Absensi" },
+              { key: "jadwalInfo", label: "Jadwal Shift" },
+              { key: "exceptionStat", label: "Pengecualian" },
+              { key: "kartuLaporan", label: "Kartu Laporan" },
             ].map((tab) => (
               <button
                 key={tab.key}
                 type="button"
-                onClick={() => setActiveTab(tab.key as TabType)}
+                onClick={() => {
+                  setActiveTab(tab.key as TabType);
+                  setPage(1);
+                }}
                 className={`min-h-[36px] px-3 py-1 rounded text-xs font-semibold transition-colors focus-visible:outline-2 ${
                   activeTab === tab.key
                     ? "bg-[var(--brand)] text-white"
@@ -316,183 +341,230 @@ export function ReportsView({ initialData }: ReportsViewProps) {
             ))}
           </div>
 
-          <span className="text-xs font-mono text-[var(--muted)]">
-            {dataset.employees.length} Karyawan | {dataset.daysList.length} Hari
-          </span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="min-h-[36px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card-bg)] hover:bg-[var(--border)] text-[var(--foreground)] font-medium text-xs flex items-center gap-1.5 transition-colors focus-visible:outline-2 no-print"
+            >
+              <svg className="w-4 h-4 text-[var(--muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+              </svg>
+              <span>Cetak / Simpan PDF</span>
+            </button>
+            <span className="text-xs font-mono text-[var(--muted)] no-print">
+              {dataset.employees.length} Karyawan | {dataset.daysList.length} Hari
+            </span>
+          </div>
         </div>
 
         <div className="p-4 overflow-x-auto text-xs">
-          {activeTab === "jadwalInfo" && (
-            <div className="space-y-2">
-              <div className="font-semibold text-[var(--foreground)]">Laporan Jadwal ({dataset.dateRangeStr})</div>
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-medium">
-                    <th scope="col" className="px-3 py-2">ID</th>
-                    <th scope="col" className="px-3 py-2">Nama</th>
-                    <th scope="col" className="px-3 py-2">Departemen</th>
-                    {dataset.daysList.map((d) => (
-                      <th key={d.day} scope="col" className="px-1.5 py-1 text-center font-mono">
-                        <div>{d.day}</div>
-                        <div className="text-[10px] text-[var(--muted)]">{d.dayName}</div>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {dataset.employees.map((emp) => (
-                    <tr key={emp.employee.id} className="hover:bg-[var(--border)]/30">
-                      <td className="px-3 py-2 font-mono">{emp.employee.pin}</td>
-                      <td className="px-3 py-2 font-semibold text-[var(--foreground)]">{emp.employee.name}</td>
-                      <td className="px-3 py-2 text-[var(--muted)]">{emp.employee.departmentName}</td>
-                      {emp.days.map((d) => (
-                        <td key={d.day} className="px-1.5 py-1 text-center font-mono font-medium">
-                          {d.scheduleCode || "-"}
-                        </td>
+          {activeTab === "lapLogAbsen" && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between font-semibold text-[var(--foreground)]">
+                <span>Lap. Detail Absensi ({dataset.dateRangeStr})</span>
+                <span className="text-xs text-[var(--muted)] font-normal no-print">
+                  Format tabel sesuai Excel (Waktu Tap Masuk / Keluar)
+                </span>
+              </div>
+              <div className="overflow-x-auto border border-[var(--border)] rounded-md">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-medium">
+                      <th scope="col" rowSpan={2} className="px-3 py-2 border-r border-[var(--border)] w-24">ID</th>
+                      <th scope="col" rowSpan={2} className="px-3 py-2 border-r border-[var(--border)] min-w-[160px]">Nama</th>
+                      <th scope="col" rowSpan={2} className="px-3 py-2 border-r border-[var(--border)] min-w-[120px]">Departemen</th>
+                      {dataset.daysList.map((d) => (
+                        <th key={d.day} scope="col" className="px-2 py-1 text-center font-mono border-r border-[var(--border)] min-w-[64px]">
+                          <div>{d.day}</div>
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                    <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-medium">
+                      {dataset.daysList.map((d) => (
+                        <th key={d.day} scope="col" className="px-2 py-1 text-center font-mono text-[10px] text-[var(--muted)] border-r border-[var(--border)]">
+                          {d.dayName}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {paginatedEmployees.map((emp) => (
+                      <tr key={emp.employee.id} className="hover:bg-[var(--border)]/30">
+                        <td className="px-3 py-2 font-mono font-medium border-r border-[var(--border)] text-[var(--foreground)]">{emp.employee.pin}</td>
+                        <td className="px-3 py-2 font-semibold text-[var(--foreground)] border-r border-[var(--border)] whitespace-nowrap">{emp.employee.name}</td>
+                        <td className="px-3 py-2 text-[var(--muted)] border-r border-[var(--border)] whitespace-nowrap">{emp.employee.departmentName}</td>
+                        {emp.days.map((d) => (
+                          <td key={d.day} className="px-2 py-1.5 text-center font-mono text-[11px] border-r border-[var(--border)] whitespace-pre-line leading-tight text-[var(--foreground)]">
+                            {d.allPunches.length > 0 ? d.allPunches.join("\n") : "-"}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
           {activeTab === "statAbsen" && (
-            <div className="space-y-2">
+            <div className="space-y-3">
               <div className="font-semibold text-[var(--foreground)]">Lap. Statistik Absensi ({dataset.dateRangeStr})</div>
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-medium">
-                    <th scope="col" className="px-3 py-2">ID</th>
-                    <th scope="col" className="px-3 py-2">Nama</th>
-                    <th scope="col" className="px-3 py-2 font-mono">Normal</th>
-                    <th scope="col" className="px-3 py-2 font-mono">Real</th>
-                    <th scope="col" className="px-3 py-2 text-center">Terlambat (Kali)</th>
-                    <th scope="col" className="px-3 py-2 text-right">Terlambat (Min)</th>
-                    <th scope="col" className="px-3 py-2 text-center">Pulang Awal (Kali)</th>
-                    <th scope="col" className="px-3 py-2 text-right">Pulang Awal (Min)</th>
-                    <th scope="col" className="px-3 py-2 text-center font-mono">Hari Absen</th>
-                    <th scope="col" className="px-3 py-2 text-center">Absen (Hari)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {dataset.employees.map((emp) => (
-                    <tr key={emp.employee.id} className="hover:bg-[var(--border)]/30">
-                      <td className="px-3 py-2 font-mono">{emp.employee.pin}</td>
-                      <td className="px-3 py-2 font-semibold text-[var(--foreground)]">{emp.employee.name}</td>
-                      <td className="px-3 py-2 font-mono text-[var(--muted)]">
-                        {formatMinutesToDuration(emp.summary.normalWorkMinutes)}
-                      </td>
-                      <td className="px-3 py-2 font-mono font-bold text-[var(--foreground)]">
-                        {formatMinutesToDuration(emp.summary.realWorkMinutes)}
-                      </td>
-                      <td className="px-3 py-2 text-center font-mono text-amber-700 dark:text-amber-400">
-                        {emp.summary.lateCount}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-amber-700 dark:text-amber-400">
-                        {emp.summary.lateMinutes}
-                      </td>
-                      <td className="px-3 py-2 text-center font-mono text-amber-700 dark:text-amber-400">
-                        {emp.summary.earlyLeaveCount}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-amber-700 dark:text-amber-400">
-                        {emp.summary.earlyLeaveMinutes}
-                      </td>
-                      <td className="px-3 py-2 text-center font-mono font-semibold text-[var(--foreground)]">
-                        {emp.summary.scheduledDays}/{emp.summary.presentDays}
-                      </td>
-                      <td className="px-3 py-2 text-center font-mono text-rose-700 dark:text-rose-400">
-                        {emp.summary.absentDays}
-                      </td>
+              <div className="overflow-x-auto border border-[var(--border)] rounded-md">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-medium">
+                      <th scope="col" className="px-3 py-2">ID</th>
+                      <th scope="col" className="px-3 py-2">Nama</th>
+                      <th scope="col" className="px-3 py-2 font-mono">Normal</th>
+                      <th scope="col" className="px-3 py-2 font-mono">Real</th>
+                      <th scope="col" className="px-3 py-2 text-center">Terlambat (Kali)</th>
+                      <th scope="col" className="px-3 py-2 text-right">Terlambat (Min)</th>
+                      <th scope="col" className="px-3 py-2 text-center">Pulang Awal (Kali)</th>
+                      <th scope="col" className="px-3 py-2 text-right">Pulang Awal (Min)</th>
+                      <th scope="col" className="px-3 py-2 text-center font-mono">Hari Absen</th>
+                      <th scope="col" className="px-3 py-2 text-center">Absen (Hari)</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {paginatedEmployees.map((emp) => (
+                      <tr key={emp.employee.id} className="hover:bg-[var(--border)]/30">
+                        <td className="px-3 py-2 font-mono">{emp.employee.pin}</td>
+                        <td className="px-3 py-2 font-semibold text-[var(--foreground)]">{emp.employee.name}</td>
+                        <td className="px-3 py-2 font-mono text-[var(--muted)]">
+                          {formatMinutesToDuration(emp.summary.normalWorkMinutes)}
+                        </td>
+                        <td className="px-3 py-2 font-mono font-bold text-[var(--foreground)]">
+                          {formatMinutesToDuration(emp.summary.realWorkMinutes)}
+                        </td>
+                        <td className="px-3 py-2 text-center font-mono text-amber-700 dark:text-amber-400">
+                          {emp.summary.lateCount}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono text-amber-700 dark:text-amber-400">
+                          {emp.summary.lateMinutes}
+                        </td>
+                        <td className="px-3 py-2 text-center font-mono text-amber-700 dark:text-amber-400">
+                          {emp.summary.earlyLeaveCount}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono text-amber-700 dark:text-amber-400">
+                          {emp.summary.earlyLeaveMinutes}
+                        </td>
+                        <td className="px-3 py-2 text-center font-mono font-semibold text-[var(--foreground)]">
+                          {emp.summary.scheduledDays}/{emp.summary.presentDays}
+                        </td>
+                        <td className="px-3 py-2 text-center font-mono text-rose-700 dark:text-rose-400">
+                          {emp.summary.absentDays}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
-          {activeTab === "lapLogAbsen" && (
-            <div className="space-y-4">
-              <div className="font-semibold text-[var(--foreground)]">Lap. Detail Absensi ({dataset.dateRangeStr})</div>
-              {dataset.employees.map((emp) => (
-                <div key={emp.employee.id} className="border border-[var(--border)] rounded p-3 bg-[var(--background)] space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span>ID: <strong className="font-mono">{emp.employee.pin}</strong></span>
-                    <span>Nama: <strong>{emp.employee.name}</strong></span>
-                    <span className="text-[var(--muted)]">Dept: {emp.employee.departmentName}</span>
-                  </div>
-                  <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 text-center font-mono text-[11px]">
-                    {emp.days.map((d) => (
-                      <div key={d.day} className="p-1 rounded border border-[var(--border)] bg-[var(--card-bg)]">
-                        <div className="text-[10px] text-[var(--muted)]">{d.day} ({d.dayName})</div>
-                        <div className="font-medium mt-0.5 text-[var(--foreground)]">
-                          {d.allPunches.length > 0 ? d.allPunches.join(" / ") : "-"}
-                        </div>
-                      </div>
+          {activeTab === "jadwalInfo" && (
+            <div className="space-y-3">
+              <div className="font-semibold text-[var(--foreground)]">Laporan Jadwal ({dataset.dateRangeStr})</div>
+              <div className="overflow-x-auto border border-[var(--border)] rounded-md">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-medium">
+                      <th scope="col" rowSpan={2} className="px-3 py-2 border-r border-[var(--border)]">ID</th>
+                      <th scope="col" rowSpan={2} className="px-3 py-2 border-r border-[var(--border)]">Nama</th>
+                      <th scope="col" rowSpan={2} className="px-3 py-2 border-r border-[var(--border)]">Departemen</th>
+                      {dataset.daysList.map((d) => (
+                        <th key={d.day} scope="col" className="px-1.5 py-1 text-center font-mono border-r border-[var(--border)]">
+                          <div>{d.day}</div>
+                        </th>
+                      ))}
+                    </tr>
+                    <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-medium">
+                      {dataset.daysList.map((d) => (
+                        <th key={d.day} scope="col" className="px-1.5 py-1 text-center font-mono text-[10px] text-[var(--muted)] border-r border-[var(--border)]">
+                          {d.dayName}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {paginatedEmployees.map((emp) => (
+                      <tr key={emp.employee.id} className="hover:bg-[var(--border)]/30">
+                        <td className="px-3 py-2 font-mono border-r border-[var(--border)]">{emp.employee.pin}</td>
+                        <td className="px-3 py-2 font-semibold text-[var(--foreground)] border-r border-[var(--border)] whitespace-nowrap">{emp.employee.name}</td>
+                        <td className="px-3 py-2 text-[var(--muted)] border-r border-[var(--border)] whitespace-nowrap">{emp.employee.departmentName}</td>
+                        {emp.days.map((d) => (
+                          <td key={d.day} className="px-1.5 py-1 text-center font-mono font-medium border-r border-[var(--border)]">
+                            {d.scheduleCode || "-"}
+                          </td>
+                        ))}
+                      </tr>
                     ))}
-                  </div>
-                </div>
-              ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
           {activeTab === "exceptionStat" && (
-            <div className="space-y-2">
+            <div className="space-y-3">
               <div className="font-semibold text-[var(--foreground)]">Exc. Lap. Statistik ({dataset.dateRangeStr})</div>
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-medium">
-                    <th scope="col" className="px-3 py-2">ID</th>
-                    <th scope="col" className="px-3 py-2">Nama</th>
-                    <th scope="col" className="px-3 py-2">Tanggal</th>
-                    <th scope="col" className="px-3 py-2 font-mono">Masuk</th>
-                    <th scope="col" className="px-3 py-2 font-mono">Keluar</th>
-                    <th scope="col" className="px-3 py-2 text-right">Terlambat</th>
-                    <th scope="col" className="px-3 py-2 text-right">Pulang Awal</th>
-                    <th scope="col" className="px-3 py-2 text-right">Absen</th>
-                    <th scope="col" className="px-3 py-2 text-right font-bold">Total</th>
-                    <th scope="col" className="px-3 py-2">Catatan</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {dataset.employees.flatMap((emp) =>
-                    emp.days
-                      .filter((d) => d.lateMin > 0 || d.earlyLeaveMin > 0 || (d.status === "ABSENT" && d.scheduleCode !== ""))
-                      .map((d) => (
-                        <tr key={`${emp.employee.id}_${d.dateStr}`} className="hover:bg-[var(--border)]/30">
-                          <td className="px-3 py-1.5 font-mono">{emp.employee.pin}</td>
-                          <td className="px-3 py-1.5 font-semibold text-[var(--foreground)]">{emp.employee.name}</td>
-                          <td className="px-3 py-1.5 font-mono">{d.dateStr}</td>
-                          <td className="px-3 py-1.5 font-mono">{d.firstIn || "-"}</td>
-                          <td className="px-3 py-1.5 font-mono">{d.lastOut || "-"}</td>
-                          <td className="px-3 py-1.5 text-right font-mono text-amber-700 dark:text-amber-400">
-                            {d.lateMin > 0 ? `${d.lateMin} mnt` : "-"}
-                          </td>
-                          <td className="px-3 py-1.5 text-right font-mono text-amber-700 dark:text-amber-400">
-                            {d.earlyLeaveMin > 0 ? `${d.earlyLeaveMin} mnt` : "-"}
-                          </td>
-                          <td className="px-3 py-1.5 text-right font-mono text-rose-700 dark:text-rose-400">
-                            {d.absentMin > 0 ? `${d.absentMin} mnt` : "-"}
-                          </td>
-                          <td className="px-3 py-1.5 text-right font-mono font-bold text-[var(--foreground)]">
-                            {d.lateMin + d.earlyLeaveMin + d.absentMin} mnt
-                          </td>
-                          <td className="px-3 py-1.5 text-[var(--muted)]">
-                            {d.status === "ABSENT"
-                              ? "Absen"
-                              : d.lateMin > 0 && d.earlyLeaveMin > 0
-                              ? "Terlambat & Pulang Awal"
-                              : d.lateMin > 0
-                              ? "Terlambat"
-                              : d.earlyLeaveMin > 0
-                              ? "Pulang Awal"
-                              : "1 Tap"}
-                          </td>
-                        </tr>
-                      ))
-                  )}
-                </tbody>
-              </table>
+              <div className="overflow-x-auto border border-[var(--border)] rounded-md">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-medium">
+                      <th scope="col" className="px-3 py-2">ID</th>
+                      <th scope="col" className="px-3 py-2">Nama</th>
+                      <th scope="col" className="px-3 py-2">Tanggal</th>
+                      <th scope="col" className="px-3 py-2 font-mono">Masuk</th>
+                      <th scope="col" className="px-3 py-2 font-mono">Keluar</th>
+                      <th scope="col" className="px-3 py-2 text-right">Terlambat</th>
+                      <th scope="col" className="px-3 py-2 text-right">Pulang Awal</th>
+                      <th scope="col" className="px-3 py-2 text-right">Absen</th>
+                      <th scope="col" className="px-3 py-2 text-right font-bold">Total</th>
+                      <th scope="col" className="px-3 py-2">Catatan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {paginatedEmployees.flatMap((emp) =>
+                      emp.days
+                        .filter((d) => d.lateMin > 0 || d.earlyLeaveMin > 0 || (d.status === "ABSENT" && d.scheduleCode !== ""))
+                        .map((d) => (
+                          <tr key={`${emp.employee.id}_${d.dateStr}`} className="hover:bg-[var(--border)]/30">
+                            <td className="px-3 py-1.5 font-mono">{emp.employee.pin}</td>
+                            <td className="px-3 py-1.5 font-semibold text-[var(--foreground)] whitespace-nowrap">{emp.employee.name}</td>
+                            <td className="px-3 py-1.5 font-mono">{d.dateStr}</td>
+                            <td className="px-3 py-1.5 font-mono">{d.firstIn || "-"}</td>
+                            <td className="px-3 py-1.5 font-mono">{d.lastOut || "-"}</td>
+                            <td className="px-3 py-1.5 text-right font-mono text-amber-700 dark:text-amber-400">
+                              {d.lateMin > 0 ? `${d.lateMin} mnt` : "-"}
+                            </td>
+                            <td className="px-3 py-1.5 text-right font-mono text-amber-700 dark:text-amber-400">
+                              {d.earlyLeaveMin > 0 ? `${d.earlyLeaveMin} mnt` : "-"}
+                            </td>
+                            <td className="px-3 py-1.5 text-right font-mono text-rose-700 dark:text-rose-400">
+                              {d.absentMin > 0 ? `${d.absentMin} mnt` : "-"}
+                            </td>
+                            <td className="px-3 py-1.5 text-right font-mono font-bold text-[var(--foreground)]">
+                              {d.lateMin + d.earlyLeaveMin + d.absentMin} mnt
+                            </td>
+                            <td className="px-3 py-1.5 text-[var(--muted)]">
+                              {d.status === "ABSENT"
+                                ? "Absen"
+                                : d.lateMin > 0 && d.earlyLeaveMin > 0
+                                ? "Terlambat & Pulang Awal"
+                                : d.lateMin > 0
+                                ? "Terlambat"
+                                : d.earlyLeaveMin > 0
+                                ? "Pulang Awal"
+                                : "1 Tap"}
+                            </td>
+                          </tr>
+                        ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
@@ -500,7 +572,7 @@ export function ReportsView({ initialData }: ReportsViewProps) {
             <div className="space-y-4">
               <div className="font-semibold text-[var(--foreground)]">Kartu Laporan Kehadiran Karyawan</div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {dataset.employees.slice(0, 4).map((emp) => (
+                {paginatedEmployees.map((emp) => (
                   <div key={emp.employee.id} className="p-4 rounded border border-[var(--border)] bg-[var(--background)] space-y-3">
                     <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
                       <div>
@@ -543,6 +615,54 @@ export function ReportsView({ initialData }: ReportsViewProps) {
             </div>
           )}
         </div>
+
+        {/* Pagination Toolbar for Large Datasets */}
+        {totalEmployees > 0 && (
+          <div className="px-5 py-3 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs no-print">
+            <div className="flex items-center gap-2 text-[var(--muted)]">
+              <span>Menampilkan:</span>
+              <select
+                aria-label="Jumlah per halaman"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)]"
+              >
+                <option value={10}>10 per halaman</option>
+                <option value={20}>20 per halaman</option>
+                <option value={50}>50 per halaman</option>
+                <option value={totalEmployees}>Semua ({totalEmployees})</option>
+              </select>
+              <span>Total: {totalEmployees} karyawan</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[var(--muted)]">
+                Halaman {currentPage} dari {totalPages}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage <= 1}
+                  className="min-h-[32px] px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] disabled:opacity-40 hover:bg-[var(--border)] transition-colors focus-visible:outline-2"
+                >
+                  Sebelumnya
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage >= totalPages}
+                  className="min-h-[32px] px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] disabled:opacity-40 hover:bg-[var(--border)] transition-colors focus-visible:outline-2"
+                >
+                  Berikutnya
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

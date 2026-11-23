@@ -1,13 +1,20 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** F5 (Attendance Ledger, Manual Adjustments, Audit Trail)
-* **Status:** COMPLETED (Gate delivery-gate-F5.md PASS; Waiting for user "continue" to proceed to F6)
+* **Milestone:** F6 (Reports & Exports: Excel 100% Fidelity, Preview, Print CSS)
+* **Status:** COMPLETED (Gate delivery-gate-F6.md PASS; Fix Pack Milestones F0 - F6 Fully Completed)
 
 ---
 
 ## Done Items
-1. **Milestone F5 Execution (Fix Pack: Attendance Ledger, Manual Adjustments, Audit Trail):**
+1. **Milestone F6 Execution (Fix Pack: Reports & Exports, Excel 100% Fidelity, Preview, Print CSS):**
+   - **On-Screen Sheet Preview & Pagination:** Default view set to Daily Attendance ("lapLogAbsen"). Renders HTML table matching Sheet 3 Excel layout with day numbers, day abbreviations, and multi-line formatted timestamps (`d.allPunches.join("\n")`). Built-in pagination controls (10, 20, 50, all) keep large datasets responsive.
+   - **Excel Export Fidelity (100% Match):** Generates all 11 sheets in both XLSX and legacy BIFF8 XLS (4 fixed sheets plus 7 employee timesheet card sheets). Automated golden export test validates exact cell-by-cell equivalence against `golden_reference.json` across normal work, real work, late counts, late minutes, early leave counts, early leave minutes, present days, and absent days for all 20 employees.
+   - **Batch Queries for Export:** Dataset assembler issues exactly 4 bulk indexed queries (`employee.findMany`, `scheduleAssignment.findMany`, `attendanceDay.findMany`, `punch.findMany`) with zero N+1 database queries.
+   - **Print CSS & One-Click PDF:** Added comprehensive `@media print` styling rules hiding navigation, sidebars, buttons, toolbars, and filters. Forces high-contrast black text on white backgrounds, sets clean table cell borders, ensures `thead` repeats across pages, and adds `.print-only` official header. "Cetak / Simpan PDF" buttons on `/reports` and `/attendance` trigger browser printing.
+   - **Export Rate Limiting & Session Check:** Export route enforces authentication and role authorization (VIEWER rejected with 403). Rate limiter enforces 5 downloads per minute per user returning HTTP 429 with `Retry-After`. Export operations record immutable `EXPORT_REPORT` entries in `AuditLog`.
+   - **Testing & Gates:** 103 tests passing across 20 test files; Next.js production build clean across all 21 routes. Delivery gate documented in `docs/delivery-gate-F6.md`.
+2. **Milestone F5 Execution (Fix Pack: Attendance Ledger, Manual Adjustments, Audit Trail):**
    - **Date Range & Presets:** Added date range filtering (`from` / `to`) to `/attendance` defaulting to the current month in WIB (`YYYY-MM-01` to today), with quick preset shortcuts (Hari Ini, 7 Hari Terakhir, Bulan Ini, Bulan Lalu, Sep 2026), and single-day mode (`from === to`). Preserves URL query parameters.
    - **Rich Ledger Rows:** Table displays square thumbnail photos with initials fallback, NIK (`employeeNo`), employee name, date, shift name/code, check-in, check-out, late minutes, early leave minutes, real worked time, and status badges. Rows with adjustments display a "Disesuaikan" badge with hover tooltip detailing past changes.
    - **Raw Punches Inspector Modal:** Built accessible modal per row showing physical ADMS punches: time in WIB, direction (MASUK / KELUAR), device name, device SN, and verification method.

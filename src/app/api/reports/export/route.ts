@@ -9,6 +9,7 @@ import { fetchReportDataset } from "@/server/reports/data";
 import { buildExcelJsWorkbook } from "@/server/reports/exceljs-generator";
 import { buildSheetJsBiff8Buffer } from "@/server/reports/sheetjs-generator";
 import { getCurrentSession } from "@/lib/auth-guard";
+import { consumeRateLimit } from "@/lib/rate-limit";
 import { UserRole } from "@prisma/client";
 
 export async function GET(req: NextRequest) {
@@ -26,6 +27,23 @@ export async function GET(req: NextRequest) {
       status: 403,
       headers: { "Content-Type": "application/json" },
     });
+  }
+
+  // Rate limit: max 5 exports per minute per user to prevent DOS
+  const rateLimit = consumeRateLimit(`export_${session.user.id}`, 5, 60 * 1000);
+  if (!rateLimit.allowed) {
+    return new Response(
+      JSON.stringify({
+        error: `Batas ekspor terlampaui (maks. 5 kali per menit). Silakan coba lagi dalam ${rateLimit.retryAfterSec} detik.`,
+      }),
+      {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          "Retry-After": String(rateLimit.retryAfterSec),
+        },
+      }
+    );
   }
 
   try {

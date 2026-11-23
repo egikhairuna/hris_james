@@ -90,3 +90,96 @@ select:disabled {
     scroll-behavior: auto !important;
   }
 }
+
+/* F6 Print CSS: Clean, professional PDF and paper printing */
+@media print {
+  @page {
+    margin: 12mm 10mm;
+    size: auto;
+  }
+
+  @page landscape-table {
+    size: landscape;
+    margin: 10mm 8mm;
+  }
+
+  body {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    font-size: 10pt;
+    line-height: 1.4;
+  }
+
+  /* Hide interactive shell elements */
+  nav,
+  aside,
+  header,
+  button,
+  .no-print,
+  [role="tablist"],
+  [role="toolbar"],
+  [aria-label="Dialog Konfigurasi Ekspor"],
+  .no-print-area {
+    display: none !important;
+  }
+
+  /* Expand main container to 100% full width */
+  main,
+  .print-fullwidth {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Reset card backgrounds and borders */
+  div,
+  section,
+  table {
+    box-shadow: none !important;
+    border-color: #CBD5E1 !important;
+  }
+
+  /* Clean tables */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto;
+    font-size: 8.5pt !important;
+  }
+
+  tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-footer-group;
+  }
+
+  th,
+  td {
+    border: 1px solid #CBD5E1 !important;
+    padding: 4px 6px !important;
+    background-color: transparent !important;
+    color: #0F172A !important;
+  }
+
+  th {
+    background-color: #F1F5F9 !important;
+    font-weight: 600 !important;
+  }
+
+  /* Print header banner */
+  .print-only {
+    display: block !important;
+  }
+}
+
+.print-only {
+  display: none;
+}

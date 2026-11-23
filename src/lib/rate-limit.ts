@@ -63,6 +63,33 @@ export function recordFailedAttempt(key: string, windowMs = 15 * 60 * 1000): voi
   attemptsMap.set(key, record);
 }
 
+export function consumeRateLimit(
+  key: string,
+  limit = 5,
+  windowMs = 60 * 1000
+): { allowed: boolean; remaining: number; retryAfterSec: number } {
+  cleanupStale(windowMs);
+  const now = Date.now();
+  const record = attemptsMap.get(key) || { timestamps: [] };
+  const validTimestamps = record.timestamps.filter((t) => now - t < windowMs);
+
+  if (validTimestamps.length >= limit) {
+    const oldest = validTimestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+    return { allowed: false, remaining: 0, retryAfterSec };
+  }
+
+  validTimestamps.push(now);
+  record.timestamps = validTimestamps;
+  attemptsMap.set(key, record);
+
+  return {
+    allowed: true,
+    remaining: limit - validTimestamps.length,
+    retryAfterSec: 0,
+  };
+}
+
 export function resetRateLimit(key: string): void {
   attemptsMap.delete(key);
 }
