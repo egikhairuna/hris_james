@@ -7,23 +7,38 @@ import { EmployeeList, EmployeeListSkeleton } from "./EmployeeList";
 
 interface EmployeesPageProps {
   searchParams: Promise<{
+    q?: string;
     search?: string;
+    dept?: string;
     departmentId?: string;
     status?: string;
     page?: string;
+    view?: string;
   }>;
 }
 
 async function EmployeesContent({ searchParams }: EmployeesPageProps) {
   const resolvedParams = await searchParams;
+  const q = resolvedParams?.q || resolvedParams?.search || "";
+  const dept = resolvedParams?.dept || resolvedParams?.departmentId || "ALL";
+  const status = resolvedParams?.status || "ALL";
+  const page = resolvedParams?.page ? parseInt(resolvedParams.page, 10) : 1;
+  const initialView = resolvedParams?.view === "list" ? "list" : "grid";
+
   const initialData = await getEmployeesData({
-    search: resolvedParams?.search,
-    departmentId: resolvedParams?.departmentId,
-    status: resolvedParams?.status,
-    page: resolvedParams?.page ? parseInt(resolvedParams.page, 10) : 1,
+    search: q,
+    departmentId: dept,
+    status,
+    page,
   });
 
-  return <EmployeeList initialData={initialData} />;
+  return (
+    <EmployeeList
+      initialData={initialData}
+      initialView={initialView}
+      initialQuery={{ q, dept, status, page }}
+    />
+  );
 }
 
 export default function EmployeesPage(props: EmployeesPageProps) {

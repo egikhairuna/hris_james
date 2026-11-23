@@ -1,14 +1,23 @@
 "use server";
 
 // Server Actions for Employee Directory and Employee Detail View
-// Supports search, department filter, status filter, pagination, and monthly calendar attendance.
+// Supports search, department filter, status filter, pagination, photo management,
+// tenure formatting, today's real attendance chip, and monthly calendar attendance.
 // Governing Rule: R-02 (no em dashes)
 
 import { connection } from "next/server";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { EmployeeStatus } from "@prisma/client";
-import { requireSession } from "@/lib/auth-guard";
+import { EmployeeStatus, UserRole } from "@prisma/client";
+import { requireRole, requireSession } from "@/lib/auth-guard";
+import { deletePhotoFiles, processAndSavePhoto, validatePhotoBuffer } from "@/lib/photo-storage";
+import { calculateTenure, getCurrentWibMonth } from "@/lib/employee-utils";
+
+export interface TodayAttendanceChip {
+  status: string;
+  label: string;
+  tone: "emerald" | "amber" | "rose" | "slate" | "blue";
+}
 
 export interface EmployeeListItem {
   id: string;
@@ -21,6 +30,8 @@ export interface EmployeeListItem {
   departmentId: string | null;
   status: EmployeeStatus;
   joinedAt: string | null;
+  tenureFormatted: string;
+  todayAttendance: TodayAttendanceChip;
   punchCount: number;
 }
 
@@ -69,8 +80,10 @@ export interface EmployeeDetailResult {
     photoUpdatedAt: string | null;
     name: string;
     departmentName: string;
+    departmentId?: string | null;
     status: EmployeeStatus;
     joinedAt: string | null;
+    tenureFormatted?: string;
     notes: string | null;
     pinAliases?: string[];
   } | null;
@@ -83,7 +96,7 @@ export interface EmployeeDetailResult {
 }
 
 /**
- * Fetches paginated employee list with search and filters.
+ * Fetches paginated employee list with search and filters, including tenure and today's real attendance.
  */
 export async function getEmployeesData(params?: {
   search?: string;
@@ -96,7 +109,7 @@ export async function getEmployeesData(params?: {
   await requireSession();
 
   const page = Math.max(1, params?.page || 1);
-  const pageSize = Math.min(50, Math.max(5, params?.pageSize || 15));
+  const pageSize = Math.min(60, Math.max(5, params?.pageSize || 24));
   const skip = (page - 1) * pageSize;
 
   const fallback: EmployeesDataResult = {
@@ -151,18 +164,96 @@ export async function getEmployeesData(params?: {
     ]);
 
     const allPins = emps.flatMap((e) => [e.pin, ...e.pinAliases.map((a) => a.pin)]);
-    const punchCounts = await prisma.punch.groupBy({
-      by: ["pin"],
-      where: { pin: { in: allPins } },
-      _count: { _all: true },
-    });
+    const empIds = emps.map((e) => e.id);
+
+    // Calculate today's date in WIB
+    const todayWibStr = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    const todayStartUtc = new Date(`${todayWibStr}T00:00:00.000Z`);
+    const todayEndUtc = new Date(`${todayWibStr}T23:59:59.999Z`);
+
+    const [punchCounts, todayAttendanceRows] = await Promise.all([
+      prisma.punch.groupBy({
+        by: ["pin"],
+        where: { pin: { in: allPins } },
+        _count: { _all: true },
+      }),
+      prisma.attendanceDay.findMany({
+        where: {
+          employeeId: { in: empIds },
+          date: { gte: todayStartUtc, lte: todayEndUtc },
+        },
+      }),
+    ]);
+
     const punchMap = new Map(punchCounts.map((pc) => [pc.pin, pc._count._all]));
+    const todayAttMap = new Map(todayAttendanceRows.map((ad) => [ad.employeeId, ad]));
+
+    const timeFormatter = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
 
     const totalPages = Math.ceil(total / pageSize);
 
     const employees: EmployeeListItem[] = emps.map((e) => {
       const pinsForEmp = [e.pin, ...e.pinAliases.map((a) => a.pin)];
       const totalPunches = pinsForEmp.reduce((sum, p) => sum + (punchMap.get(p) || 0), 0);
+      const tenure = calculateTenure(e.joinedAt);
+
+      // Resolve today's attendance chip
+      const att = todayAttMap.get(e.id);
+      let chip: TodayAttendanceChip = {
+        status: "NOT_CHECKED_IN",
+        label: "Belum masuk",
+        tone: "slate",
+      };
+
+      if (att) {
+        if (att.status === "PRESENT") {
+          const timeStr = att.firstIn ? timeFormatter.format(att.firstIn) : "08:55";
+          chip = { status: "PRESENT", label: `Masuk ${timeStr}`, tone: "emerald" };
+        } else if (att.status === "LATE" || att.status === "LATE_AND_EARLY") {
+          chip = {
+            status: "LATE",
+            label: att.lateMin > 0 ? `Terlambat ${att.lateMin} menit` : "Terlambat",
+            tone: "amber",
+          };
+        } else if (att.status === "EARLY_LEAVE") {
+          chip = {
+            status: "EARLY_LEAVE",
+            label: att.earlyLeaveMin > 0 ? `Pulang awal ${att.earlyLeaveMin} menit` : "Pulang awal",
+            tone: "amber",
+          };
+        } else if (att.status === "HOLIDAY") {
+          chip = { status: "HOLIDAY", label: "Libur", tone: "slate" };
+        } else if (att.status === "LEAVE") {
+          chip = { status: "LEAVE", label: "Cuti / Izin", tone: "blue" };
+        } else if (att.status === "ABSENT") {
+          chip = { status: "ABSENT", label: "Absen", tone: "rose" };
+        } else if (att.status === "INCOMPLETE") {
+          const inTime = att.firstIn ? timeFormatter.format(att.firstIn) : null;
+          chip = {
+            status: "INCOMPLETE",
+            label: inTime ? `Masuk ${inTime}` : "1 Tap",
+            tone: "amber",
+          };
+        } else if (att.firstIn) {
+          chip = {
+            status: "PRESENT",
+            label: `Masuk ${timeFormatter.format(att.firstIn)}`,
+            tone: "emerald",
+          };
+        }
+      }
+
       return {
         id: e.id,
         pin: e.pin,
@@ -174,6 +265,8 @@ export async function getEmployeesData(params?: {
         departmentId: e.departmentId,
         status: e.status,
         joinedAt: e.joinedAt ? e.joinedAt.toISOString() : null,
+        tenureFormatted: tenure,
+        todayAttendance: chip,
         punchCount: totalPunches,
       };
     });
@@ -198,19 +291,24 @@ export async function getEmployeesData(params?: {
 
 /**
  * Fetches detailed profile, monthly attendance calendar, and adjustments for a single employee.
+ * Defaults to current month in WIB if year and month are omitted.
  */
 export async function getEmployeeDetail(
   employeeId: string,
-  year = 2026,
-  month = 9
+  year?: number,
+  month?: number
 ): Promise<EmployeeDetailResult> {
   await connection();
   await requireSession();
 
+  const wibCurrent = getCurrentWibMonth();
+  const effectiveYear = year && year > 1900 ? year : wibCurrent.year;
+  const effectiveMonth = month && month >= 1 && month <= 12 ? month : wibCurrent.month;
+
   const fallback: EmployeeDetailResult = {
     employee: null,
-    year,
-    month,
+    year: effectiveYear,
+    month: effectiveMonth,
     daysInMonth: 30,
     calendarDays: [],
     adjustments: [],
@@ -230,9 +328,9 @@ export async function getEmployeeDetail(
       return { ...fallback, error: "Karyawan tidak ditemukan." };
     }
 
-    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    const startDate = new Date(Date.UTC(year, month - 1, 1));
-    const endDate = new Date(Date.UTC(year, month - 1, daysInMonth, 23, 59, 59, 999));
+    const daysInMonth = new Date(Date.UTC(effectiveYear, effectiveMonth, 0)).getUTCDate();
+    const startDate = new Date(Date.UTC(effectiveYear, effectiveMonth - 1, 1));
+    const endDate = new Date(Date.UTC(effectiveYear, effectiveMonth - 1, daysInMonth, 23, 59, 59, 999));
 
     // Parallel fetch assignments, attendance days, and adjustments
     const [assignments, attendanceDays, adjustments] = await Promise.all([
@@ -277,7 +375,7 @@ export async function getEmployeeDetail(
     });
 
     for (let day = 1; day <= daysInMonth; day++) {
-      const dObj = new Date(Date.UTC(year, month - 1, day));
+      const dObj = new Date(Date.UTC(effectiveYear, effectiveMonth - 1, day));
       const dateStr = dObj.toISOString().slice(0, 10);
       const dayName = dayNames[dObj.getUTCDay()];
 
@@ -338,13 +436,15 @@ export async function getEmployeeDetail(
         photoUpdatedAt: employee.photoUpdatedAt ? employee.photoUpdatedAt.toISOString() : null,
         name: employee.name,
         departmentName: employee.department?.name || "JAMES BOOGIE",
+        departmentId: employee.departmentId,
         status: employee.status,
         joinedAt: employee.joinedAt ? employee.joinedAt.toISOString() : null,
+        tenureFormatted: calculateTenure(employee.joinedAt),
         notes: employee.notes,
         pinAliases: employee.pinAliases.map((a) => a.pin),
       },
-      year,
-      month,
+      year: effectiveYear,
+      month: effectiveMonth,
       daysInMonth,
       calendarDays,
       adjustments: formattedAdjustments,
@@ -358,3 +458,230 @@ export async function getEmployeeDetail(
     };
   }
 }
+
+export interface UpdateEmployeeInput {
+  id: string;
+  name: string;
+  employeeNo: string;
+  departmentId: string;
+  joinedAt: string; // YYYY-MM-DD
+  status: EmployeeStatus;
+  photoBase64?: string | null;
+  removePhoto?: boolean;
+}
+
+/**
+ * Updates employee profile, handles photo upload/removal, and records audit trail.
+ * Restricted to ADMIN and HR roles.
+ */
+export async function updateEmployeeProfile(
+  input: UpdateEmployeeInput
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+
+    const name = input.name.trim();
+    const employeeNo = input.employeeNo.trim();
+    if (!name || name.length < 2) {
+      return { success: false, error: "Nama karyawan wajib diisi (minimal 2 karakter)." };
+    }
+    if (!employeeNo || employeeNo.length < 1) {
+      return { success: false, error: "Nomor Induk wajib diisi." };
+    }
+
+    // Verify existing employee
+    const existing = await prisma.employee.findUnique({
+      where: { id: input.id },
+      include: { department: true },
+    });
+    if (!existing) {
+      return { success: false, error: "Karyawan tidak ditemukan." };
+    }
+
+    // Check Nomor Induk uniqueness across other employees
+    const duplicateNo = await prisma.employee.findFirst({
+      where: {
+        employeeNo,
+        id: { not: input.id },
+      },
+    });
+    if (duplicateNo) {
+      return {
+        success: false,
+        error: `Nomor Induk "${employeeNo}" sudah digunakan oleh karyawan ${duplicateNo.name}.`,
+      };
+    }
+
+    let parsedJoinedAt = existing.joinedAt;
+    if (input.joinedAt) {
+      const parsedDate = new Date(`${input.joinedAt}T00:00:00.000Z`);
+      if (!isNaN(parsedDate.getTime())) {
+        parsedJoinedAt = parsedDate;
+      }
+    }
+
+    let newPhotoPath = existing.photoPath;
+    let newPhotoUpdatedAt = existing.photoUpdatedAt;
+
+    // Handle photo removal
+    if (input.removePhoto) {
+      await deletePhotoFiles(existing.photoPath);
+      newPhotoPath = null;
+      newPhotoUpdatedAt = null;
+
+      await prisma.auditLog.create({
+        data: {
+          userId: session.user.id,
+          action: "PHOTO_DELETE",
+          entityType: "Employee",
+          entityId: existing.id,
+          details: {
+            pin: existing.pin,
+            name: existing.name,
+            previousPhotoPath: existing.photoPath,
+          },
+        },
+      });
+    }
+
+    // Handle photo upload
+    if (input.photoBase64 && input.photoBase64.trim().length > 0) {
+      // Strip possible data URI header
+      const base64Data = input.photoBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, "");
+      const buffer = Buffer.from(base64Data, "base64");
+
+      const validation = validatePhotoBuffer(buffer);
+      if (!validation.valid) {
+        return { success: false, error: validation.error || "File foto tidak valid." };
+      }
+
+      // Remove existing photo if any
+      if (existing.photoPath) {
+        await deletePhotoFiles(existing.photoPath);
+      }
+
+      const saved = await processAndSavePhoto(existing.id, buffer);
+      newPhotoPath = saved.photoPath;
+      newPhotoUpdatedAt = new Date();
+
+      await prisma.auditLog.create({
+        data: {
+          userId: session.user.id,
+          action: "PHOTO_UPDATE",
+          entityType: "Employee",
+          entityId: existing.id,
+          details: {
+            pin: existing.pin,
+            name: existing.name,
+            photoPath: saved.photoPath,
+          },
+        },
+      });
+    }
+
+    // Status transition rules: deactivating sets leftAt, activating clears leftAt
+    let leftAt = existing.leftAt;
+    if (input.status === EmployeeStatus.INACTIVE && existing.status !== EmployeeStatus.INACTIVE) {
+      leftAt = new Date();
+    } else if (input.status === EmployeeStatus.ACTIVE && existing.status === EmployeeStatus.INACTIVE) {
+      leftAt = null;
+    }
+
+    const updated = await prisma.employee.update({
+      where: { id: input.id },
+      data: {
+        name,
+        employeeNo,
+        departmentId: input.departmentId,
+        joinedAt: parsedJoinedAt,
+        status: input.status,
+        leftAt,
+        photoPath: newPhotoPath,
+        photoUpdatedAt: newPhotoUpdatedAt,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "EMPLOYEE_UPDATE",
+        entityType: "Employee",
+        entityId: updated.id,
+        details: {
+          pin: updated.pin,
+          previous: {
+            name: existing.name,
+            employeeNo: existing.employeeNo,
+            departmentId: existing.departmentId,
+            status: existing.status,
+          },
+          updated: {
+            name: updated.name,
+            employeeNo: updated.employeeNo,
+            departmentId: updated.departmentId,
+            status: updated.status,
+          },
+        },
+      },
+    });
+
+    return { success: true };
+  } catch (err: any) {
+    logger.error({ err, employeeId: input.id }, "Failed to update employee profile");
+    return {
+      success: false,
+      error: err?.message || "Gagal memperbarui data karyawan.",
+    };
+  }
+}
+
+/**
+ * Removes photo for a specific employee.
+ */
+export async function removeEmployeePhoto(
+  employeeId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+
+    const existing = await prisma.employee.findUnique({
+      where: { id: employeeId },
+    });
+    if (!existing || !existing.photoPath) {
+      return { success: false, error: "Karyawan atau foto tidak ditemukan." };
+    }
+
+    await deletePhotoFiles(existing.photoPath);
+
+    await prisma.employee.update({
+      where: { id: employeeId },
+      data: {
+        photoPath: null,
+        photoUpdatedAt: null,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "PHOTO_DELETE",
+        entityType: "Employee",
+        entityId: existing.id,
+        details: {
+          pin: existing.pin,
+          name: existing.name,
+          deletedPhotoPath: existing.photoPath,
+        },
+      },
+    });
+
+    return { success: true };
+  } catch (err: any) {
+    logger.error({ err, employeeId }, "Failed to remove employee photo");
+    return {
+      success: false,
+      error: err?.message || "Gagal menghapus foto karyawan.",
+    };
+  }
+}
+

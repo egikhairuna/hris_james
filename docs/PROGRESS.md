@@ -1,13 +1,22 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** F2 (Device to ACC Flow)
-* **Status:** COMPLETED (Gate delivery-gate-F2.md PASS; Waiting for user "continue" to proceed to F3)
+* **Milestone:** F3 (Employees: Grid cards + List, Photos)
+* **Status:** COMPLETED (Gate delivery-gate-F3.md PASS; Waiting for user "continue" to proceed to F4)
 
 ---
 
 ## Done Items
-1. **Milestone F2 Execution (Fix Pack: Device to ACC Flow End-to-End):**
+1. **Milestone F3 Execution (Fix Pack: Employee Directory Grid & List, Photo Upload & Management):**
+   - **View Toggle & URL Synchronization:** Added Grid and List toggle on `/employees` (default Grid), persisting selection in `localStorage` (safeguarded in `try/catch`) and synchronizing with URL search query (`?view=grid|list&q=&dept=&status=&page=`).
+   - **Card (Grid) Architecture:** Implemented card grid responsive across viewports (1 column at 375px compact horizontal card, 2 at sm, 3 at lg, 4 to 5 at 2xl). Features square photo area with initials avatar fallback in `DESIGN.md` palette (never stock or AI faces per R-22/R-23), name hierarchy, quiet NIK, department, status badge, formatted tenure (`X thn Y bln`), and real-time attendance chip from `AttendanceDay`. Documented R-14 exception in `docs/design-decisions.md`.
+   - **Dense List Table:** Added compact table view inside horizontal scroll container with thumbnail avatar, NIK, name, department, status, tenure, today's chip, and actions.
+   - **Explicit UI States:** Built dedicated loading skeletons for both views (`aria-busy="true"`), distinct empty states (zero employees vs zero search results with reset filter button), and error state with retry.
+   - **Photo Upload & Processing Pipeline (UU PDP Compliant):** Built `src/lib/photo-storage.ts` validating binary magic bytes (JPEG, PNG, WebP) up to 5 MB. Uses `sharp` to strip EXIF metadata, crop square, and output 512x512 full and 128x128 thumbnail WebP assets to volume `/data/uploads`. Served via authenticated route `/api/employees/[id]/photo` with `ETag` and private caching. Uploads volume included in `scripts/backup.sh` and `restore.sh`.
+   - **Employee Edit Dialog:** Built accessible `<EmployeeEditModal />` (focus trap, Escape key handling, focus return) for ADMIN/HR to edit name, NIK, department, join date, status (deactivate sets `leftAt`), and upload/remove photos with audit logging (`EMPLOYEE_UPDATE`, `PHOTO_UPDATE`, `PHOTO_DELETE`).
+   - **Employee Detail URL Preservation:** Removed hardcoded 2026/9 default in favor of current month in WIB (`Asia/Jakarta`). Month picker and navigation update and preserve `?m=YYYY-MM` in URL.
+   - **Testing & Gates:** 98 tests passing across 19 test files; Next.js production build clean across all 22 routes. Delivery gate documented in `docs/delivery-gate-F3.md`.
+2. **Milestone F2 Execution (Fix Pack: Device to ACC Flow End-to-End):**
    - **Reconciliation & Status Rules:** Enforced single device data rule: raw storage only for unknown/PENDING devices; DISABLED devices return 200 OK immediately without storing data. Built `AdmsReconcileService.reconcileDeviceData(deviceId)` which on device approval creates "Menunggu ACC" employees from all distinct PINs in stored punches and raw USERINFO requests, and processes stored punches.
    - **Pending Device Banner:** Added `<PendingDeviceBanner />` to AppShell on all pages displaying pending device count with 1-click "Setujui Sekarang" button for ADMIN.
    - **Transactional Batch Ingest:** Refactored `AdmsIngestService.ingestAttlog` with `prisma.$transaction`, batch `createMany` with `skipDuplicates`, 60-second database-level dedup window, pure engine attendance recomputation for active employees, and deferred SSE `TAP` broadcasting post-commit.

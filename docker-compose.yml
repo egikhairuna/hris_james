@@ -32,6 +32,9 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       NODE_ENV: production
+      UPLOADS_DIR: /data/uploads
+    volumes:
+      - absensi_uploads:/data/uploads
     ports:
       - "3000:3000"
 
@@ -67,6 +70,7 @@ services:
       BACKUP_KEEP_DAYS: 30
     volumes:
       - absensi_backups:/backups
+      - absensi_uploads:/data/uploads:ro
       - ./scripts/backup.sh:/backup.sh:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -79,6 +83,8 @@ volumes:
   absensi_pgdata:
     driver: local
   absensi_backups:
+    driver: local
+  absensi_uploads:
     driver: local
   caddy_data:
     driver: local

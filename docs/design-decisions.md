@@ -52,6 +52,7 @@
 * **Decision (Request-time Rendering via connection()):** Live board and daily stats data loaders invoke await connection() to dynamically fetch real-time database state during Next.js 16 Partial Prerendering.
 
 ## 9. Employees, Attendance Records & Audit Log Decisions (Milestone M5)
+* **Decision (Employee Directory Card Grid R-14 Exception):** Cards provide rapid visual identification of staff members via photo avatars and today's live presence chip, fulfilling direct operational requirements for floor managers.
 * **Decision (Employee-PIN Punch Aggregation via groupBy):** Rather than creating artificial foreign keys between mutable employee records and raw immutable device punches, punches are aggregated dynamically by PIN, keeping physical telemetry decoupled from HR profile edits.
 * **Decision (Multi-Day Calendar Tabulation on Detail View):** The employee detail view tabulates all days of the month with Indonesian weekday codes (SIL, RAB, KAM, etc.) and attendance flags, mirroring the employee's physical report card (Kartu Laporan).
 * **Decision (Mandatory Operational Reason for Adjustments):** Any manual modification to firstIn, lastOut, or status requires a validated reason (min. 5 chars) written to both Adjustment and AuditLog tables per R-26 / R-31.

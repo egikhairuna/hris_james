@@ -1,27 +1,94 @@
 "use client";
 
-// Employee Directory Client Component
-// Search, department filter, status filter, and pagination with full accessibility.
+// Employee Directory Client Component with Card Grid and Dense List Views
+// Features URL-driven filters, localStorage view memory, photo avatars, today's attendance chips,
+// tenure display, responsive breakpoints, loading skeletons, explicit empty/error states, and edit modal.
 // Governing Rule: R-02 (no em dashes)
 
-import { useState, useTransition } from "react";
+import { useState, useEffect, useTransition } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { id } from "@/lib/i18n/id";
-import { EmployeesDataResult, getEmployeesData } from "./actions";
+import { EmployeesDataResult, EmployeeListItem, getEmployeesData } from "./actions";
+import { EmployeeAvatar } from "@/components/EmployeeAvatar";
+import { EmployeeEditModal } from "@/components/EmployeeEditModal";
 
 interface EmployeeListProps {
   initialData: EmployeesDataResult;
+  initialView?: "grid" | "list";
+  initialQuery?: {
+    q?: string;
+    dept?: string;
+    status?: string;
+    page?: number;
+  };
 }
 
-export function EmployeeList({ initialData }: EmployeeListProps) {
+export function EmployeeList({
+  initialData,
+  initialView = "grid",
+  initialQuery,
+}: EmployeeListProps) {
   const [data, setData] = useState<EmployeesDataResult>(initialData);
-  const [search, setSearch] = useState("");
-  const [selectedDept, setSelectedDept] = useState("ALL");
-  const [selectedStatus, setSelectedStatus] = useState("ALL");
+  const [view, setView] = useState<"grid" | "list">(initialView);
+  const [search, setSearch] = useState(initialQuery?.q || "");
+  const [selectedDept, setSelectedDept] = useState(initialQuery?.dept || "ALL");
+  const [selectedStatus, setSelectedStatus] = useState(initialQuery?.status || "ALL");
+  const [currentPage, setCurrentPage] = useState(initialQuery?.page || 1);
+
   const [isPending, startTransition] = useTransition();
+  const [editEmployee, setEditEmployee] = useState<EmployeeListItem | null>(null);
 
   const router = useRouter();
+
+  // Remember view in localStorage (wrapped in try/catch)
+  useEffect(() => {
+    try {
+      const savedView = localStorage.getItem("absensi_employees_view");
+      if (savedView === "list" || savedView === "grid") {
+        if (!initialQuery?.q && !initialQuery?.dept && initialView === "grid") {
+          setView(savedView);
+        }
+      }
+    } catch {
+      // Ignore localStorage access failures
+    }
+  }, [initialView, initialQuery]);
+
+  const updateView = (nextView: "grid" | "list") => {
+    setView(nextView);
+    try {
+      localStorage.setItem("absensi_employees_view", nextView);
+    } catch {
+      // Ignore localStorage access failures
+    }
+    syncUrl({ nextView });
+  };
+
+  const syncUrl = (params?: {
+    nextSearch?: string;
+    nextDept?: string;
+    nextStatus?: string;
+    nextPage?: number;
+    nextView?: "grid" | "list";
+  }) => {
+    const qVal = params?.nextSearch !== undefined ? params.nextSearch : search;
+    const deptVal = params?.nextDept !== undefined ? params.nextDept : selectedDept;
+    const statusVal = params?.nextStatus !== undefined ? params.nextStatus : selectedStatus;
+    const pageVal = params?.nextPage !== undefined ? params.nextPage : currentPage;
+    const viewVal = params?.nextView !== undefined ? params.nextView : view;
+
+    const urlParams = new URLSearchParams();
+    if (viewVal && viewVal !== "grid") urlParams.set("view", viewVal);
+    if (qVal && qVal.trim()) urlParams.set("q", qVal.trim());
+    if (deptVal && deptVal !== "ALL") urlParams.set("dept", deptVal);
+    if (statusVal && statusVal !== "ALL") urlParams.set("status", statusVal);
+    if (pageVal && pageVal > 1) urlParams.set("page", pageVal.toString());
+
+    const queryString = urlParams.toString();
+    const targetUrl = `/employees${queryString ? `?${queryString}` : ""}`;
+    router.replace(targetUrl, { scroll: false });
+  };
 
   const handleFilterChange = (params: {
     search?: string;
@@ -37,6 +104,9 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
     setSearch(nextSearch);
     setSelectedDept(nextDept);
     setSelectedStatus(nextStatus);
+    setCurrentPage(nextPage);
+
+    syncUrl({ nextSearch, nextDept, nextStatus, nextPage });
 
     startTransition(async () => {
       const result = await getEmployeesData({
@@ -50,23 +120,40 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
     });
   };
 
+  const handleResetFilters = () => {
+    handleFilterChange({ search: "", departmentId: "ALL", status: "ALL", page: 1 });
+  };
+
+  const handleRefresh = () => {
+    startTransition(async () => {
+      const result = await getEmployeesData({
+        search,
+        departmentId: selectedDept,
+        status: selectedStatus,
+        page: currentPage,
+        pageSize: data.pageSize,
+      });
+      setData(result);
+    });
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "ACTIVE":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
             Aktif
           </span>
         );
       case "PENDING":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
             Menunggu ACC
           </span>
         );
       case "INACTIVE":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300">
+          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300">
             Nonaktif
           </span>
         );
@@ -75,8 +162,33 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
     }
   };
 
+  const renderAttendanceChip = (chip: EmployeeListItem["todayAttendance"]) => {
+    let colorClasses = "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700";
+
+    if (chip.tone === "emerald") {
+      colorClasses = "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900";
+    } else if (chip.tone === "amber") {
+      colorClasses = "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-900";
+    } else if (chip.tone === "rose") {
+      colorClasses = "bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-rose-200 dark:border-rose-900";
+    } else if (chip.tone === "blue") {
+      colorClasses = "bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-900";
+    }
+
+    return (
+      <span
+        className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${colorClasses}`}
+      >
+        {chip.label}
+      </span>
+    );
+  };
+
+  const isFiltered = search.trim() !== "" || selectedDept !== "ALL" || selectedStatus !== "ALL";
+
   return (
     <div className="space-y-6">
+      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <h1 className="text-xl font-bold text-[var(--foreground)] tracking-tight">
@@ -88,6 +200,46 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* View Toggle: Grid | List */}
+          <div
+            role="group"
+            aria-label="Pilihan Tampilan"
+            className="flex items-center rounded-md border border-[var(--border)] p-0.5 bg-[var(--card-bg)]"
+          >
+            <button
+              type="button"
+              onClick={() => updateView("grid")}
+              aria-pressed={view === "grid"}
+              title="Tampilan Kartu (Grid)"
+              className={`min-h-[36px] px-2.5 py-1 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors focus-visible:outline-2 ${
+                view === "grid"
+                  ? "bg-[var(--brand)] text-white"
+                  : "text-[var(--muted)] hover:text-[var(--foreground)]"
+              }`}
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+              </svg>
+              <span className="hidden sm:inline">Grid</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => updateView("list")}
+              aria-pressed={view === "list"}
+              title="Tampilan Tabel (List)"
+              className={`min-h-[36px] px-2.5 py-1 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors focus-visible:outline-2 ${
+                view === "list"
+                  ? "bg-[var(--brand)] text-white"
+                  : "text-[var(--muted)] hover:text-[var(--foreground)]"
+              }`}
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+              <span className="hidden sm:inline">Tabel</span>
+            </button>
+          </div>
+
           <Link
             href="/employees/pending"
             className="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors focus-visible:outline-2"
@@ -97,6 +249,7 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
         </div>
       </div>
 
+      {/* Filters Toolbar */}
       <div className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
@@ -106,10 +259,10 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
             <input
               id="emp-search"
               type="text"
-              placeholder={id.employees.searchPlaceholder}
+              placeholder="Cari nama, nomor induk, atau PIN..."
               value={search}
               onChange={(e) => handleFilterChange({ search: e.target.value, page: 1 })}
-              className="w-full min-h-[44px] px-3 py-2 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder-[var(--muted)] focus:ring-2 focus:ring-[var(--brand)] focus:outline-none"
+              className="w-full min-h-[44px] px-3 py-2 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder-[var(--muted)] focus:ring-2 focus:ring-[var(--brand)] focus:outline-hidden"
             />
           </div>
 
@@ -121,7 +274,7 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
               id="dept-filter"
               value={selectedDept}
               onChange={(e) => handleFilterChange({ departmentId: e.target.value, page: 1 })}
-              className="w-full min-h-[44px] px-3 py-2 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:ring-2 focus:ring-[var(--brand)] focus:outline-none"
+              className="w-full min-h-[44px] px-3 py-2 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:ring-2 focus:ring-[var(--brand)] focus:outline-hidden"
             >
               <option value="ALL">{id.employees.allDepartments}</option>
               {data.departments.map((d) => (
@@ -140,7 +293,7 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
               id="status-filter"
               value={selectedStatus}
               onChange={(e) => handleFilterChange({ status: e.target.value, page: 1 })}
-              className="w-full min-h-[44px] px-3 py-2 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:ring-2 focus:ring-[var(--brand)] focus:outline-none"
+              className="w-full min-h-[44px] px-3 py-2 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:ring-2 focus:ring-[var(--brand)] focus:outline-hidden"
             >
               <option value="ALL">{id.employees.allStatuses}</option>
               <option value="ACTIVE">Aktif</option>
@@ -151,71 +304,200 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
         </div>
 
         <div className="flex items-center justify-between text-xs text-[var(--muted)] pt-1">
-          <span>
-            Total: <strong className="text-[var(--foreground)] font-semibold">{data.total}</strong> pegawai
-          </span>
+          <div className="flex items-center gap-3">
+            <span>
+              Total: <strong className="text-[var(--foreground)] font-semibold">{data.total}</strong> pegawai
+            </span>
+            {isFiltered && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="text-xs text-[var(--brand)] hover:underline font-semibold"
+              >
+                Reset Filter
+              </button>
+            )}
+          </div>
           {isPending && <span className="text-[var(--brand)] font-medium">Memuat data...</span>}
         </div>
       </div>
 
-      <section
-        aria-label="Tabel Karyawan"
-        className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"
-      >
-        {data.employees.length === 0 ? (
-          <div className="py-16 px-4 text-center">
-            <div
-              className="w-12 h-12 rounded-full bg-[var(--border)] text-[var(--muted)] mx-auto flex items-center justify-center"
-              aria-hidden="true"
-            >
-              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={1.5}
-                  d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-                />
-              </svg>
-            </div>
-            <h3 className="text-sm font-semibold text-[var(--foreground)] mt-3">
-              {id.employees.noEmployees}
-            </h3>
-            <p className="text-xs text-[var(--muted)] max-w-sm mx-auto mt-1">
-              {id.employees.noEmployeesHint}
-            </p>
+      {/* Main Content: Error / Empty / Grid / List */}
+      {data.error ? (
+        <div className="p-8 text-center border border-rose-200 dark:border-rose-900 rounded-md bg-rose-50 dark:bg-rose-950/40">
+          <p className="text-xs font-semibold text-rose-800 dark:text-rose-200">
+            {data.error}
+          </p>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="mt-3 min-h-[40px] px-4 py-2 text-xs font-semibold rounded bg-rose-600 text-white hover:bg-rose-700 transition-colors focus-visible:outline-2"
+          >
+            Coba Lagi
+          </button>
+        </div>
+      ) : data.employees.length === 0 ? (
+        <section
+          aria-label="Karyawan Kosong"
+          className="py-16 px-4 text-center rounded-md border border-[var(--border)] bg-[var(--card-bg)]"
+        >
+          <div
+            className="w-12 h-12 rounded-full bg-[var(--border)] text-[var(--muted)] mx-auto flex items-center justify-center"
+            aria-hidden="true"
+          >
+            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.5}
+                d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+              />
+            </svg>
           </div>
-        ) : (
+          <h3 className="text-sm font-semibold text-[var(--foreground)] mt-3">
+            {isFiltered ? "Tidak Ada Hasil Pencarian" : id.employees.noEmployees}
+          </h3>
+          <p className="text-xs text-[var(--muted)] max-w-sm mx-auto mt-1">
+            {isFiltered
+              ? "Tidak ada karyawan yang cocok dengan kriteria filter saat ini."
+              : "Pastikan mesin terhubung dan perangkat sudah disetujui untuk mendaftarkan karyawan baru."}
+          </p>
+          {isFiltered && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="mt-4 inline-flex min-h-[40px] px-4 py-2 text-xs font-semibold rounded-md bg-[var(--brand)] text-white hover:opacity-90 transition-opacity focus-visible:outline-2"
+            >
+              Reset Filter Pencarian
+            </button>
+          )}
+        </section>
+      ) : view === "grid" ? (
+        /* CARD (GRID) VIEW */
+        /* Breakpoints: 1 col at 375px (compact horizontal), 2 at sm (640px), 3 at lg (1024px), 4 to 5 at 2xl (1536px) */
+        <section
+          aria-label="Katalog Kartu Karyawan"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4"
+        >
+          {data.employees.map((emp) => (
+            <div
+              key={emp.id}
+              className="relative group rounded-md border border-[var(--border)] bg-[var(--card-bg)] hover:border-[var(--brand)] transition-colors overflow-hidden"
+            >
+              <Link
+                href={`/employees/${emp.id}`}
+                className="block p-4 focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
+              >
+                {/* Compact horizontal layout at 375px; clean vertical stacking on larger cards */}
+                <div className="flex items-start gap-3.5">
+                  <EmployeeAvatar
+                    employeeId={emp.id}
+                    name={emp.name}
+                    photoPath={emp.photoPath}
+                    photoUpdatedAt={emp.photoUpdatedAt}
+                    size="md"
+                    square
+                    className="w-14 h-14"
+                  />
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-1">
+                      <h3 className="text-sm font-bold text-[var(--foreground)] truncate group-hover:text-[var(--brand)] transition-colors">
+                        {emp.name}
+                      </h3>
+                      {getStatusBadge(emp.status)}
+                    </div>
+
+                    <div className="text-[11px] font-mono text-[var(--muted)] mt-0.5">
+                      NIK: <span className="font-semibold text-[var(--foreground)]">{emp.employeeNo || emp.pin}</span>
+                    </div>
+
+                    <div className="text-[11px] text-[var(--muted)] truncate mt-0.5">
+                      {emp.departmentName}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3.5 pt-3 border-t border-[var(--border)]/70 flex items-center justify-between gap-2 text-xs">
+                  <div className="text-[11px] text-[var(--muted)] truncate">
+                    Bergabung: {emp.joinedAt ? emp.joinedAt.slice(0, 10) : "-"}
+                    <span className="ml-1 text-[var(--foreground)] font-medium">({emp.tenureFormatted})</span>
+                  </div>
+                  <div>{renderAttendanceChip(emp.todayAttendance)}</div>
+                </div>
+              </Link>
+
+              {/* Edit Button for Admin / HR */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setEditEmployee(emp);
+                }}
+                title={`Ubah data ${emp.name}`}
+                aria-label={`Ubah data ${emp.name}`}
+                className="absolute top-2 right-2 p-1.5 rounded-md bg-[var(--card-bg)]/80 text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--border)] opacity-0 group-hover:opacity-100 transition-opacity focus:opacity-100 focus-visible:outline-2"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+              </button>
+            </div>
+          ))}
+        </section>
+      ) : (
+        /* LIST (TABLE) VIEW */
+        <section
+          aria-label="Tabel Daftar Karyawan"
+          className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"
+        >
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--border)] bg-[var(--card-bg)] text-[var(--muted)] font-medium">
-                  <th scope="col" className="px-4 py-3">
-                    {id.employees.pin}
+                  <th scope="col" className="px-3 py-2.5 w-12 text-center">
+                    Foto
                   </th>
-                  <th scope="col" className="px-4 py-3">
-                    {id.employees.name}
+                  <th scope="col" className="px-3 py-2.5 font-mono">
+                    Nomor Induk
                   </th>
-                  <th scope="col" className="px-4 py-3">
-                    {id.employees.department}
+                  <th scope="col" className="px-3 py-2.5">
+                    Nama
                   </th>
-                  <th scope="col" className="px-4 py-3">
-                    {id.employees.status}
+                  <th scope="col" className="px-3 py-2.5">
+                    Departemen
                   </th>
-                  <th scope="col" className="px-4 py-3 text-center">
-                    {id.employees.punchCount}
+                  <th scope="col" className="px-3 py-2.5">
+                    Status
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right">
-                    {id.employees.actions}
+                  <th scope="col" className="px-3 py-2.5">
+                    Bergabung (Masa Kerja)
+                  </th>
+                  <th scope="col" className="px-3 py-2.5">
+                    Hari Ini
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 text-right">
+                    Aksi
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
                 {data.employees.map((emp) => (
                   <tr key={emp.id} className="hover:bg-[var(--border)]/30 transition-colors">
-                    <td className="px-4 py-3 font-mono font-medium text-[var(--foreground)]">
-                      {emp.pin}
+                    <td className="px-3 py-2 text-center">
+                      <EmployeeAvatar
+                        employeeId={emp.id}
+                        name={emp.name}
+                        photoPath={emp.photoPath}
+                        photoUpdatedAt={emp.photoUpdatedAt}
+                        size="sm"
+                      />
                     </td>
-                    <td className="px-4 py-3 font-semibold text-[var(--foreground)]">
+                    <td className="px-3 py-2 font-mono font-medium text-[var(--foreground)]">
+                      {emp.employeeNo || emp.pin}
+                    </td>
+                    <td className="px-3 py-2 font-semibold text-[var(--foreground)]">
                       <Link
                         href={`/employees/${emp.id}`}
                         className="hover:underline focus-visible:outline-2"
@@ -223,54 +505,92 @@ export function EmployeeList({ initialData }: EmployeeListProps) {
                         {emp.name}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-[var(--muted)]">{emp.departmentName}</td>
-                    <td className="px-4 py-3">{getStatusBadge(emp.status)}</td>
-                    <td className="px-4 py-3 text-center font-mono text-[var(--foreground)]">
-                      {emp.punchCount}
+                    <td className="px-3 py-2 text-[var(--muted)]">{emp.departmentName}</td>
+                    <td className="px-3 py-2">{getStatusBadge(emp.status)}</td>
+                    <td className="px-3 py-2 text-[var(--muted)]">
+                      {emp.joinedAt ? emp.joinedAt.slice(0, 10) : "-"}
+                      <span className="ml-1 text-[var(--foreground)] font-medium">({emp.tenureFormatted})</span>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/employees/${emp.id}`}
-                        className="inline-flex items-center justify-center min-h-[36px] px-3 py-1 text-xs font-semibold rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors focus-visible:outline-2"
-                      >
-                        {id.employees.viewDetail}
-                      </Link>
+                    <td className="px-3 py-2">{renderAttendanceChip(emp.todayAttendance)}</td>
+                    <td className="px-3 py-2 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditEmployee(emp)}
+                          title={`Ubah data ${emp.name}`}
+                          className="min-h-[32px] px-2.5 py-1 text-xs font-semibold rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors focus-visible:outline-2"
+                        >
+                          Ubah
+                        </button>
+                        <Link
+                          href={`/employees/${emp.id}`}
+                          className="inline-flex items-center justify-center min-h-[32px] px-2.5 py-1 text-xs font-semibold rounded bg-[var(--brand)] text-white hover:opacity-90 transition-opacity focus-visible:outline-2"
+                        >
+                          Detail
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
+        </section>
+      )}
 
-        {data.totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-[var(--border)] flex items-center justify-between text-xs">
-            <span className="text-[var(--muted)]">
-              Halaman <strong className="text-[var(--foreground)]">{data.page}</strong> dari{" "}
-              <strong className="text-[var(--foreground)]">{data.totalPages}</strong>
-            </span>
+      {/* Pagination Controls */}
+      {data.totalPages > 1 && (
+        <div className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] flex items-center justify-between text-xs">
+          <span className="text-[var(--muted)]">
+            Halaman <strong className="text-[var(--foreground)]">{data.page}</strong> dari{" "}
+            <strong className="text-[var(--foreground)]">{data.totalPages}</strong>
+          </span>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleFilterChange({ page: data.page - 1 })}
-                disabled={data.page <= 1 || isPending}
-                className="min-h-[36px] px-3 py-1 rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--border)] disabled:opacity-40 transition-colors focus-visible:outline-2"
-              >
-                Sebelumnya
-              </button>
-              <button
-                type="button"
-                onClick={() => handleFilterChange({ page: data.page + 1 })}
-                disabled={data.page >= data.totalPages || isPending}
-                className="min-h-[36px] px-3 py-1 rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--border)] disabled:opacity-40 transition-colors focus-visible:outline-2"
-              >
-                Selanjutnya
-              </button>
-            </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleFilterChange({ page: data.page - 1 })}
+              disabled={data.page <= 1 || isPending}
+              className="min-h-[36px] px-3 py-1 rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--border)] disabled:opacity-40 transition-colors focus-visible:outline-2"
+            >
+              Sebelumnya
+            </button>
+            <button
+              type="button"
+              onClick={() => handleFilterChange({ page: data.page + 1 })}
+              disabled={data.page >= data.totalPages || isPending}
+              className="min-h-[36px] px-3 py-1 rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--border)] disabled:opacity-40 transition-colors focus-visible:outline-2"
+            >
+              Selanjutnya
+            </button>
           </div>
-        )}
-      </section>
+        </div>
+      )}
+
+      {/* Edit Profile & Photo Modal */}
+      {editEmployee && (
+        <EmployeeEditModal
+          isOpen={!!editEmployee}
+          onClose={() => setEditEmployee(null)}
+          onSuccess={() => {
+            setEditEmployee(null);
+            handleRefresh();
+          }}
+          employee={{
+            id: editEmployee.id,
+            pin: editEmployee.pin,
+            employeeNo: editEmployee.employeeNo,
+            photoPath: editEmployee.photoPath,
+            photoUpdatedAt: editEmployee.photoUpdatedAt,
+            name: editEmployee.name,
+            departmentId: editEmployee.departmentId,
+            departmentName: editEmployee.departmentName,
+            status: editEmployee.status,
+            joinedAt: editEmployee.joinedAt,
+          }}
+          departments={data.departments}
+        />
+      )}
     </div>
   );
 }
@@ -283,11 +603,27 @@ export function EmployeeListSkeleton() {
           <div className="h-6 w-44 bg-[var(--border)] rounded" />
           <div className="h-4 w-72 bg-[var(--border)] rounded mt-1.5" />
         </div>
-        <div className="h-10 w-32 bg-[var(--border)] rounded" />
+        <div className="h-10 w-44 bg-[var(--border)] rounded" />
       </div>
 
-      <div className="h-20 bg-[var(--border)] rounded-md" />
-      <div className="h-64 bg-[var(--border)] rounded-md" />
+      <div className="h-24 bg-[var(--border)] rounded-md" />
+
+      {/* Grid skeletons */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="w-14 h-14 rounded-md bg-[var(--border)]" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-28 bg-[var(--border)] rounded" />
+                <div className="h-3 w-20 bg-[var(--border)] rounded" />
+                <div className="h-3 w-24 bg-[var(--border)] rounded" />
+              </div>
+            </div>
+            <div className="h-4 w-full bg-[var(--border)] rounded pt-2" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
