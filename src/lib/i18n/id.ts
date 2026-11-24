@@ -15,6 +15,7 @@ export const id = {
     schedules: "Jadwal & Shift",
     attendanceRecords: "Data Kehadiran",
     reports: "Laporan & Ekspor",
+    payroll: "Payroll & Slip Gaji",
     devices: "Perangkat",
     settings: "Pengaturan",
   },
@@ -179,7 +180,7 @@ export const id = {
     selectDate: "Pilih Tanggal",
   },
   employees: {
-    pageTitle: "Direktori Karyawan",
+    pageTitle: "Employees",
     pageSubtitle:
       "Daftar pegawai aktif, departemen, jadwal kerja, dan riwayat kehadiran.",
     searchPlaceholder: "Cari nama atau PIN karyawan...",

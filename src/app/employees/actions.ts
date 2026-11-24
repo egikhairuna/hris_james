@@ -74,6 +74,18 @@ export interface EmployeeAdjustmentItem {
   createdAt: string;
 }
 
+export interface EmployeeAttendanceSummary {
+  workingDays: number;
+  presentDays: number;
+  onTimeDays: number;
+  lateDays: number;
+  sickDays: number;
+  permissionDays: number;
+  absentDays: number;
+  totalLateMin: number;
+  totalWorkedMin: number;
+}
+
 export interface EmployeeDetailResult {
   employee: {
     id: string;
@@ -96,6 +108,7 @@ export interface EmployeeDetailResult {
   daysInMonth: number;
   calendarDays: CalendarDayItem[];
   adjustments: EmployeeAdjustmentItem[];
+  summary: EmployeeAttendanceSummary;
   error: string | null;
 }
 
@@ -317,6 +330,17 @@ export async function getEmployeeDetail(
     daysInMonth: 30,
     calendarDays: [],
     adjustments: [],
+    summary: {
+      workingDays: 0,
+      presentDays: 0,
+      onTimeDays: 0,
+      lateDays: 0,
+      sickDays: 0,
+      permissionDays: 0,
+      absentDays: 0,
+      totalLateMin: 0,
+      totalWorkedMin: 0,
+    },
     error: null,
   };
 
@@ -441,6 +465,54 @@ export async function getEmployeeDetail(
       createdAt: adj.createdAt.toISOString(),
     }));
 
+    let workingDays = 0;
+    let presentDays = 0;
+    let onTimeDays = 0;
+    let lateDays = 0;
+    let sickDays = 0;
+    let permissionDays = 0;
+    let absentDays = 0;
+    let totalLateMin = 0;
+    let totalWorkedMin = 0;
+
+    for (const d of calendarDays) {
+      const isWorkday = d.dayName !== "SAB" && d.dayName !== "MIN" && d.scheduleCode !== "LIBUR";
+      if (isWorkday) {
+        workingDays++;
+      }
+
+      if (d.flags.includes("SAKIT")) {
+        sickDays++;
+      } else if (d.flags.includes("IZIN")) {
+        permissionDays++;
+      } else if (d.flags.includes("MANGKIR")) {
+        absentDays++;
+      } else if (d.status === "PRESENT") {
+        presentDays++;
+        onTimeDays++;
+      } else if (d.status === "LATE" || d.status === "LATE_AND_EARLY") {
+        presentDays++;
+        lateDays++;
+      } else if (d.status === "ABSENT" && isWorkday) {
+        absentDays++;
+      }
+
+      totalLateMin += d.lateMin;
+      totalWorkedMin += d.workedMin;
+    }
+
+    const summary: EmployeeAttendanceSummary = {
+      workingDays,
+      presentDays,
+      onTimeDays,
+      lateDays,
+      sickDays,
+      permissionDays,
+      absentDays,
+      totalLateMin,
+      totalWorkedMin,
+    };
+
     return {
       employee: {
         id: employee.id,
@@ -463,6 +535,7 @@ export async function getEmployeeDetail(
       daysInMonth,
       calendarDays,
       adjustments: formattedAdjustments,
+      summary,
       error: null,
     };
   } catch (err) {
