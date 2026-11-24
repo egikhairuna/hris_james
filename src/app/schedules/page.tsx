@@ -37,6 +37,7 @@ async function SchedulesContent() {
         <ScheduleGrid
           employees={employees}
           assignments={assignments}
+          shifts={shifts}
           holidays={holidays}
           year={year}
           month={month}

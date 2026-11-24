@@ -12,6 +12,7 @@ async function SettingsContent() {
     <SettingsView
       initialSettings={data.settings}
       initialUsers={data.users}
+      initialDepartments={data.departments}
       initialAuditLogs={data.auditLogs}
       initialError={data.error}
     />

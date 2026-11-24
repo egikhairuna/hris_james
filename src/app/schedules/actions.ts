@@ -153,7 +153,7 @@ export async function saveShift(data: {
 export async function assignScheduleCell(
   employeeId: string,
   dateStr: string,
-  code: string // "1", "25", "26", or "" (Libur)
+  code: string // "1", "2", "25", "26", or "" (Libur)
 ) {
   try {
     await requireRole(UserRole.ADMIN, UserRole.HR);
@@ -167,47 +167,53 @@ export async function assignScheduleCell(
           date: targetDate,
         },
       });
-    } else if (code === "1") {
-      const shift1 = await AttendanceScheduleService.ensureDefaultShift();
-      await prisma.scheduleAssignment.upsert({
-        where: {
-          employeeId_date: {
-            employeeId,
-            date: targetDate,
-          },
-        },
-        create: {
-          employeeId,
-          date: targetDate,
-          shiftId: shift1.id,
-          specialCode: null,
-        },
-        update: {
-          shiftId: shift1.id,
-          specialCode: null,
-        },
-      });
     } else {
-      // Special code: 25 (Cuti), 26 (Keluar), etc.
-      const specialNum = parseInt(code, 10);
-      await prisma.scheduleAssignment.upsert({
-        where: {
-          employeeId_date: {
+      const codeNum = parseInt(code, 10);
+      const shift = !isNaN(codeNum)
+        ? await prisma.shift.findUnique({ where: { code: codeNum } })
+        : null;
+
+      if (shift) {
+        await prisma.scheduleAssignment.upsert({
+          where: {
+            employeeId_date: {
+              employeeId,
+              date: targetDate,
+            },
+          },
+          create: {
             employeeId,
             date: targetDate,
+            shiftId: shift.id,
+            specialCode: null,
           },
-        },
-        create: {
-          employeeId,
-          date: targetDate,
-          shiftId: null,
-          specialCode: isNaN(specialNum) ? null : specialNum,
-        },
-        update: {
-          shiftId: null,
-          specialCode: isNaN(specialNum) ? null : specialNum,
-        },
-      });
+          update: {
+            shiftId: shift.id,
+            specialCode: null,
+          },
+        });
+      } else {
+        // Special code: 25 (Cuti), 26 (Keluar), etc.
+        const specialNum = parseInt(code, 10);
+        await prisma.scheduleAssignment.upsert({
+          where: {
+            employeeId_date: {
+              employeeId,
+              date: targetDate,
+            },
+          },
+          create: {
+            employeeId,
+            date: targetDate,
+            shiftId: null,
+            specialCode: isNaN(specialNum) ? null : specialNum,
+          },
+          update: {
+            shiftId: null,
+            specialCode: isNaN(specialNum) ? null : specialNum,
+          },
+        });
+      }
     }
 
     // Trigger recomputation of AttendanceDay for this employee and date

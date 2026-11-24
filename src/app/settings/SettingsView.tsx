@@ -5,29 +5,36 @@ import { id } from "@/lib/i18n/id";
 import {
   type SystemSettingsState,
   type UserItem,
+  type DepartmentItem,
   type AuditItem,
   updateSystemSettings,
   createUserAccount,
+  createDepartment,
+  updateDepartment,
+  deleteDepartment,
 } from "./actions";
 
 interface SettingsViewProps {
   initialSettings: SystemSettingsState;
   initialUsers: UserItem[];
+  initialDepartments?: DepartmentItem[];
   initialAuditLogs: AuditItem[];
   initialError?: string | null;
 }
 
-type TabType = "general" | "users" | "audit";
+type TabType = "general" | "users" | "departments" | "audit";
 
 export function SettingsView({
   initialSettings,
   initialUsers,
+  initialDepartments = [],
   initialAuditLogs,
   initialError,
 }: SettingsViewProps) {
   const [activeTab, setActiveTab] = useState<TabType>("general");
   const [settings, setSettings] = useState<SystemSettingsState>(initialSettings);
   const [users, setUsers] = useState<UserItem[]>(initialUsers);
+  const [departments, setDepartments] = useState<DepartmentItem[]>(initialDepartments);
   const [isPending, startTransition] = useTransition();
 
   // Status banners
@@ -35,11 +42,96 @@ export function SettingsView({
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [userModalMessage, setUserModalMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
+  // Department modal state
+  const [deptModalOpen, setDeptModalOpen] = useState(false);
+  const [editingDept, setEditingDept] = useState<DepartmentItem | null>(null);
+  const [deptName, setDeptName] = useState("");
+  const [deptCode, setDeptCode] = useState("");
+  const [deptModalMessage, setDeptModalMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
   // New user form state
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [newRole, setNewRole] = useState<"ADMIN" | "HR" | "VIEWER">("HR");
   const [newPassword, setNewPassword] = useState("");
+
+  const handleOpenCreateDept = () => {
+    setEditingDept(null);
+    setDeptName("");
+    setDeptCode("");
+    setDeptModalMessage(null);
+    setDeptModalOpen(true);
+  };
+
+  const handleOpenEditDept = (dept: DepartmentItem) => {
+    setEditingDept(dept);
+    setDeptName(dept.name);
+    setDeptCode(dept.code || "");
+    setDeptModalMessage(null);
+    setDeptModalOpen(true);
+  };
+
+  const handleSaveDepartment = (e: React.FormEvent) => {
+    e.preventDefault();
+    setDeptModalMessage(null);
+
+    startTransition(async () => {
+      if (editingDept) {
+        const res = await updateDepartment({
+          id: editingDept.id,
+          name: deptName,
+          code: deptCode,
+        });
+        if (res.success) {
+          setDepartments((prev) =>
+            prev.map((d) =>
+              d.id === editingDept.id
+                ? { ...d, name: deptName.trim(), code: deptCode.trim().toUpperCase() || null }
+                : d
+            )
+          );
+          setDeptModalOpen(false);
+          setGeneralMessage({ type: "success", text: "Departemen berhasil diperbarui." });
+        } else {
+          setDeptModalMessage({ type: "error", text: res.error || "Gagal memperbarui departemen" });
+        }
+      } else {
+        const res = await createDepartment({
+          name: deptName,
+          code: deptCode,
+        });
+        if (res.success) {
+          setDepartments((prev) => [
+            ...prev,
+            {
+              id: `dept_${Date.now()}`,
+              name: deptName.trim(),
+              code: deptCode.trim().toUpperCase() || null,
+              employeeCount: 0,
+            },
+          ]);
+          setDeptModalOpen(false);
+          setGeneralMessage({ type: "success", text: `Departemen "${deptName}" berhasil ditambahkan.` });
+        } else {
+          setDeptModalMessage({ type: "error", text: res.error || "Gagal menambahkan departemen" });
+        }
+      }
+    });
+  };
+
+  const handleDeleteDept = (dept: DepartmentItem) => {
+    if (!confirm(`Hapus departemen "${dept.name}"?`)) return;
+
+    startTransition(async () => {
+      const res = await deleteDepartment(dept.id);
+      if (res.success) {
+        setDepartments((prev) => prev.filter((d) => d.id !== dept.id));
+        setGeneralMessage({ type: "success", text: `Departemen "${dept.name}" berhasil dihapus.` });
+      } else {
+        setGeneralMessage({ type: "error", text: res.error || "Gagal menghapus departemen" });
+      }
+    });
+  };
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,6 +223,17 @@ export function SettingsView({
           }`}
         >
           {id.settings.tabs.users}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("departments")}
+          className={`px-4 py-2 text-sm font-medium rounded-t-md transition-colors ${
+            activeTab === "departments"
+              ? "border-b-2 border-[var(--brand)] text-[var(--foreground)] font-semibold bg-[var(--card-bg)]"
+              : "text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)]/50"
+          }`}
+        >
+          Departemen
         </button>
         <button
           type="button"
@@ -370,6 +473,89 @@ export function SettingsView({
         </div>
       )}
 
+      {activeTab === "departments" && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)]">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--foreground)]">
+                Manajemen Departemen
+              </h2>
+              <p className="text-xs text-[var(--muted)] mt-0.5">
+                Kelola divisi dan departemen kerja (misal: Graphic Design, IT, Operasional).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleOpenCreateDept}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--brand)] text-white text-xs font-semibold rounded-md shadow-xs hover:bg-[var(--brand-hover)] transition-colors self-start sm:self-auto"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+              <span>Tambah Departemen</span>
+            </button>
+          </div>
+
+          <div className="border border-[var(--border)] rounded-md bg-[var(--card-bg)] overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-semibold">
+                    <th className="px-4 py-3">Nama Departemen</th>
+                    <th className="px-4 py-3">Kode</th>
+                    <th className="px-4 py-3">Jumlah Karyawan</th>
+                    <th className="px-4 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {departments.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center text-xs text-[var(--muted)]">
+                        Belum ada departemen terdaftar.
+                      </td>
+                    </tr>
+                  ) : (
+                    departments.map((d) => (
+                      <tr key={d.id} className="hover:bg-[var(--background)]/50 transition-colors">
+                        <td className="px-4 py-3 font-semibold text-[var(--foreground)]">
+                          {d.name}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-[var(--muted)]">
+                          {d.code || "-"}
+                        </td>
+                        <td className="px-4 py-3 text-[var(--foreground)]">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                            {d.employeeCount} Karyawan
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right space-x-2">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditDept(d)}
+                            className="px-2.5 py-1 text-xs font-medium rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--background)]"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isPending || d.employeeCount > 0}
+                            onClick={() => handleDeleteDept(d)}
+                            title={d.employeeCount > 0 ? "Tidak dapat menghapus departemen yang masih memiliki karyawan" : "Hapus departemen"}
+                            className="px-2.5 py-1 text-xs font-medium rounded border border-rose-300 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            Hapus
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
       {activeTab === "audit" && (
         <div className="space-y-4">
           <div className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)]">
@@ -557,6 +743,100 @@ export function SettingsView({
                   className="px-4 py-1.5 bg-[var(--brand)] text-white text-xs font-semibold rounded-md shadow-xs hover:bg-[var(--brand-hover)] transition-colors disabled:opacity-50"
                 >
                   {isPending ? id.states.loading : id.settings.users.addUser}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {deptModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dept-modal-title"
+        >
+          <div className="w-full max-w-md bg-[var(--card-bg)] border border-[var(--border)] rounded-md shadow-lg p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
+              <h3 id="dept-modal-title" className="text-base font-semibold text-[var(--foreground)]">
+                {editingDept ? "Edit Departemen" : "Tambah Departemen Baru"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDeptModalOpen(false)}
+                className="text-[var(--muted)] hover:text-[var(--foreground)]"
+                aria-label="Tutup modal"
+              >
+                ✕
+              </button>
+            </div>
+
+            {deptModalMessage && (
+              <div
+                role="alert"
+                className={`p-3 text-xs rounded-md border ${
+                  deptModalMessage.type === "success"
+                    ? "bg-[var(--status-emerald-bg)] border-[var(--status-emerald)] text-[var(--status-emerald)]"
+                    : "bg-[var(--status-rose-bg)] border-[var(--status-rose)] text-[var(--status-rose)]"
+                }`}
+              >
+                {deptModalMessage.text}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveDepartment} className="space-y-4">
+              <div className="space-y-1">
+                <label
+                  htmlFor="dept-name"
+                  className="block text-xs font-semibold text-[var(--foreground)]"
+                >
+                  Nama Departemen <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="dept-name"
+                  type="text"
+                  required
+                  placeholder="Misal: Graphic Design"
+                  value={deptName}
+                  onChange={(e) => setDeptName(e.target.value)}
+                  className="w-full text-sm px-3 py-2 border border-[var(--border)] rounded-md bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="dept-code"
+                  className="block text-xs font-semibold text-[var(--foreground)]"
+                >
+                  Kode Departemen (Singkatan)
+                </label>
+                <input
+                  id="dept-code"
+                  type="text"
+                  placeholder="Misal: GD"
+                  value={deptCode}
+                  onChange={(e) => setDeptCode(e.target.value)}
+                  className="w-full text-sm px-3 py-2 border border-[var(--border)] rounded-md bg-[var(--background)] text-[var(--foreground)] font-mono uppercase focus:outline-none focus:ring-1 focus:ring-[var(--brand)]"
+                />
+                <p className="text-[11px] text-[var(--muted)]">
+                  Kode singkat opsional untuk identifikasi di slip gaji atau laporan (misal: GD, IT, HR).
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-[var(--border)] flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeptModalOpen(false)}
+                  className="px-3 py-1.5 text-xs font-medium border border-[var(--border)] rounded-md hover:bg-[var(--background)] text-[var(--foreground)]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-4 py-1.5 bg-[var(--brand)] text-white text-xs font-semibold rounded-md shadow-xs hover:bg-[var(--brand-hover)] transition-colors disabled:opacity-50"
+                >
+                  {isPending ? "Menyimpan..." : editingDept ? "Perbarui" : "Simpan Departemen"}
                 </button>
               </div>
             </form>

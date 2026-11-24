@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { id } from "@/lib/i18n/id";
 import { assignScheduleCell } from "./actions";
+import { ShiftItem } from "./ShiftManager";
 
 export interface EmployeeScheduleItem {
   id: string;
@@ -30,6 +31,7 @@ const INDONESIAN_DAY_ABBR = ["MIN", "SEN", "SIL", "RAB", "KAM", "JUM", "SAB"];
 export function ScheduleGrid({
   employees,
   assignments,
+  shifts = [],
   holidays,
   year,
   month,
@@ -37,6 +39,7 @@ export function ScheduleGrid({
 }: {
   employees: EmployeeScheduleItem[];
   assignments: AssignmentItem[];
+  shifts?: ShiftItem[];
   holidays: HolidayItem[];
   year: number;
   month: number;
@@ -55,7 +58,8 @@ export function ScheduleGrid({
   const assignmentMap: Record<string, string> = {};
   for (const a of assignments) {
     const day = parseInt(a.dateStr.split("-")[2], 10);
-    const code = a.specialCode || (a.shiftId ? "1" : "1");
+    const foundShift = a.shiftId ? shifts.find((s) => s.id === a.shiftId) : null;
+    const code = a.specialCode || (foundShift ? foundShift.code : (a.shiftId ? "1" : "1"));
     assignmentMap[`${a.employeeId}_${day}`] = code;
   }
 
@@ -222,15 +226,30 @@ export function ScheduleGrid({
             </p>
 
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => handleSetCode("1")}
-                disabled={isPending}
-                className="p-2.5 rounded-md border border-[var(--border)] font-semibold bg-[var(--card-bg)] hover:bg-[var(--background)] text-left"
-              >
-                <span className="font-bold text-[var(--brand)] block">Shift 1</span>
-                <span className="text-[10px] text-[var(--muted)]">09:00 - 18:00</span>
-              </button>
+              {shifts.length > 0 ? (
+                shifts.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => handleSetCode(String(s.code))}
+                    disabled={isPending}
+                    className="p-2.5 rounded-md border border-[var(--border)] font-semibold bg-[var(--card-bg)] hover:bg-[var(--background)] text-left"
+                  >
+                    <span className="font-bold text-[var(--brand)] block">Shift {s.code}</span>
+                    <span className="text-[10px] text-[var(--muted)]">{s.startTime} - {s.endTime}</span>
+                  </button>
+                ))
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleSetCode("1")}
+                  disabled={isPending}
+                  className="p-2.5 rounded-md border border-[var(--border)] font-semibold bg-[var(--card-bg)] hover:bg-[var(--background)] text-left"
+                >
+                  <span className="font-bold text-[var(--brand)] block">Shift 1</span>
+                  <span className="text-[10px] text-[var(--muted)]">09:00 - 18:00</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => handleSetCode("25")}

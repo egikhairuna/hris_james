@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { getSettingsData, updateSystemSettings, createUserAccount } from "@/app/settings/actions";
+import {
+  getSettingsData,
+  updateSystemSettings,
+  createUserAccount,
+  createDepartment,
+  updateDepartment,
+  deleteDepartment,
+} from "@/app/settings/actions";
 import { prisma } from "@/lib/db";
 
 vi.mock("@/lib/db", () => ({
@@ -15,6 +22,14 @@ vi.mock("@/lib/db", () => ({
     },
     account: {
       create: vi.fn(),
+    },
+    department: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
     },
     auditLog: {
       findMany: vi.fn(),
@@ -199,5 +214,38 @@ describe("Settings Module & User Management", () => {
         }),
       })
     );
+  });
+
+  it("creates and manages departments", async () => {
+    vi.mocked(prisma.department.findUnique).mockResolvedValueOnce(null);
+    vi.mocked(prisma.department.create).mockResolvedValueOnce({
+      id: "dept_gd",
+      name: "Graphic Design",
+      code: "GD",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    vi.mocked(prisma.auditLog.create).mockResolvedValueOnce({} as any);
+
+    const res = await createDepartment({ name: "Graphic Design", code: "GD" });
+    expect(res.success).toBe(true);
+    expect(prisma.department.create).toHaveBeenCalledWith({
+      data: {
+        name: "Graphic Design",
+        code: "GD",
+      },
+    });
+
+    // Test reject duplicate department
+    vi.mocked(prisma.department.findUnique).mockResolvedValueOnce({
+      id: "dept_gd",
+      name: "Graphic Design",
+      code: "GD",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const dupRes = await createDepartment({ name: "Graphic Design" });
+    expect(dupRes.success).toBe(false);
+    expect(dupRes.error).toContain("sudah ada");
   });
 });

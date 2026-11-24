@@ -14,6 +14,13 @@ export interface SystemSettingsState {
   overtimeEnabled: boolean;
 }
 
+export interface DepartmentItem {
+  id: string;
+  name: string;
+  code: string | null;
+  employeeCount: number;
+}
+
 export interface UserItem {
   id: string;
   name: string;
@@ -36,6 +43,7 @@ export interface AuditItem {
 export async function getSettingsData(): Promise<{
   settings: SystemSettingsState;
   users: UserItem[];
+  departments: DepartmentItem[];
   auditLogs: AuditItem[];
   error: string | null;
 }> {
@@ -49,7 +57,7 @@ export async function getSettingsData(): Promise<{
   };
 
   try {
-    const [settingsRows, usersRaw, logsRaw] = await Promise.all([
+    const [settingsRows, usersRaw, logsRaw, departmentsRaw] = await Promise.all([
       prisma.setting.findMany(),
       prisma.user.findMany({
         select: {
@@ -70,6 +78,14 @@ export async function getSettingsData(): Promise<{
               name: true,
               email: true,
             },
+          },
+        },
+      }),
+      prisma.department.findMany({
+        orderBy: { name: "asc" },
+        include: {
+          _count: {
+            select: { employees: true },
           },
         },
       }),
@@ -95,6 +111,13 @@ export async function getSettingsData(): Promise<{
       createdAt: u.createdAt.toISOString(),
     }));
 
+    const departments: DepartmentItem[] = departmentsRaw.map((d) => ({
+      id: d.id,
+      name: d.name,
+      code: d.code,
+      employeeCount: d._count.employees,
+    }));
+
     const auditLogs: AuditItem[] = logsRaw.map((l) => ({
       id: l.id,
       action: l.action,
@@ -106,12 +129,13 @@ export async function getSettingsData(): Promise<{
       occurredAt: l.occurredAt.toISOString(),
     }));
 
-    return { settings, users, auditLogs, error: null };
+    return { settings, users, departments, auditLogs, error: null };
   } catch (err: unknown) {
     logger.error({ err }, "Failed to fetch settings data from database");
     return {
       settings: defaultSettings,
       users: [],
+      departments: [],
       auditLogs: [],
       error: "Koneksi ke database gagal atau belum diinisialisasi. Menampilkan pengaturan default sistem.",
     };
@@ -231,6 +255,167 @@ export async function createUserAccount(data: {
     return { success: true };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Gagal membuat akun pengguna";
+    return { success: false, error: msg };
+  }
+}
+
+export async function createDepartment(data: {
+  name: string;
+  code?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+    const trimmedName = data.name.trim();
+    const trimmedCode = data.code?.trim().toUpperCase() || null;
+
+    if (!trimmedName) {
+      return { success: false, error: "Nama departemen tidak boleh kosong." };
+    }
+
+    const existingName = await prisma.department.findUnique({
+      where: { name: trimmedName },
+    });
+    if (existingName) {
+      return { success: false, error: `Departemen dengan nama "${trimmedName}" sudah ada.` };
+    }
+
+    if (trimmedCode) {
+      const existingCode = await prisma.department.findUnique({
+        where: { code: trimmedCode },
+      });
+      if (existingCode) {
+        return { success: false, error: `Kode departemen "${trimmedCode}" sudah digunakan.` };
+      }
+    }
+
+    const dept = await prisma.department.create({
+      data: {
+        name: trimmedName,
+        code: trimmedCode,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "CREATE_DEPARTMENT",
+        entityType: "Department",
+        entityId: dept.id,
+        details: { name: trimmedName, code: trimmedCode },
+      },
+    });
+
+    revalidatePath("/settings");
+    revalidatePath("/employees");
+    revalidatePath("/employees/pending");
+
+    return { success: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Gagal menambahkan departemen.";
+    return { success: false, error: msg };
+  }
+}
+
+export async function updateDepartment(data: {
+  id: string;
+  name: string;
+  code?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+    const trimmedName = data.name.trim();
+    const trimmedCode = data.code?.trim().toUpperCase() || null;
+
+    if (!trimmedName) {
+      return { success: false, error: "Nama departemen tidak boleh kosong." };
+    }
+
+    const existingName = await prisma.department.findFirst({
+      where: { name: trimmedName, id: { not: data.id } },
+    });
+    if (existingName) {
+      return { success: false, error: `Departemen dengan nama "${trimmedName}" sudah ada.` };
+    }
+
+    if (trimmedCode) {
+      const existingCode = await prisma.department.findFirst({
+        where: { code: trimmedCode, id: { not: data.id } },
+      });
+      if (existingCode) {
+        return { success: false, error: `Kode departemen "${trimmedCode}" sudah digunakan.` };
+      }
+    }
+
+    const dept = await prisma.department.update({
+      where: { id: data.id },
+      data: {
+        name: trimmedName,
+        code: trimmedCode,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "UPDATE_DEPARTMENT",
+        entityType: "Department",
+        entityId: dept.id,
+        details: { name: trimmedName, code: trimmedCode },
+      },
+    });
+
+    revalidatePath("/settings");
+    revalidatePath("/employees");
+    revalidatePath("/employees/pending");
+
+    return { success: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Gagal memperbarui departemen.";
+    return { success: false, error: msg };
+  }
+}
+
+export async function deleteDepartment(id: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const session = await requireRole(UserRole.ADMIN);
+
+    const dept = await prisma.department.findUnique({
+      where: { id },
+      include: { _count: { select: { employees: true } } },
+    });
+
+    if (!dept) {
+      return { success: false, error: "Departemen tidak ditemukan." };
+    }
+
+    if (dept._count.employees > 0) {
+      return {
+        success: false,
+        error: `Tidak dapat menghapus departemen yang masih memiliki ${dept._count.employees} karyawan. Pindahkan karyawan ke departemen lain terlebih dahulu.`,
+      };
+    }
+
+    await prisma.department.delete({
+      where: { id },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "DELETE_DEPARTMENT",
+        entityType: "Department",
+        entityId: id,
+        details: { name: dept.name },
+      },
+    });
+
+    revalidatePath("/settings");
+    revalidatePath("/employees");
+    revalidatePath("/employees/pending");
+
+    return { success: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Gagal menghapus departemen.";
     return { success: false, error: msg };
   }
 }
