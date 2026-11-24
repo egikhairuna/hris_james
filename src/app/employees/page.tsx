@@ -6,8 +6,6 @@ import { EmployeeList, EmployeeListSkeleton } from "./EmployeeList";
 // Page rendered with Next.js 16 Partial Prerendering (PPR)
 // Governing Rule: R-02 (no em dashes)
 
-export const dynamic = "force-dynamic";
-
 interface EmployeesPageProps {
   searchParams: Promise<{
     q?: string;
