@@ -150,10 +150,10 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                   HRIS
                 </span>
                 <span className="text-[10px] px-1.5 py-0.2 rounded-full border border-white/30 text-white/90 font-mono font-medium leading-tight">
-                  v1.4.0
+                  v1.0.0
                 </span>
               </div>
-              <span className="text-[9.5px] text-blue-200/80 leading-tight mt-0.5 tracking-tight whitespace-nowrap">
+              <span className="text-[11px] text-blue-200/80 leading-tight mt-0.5 tracking-tight whitespace-nowrap">
                 Human Resource Information System
               </span>
             </div>

@@ -314,8 +314,12 @@ export class AdmsIngestService {
       const matchedEmployee = existing || alias?.employee;
 
       if (matchedEmployee) {
-        // If employee has a default placeholder name, update with device name
-        if (matchedEmployee.name.startsWith("Karyawan ") && record.name !== matchedEmployee.name) {
+        // If employee has a placeholder name or is still pending, update with real machine name
+        if (
+          (matchedEmployee.name.startsWith("Karyawan ") || matchedEmployee.status === EmployeeStatus.PENDING) &&
+          record.name &&
+          record.name !== matchedEmployee.name
+        ) {
           await prisma.employee.update({
             where: { id: matchedEmployee.id },
             data: { name: record.name },

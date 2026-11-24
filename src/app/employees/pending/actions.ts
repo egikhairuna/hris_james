@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { AdmsIngestService } from "@/server/adms/ingest";
+import { AdmsCommandService } from "@/server/adms/command";
 import { EmployeeStatus, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireSession, requireRole } from "@/lib/auth-guard";
@@ -455,3 +456,71 @@ export async function bulkApprovePendingEmployees(
     return { success: false, approvedCount: 0, error: isAuthErr ? (err as Error).message : "Gagal melakukan persetujuan massal." };
   }
 }
+
+/**
+ * Dispatches command to all active ADMS devices to upload their registered user list (USERINFO).
+ * Also processes any recently received OPERLOG/USERINFO payload.
+ */
+export async function syncUsersFromDevice(): Promise<{
+  success: boolean;
+  message: string;
+  error?: string | null;
+}> {
+  const session = await requireSession();
+  requireRole(session, [UserRole.ADMIN, UserRole.HR]);
+
+  try {
+    const activeDevices = await prisma.device.findMany({
+      where: { status: "ACTIVE" },
+    });
+
+    if (activeDevices.length === 0) {
+      return {
+        success: false,
+        message: "Tidak ada mesin absensi yang berstatus AKTIF saat ini.",
+        error: "NO_ACTIVE_DEVICE",
+      };
+    }
+
+    // Process any recent raw requests containing USER data
+    const recentRawRequests = await prisma.deviceRawRequest.findMany({
+      where: {
+        path: "/iclock/cdata",
+        rawBody: { contains: "Name=" },
+      },
+      orderBy: { receivedAt: "desc" },
+      take: 5,
+    });
+
+    for (const rawReq of recentRawRequests) {
+      if (rawReq.sn && rawReq.rawBody) {
+        await AdmsIngestService.ingestUserInfo(rawReq.sn, rawReq.rawBody);
+      }
+    }
+
+    // Enqueue command for future/active updates
+    for (const dev of activeDevices) {
+      await AdmsCommandService.requestUserList(dev.id);
+    }
+
+    revalidatePath("/employees/pending");
+    revalidatePath("/employees");
+    revalidatePath("/devices");
+
+    return {
+      success: true,
+      message: `Sinkronisasi berhasil! Perintah tarik data telah dikirim ke ${activeDevices.length} terminal aktif.`,
+    };
+  } catch (err: unknown) {
+    const isAuthErr =
+      err instanceof Error &&
+      (err.message.startsWith("UNAUTHORIZED") || err.message.startsWith("FORBIDDEN"));
+    logger.error({ err }, "Failed to sync users from device");
+    return {
+      success: false,
+      message: "Gagal mengirim perintah sinkronisasi ke mesin absensi.",
+      error: isAuthErr ? (err as Error).message : "SERVER_ERROR",
+    };
+  }
+}
+

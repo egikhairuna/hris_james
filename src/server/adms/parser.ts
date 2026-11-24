@@ -163,7 +163,15 @@ export function parseUserInfoPayload(rawBody: string | null | undefined): ParseR
       continue;
     }
 
-    const parts = trimmed.split("\t").map((p) => p.trim()).filter(Boolean);
+    // Skip biometric and non-user records in OPERLOG (e.g. FP, FACE, BIOPHOTO, BIODATA)
+    if (/^(FP|FACE|BIOPHOTO|BIODATA)\b/i.test(trimmed)) {
+      continue;
+    }
+
+    // Strip leading "USER " prefix if present (e.g. "USER PIN=1\tName=...")
+    const cleanLine = trimmed.replace(/^USER[\s\t]+/i, "");
+
+    const parts = cleanLine.split("\t").map((p) => p.trim()).filter(Boolean);
     let pin: string | null = null;
     let name: string | null = null;
     let card: string | null = null;
@@ -177,8 +185,8 @@ export function parseUserInfoPayload(rawBody: string | null | undefined): ParseR
         }
       }
 
-      pin = kv["PIN"] || kv["USERID"] || null;
-      name = kv["NAME"] || null;
+      pin = kv["PIN"] || kv["USER PIN"] || kv["USERID"] || kv["USER ID"] || null;
+      name = kv["NAME"] || kv["USERNAME"] || null;
       card = kv["CARD"] || null;
     } else {
       // Positional: PIN, Name, Card ...

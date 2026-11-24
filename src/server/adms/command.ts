@@ -23,11 +23,11 @@ export class AdmsCommandService {
   }
 
   /**
-   * Enqueues the standard 'request user list' command (DATA USER).
+   * Enqueues the standard 'request user list' command (DATA QUERY USERINFO).
    */
   static async requestUserList(deviceId: string): Promise<string> {
     // Official ZKTeco PUSH protocol command for querying all user PINs and names
-    return this.enqueueCommand(deviceId, "DATA USER");
+    return this.enqueueCommand(deviceId, "DATA QUERY USERINFO");
   }
 
   /**

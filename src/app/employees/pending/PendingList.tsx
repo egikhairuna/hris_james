@@ -13,6 +13,7 @@ import {
   restorePendingEmployee,
   bulkApprovePendingEmployees,
   BulkApproveInputItem,
+  syncUsersFromDevice,
 } from "./actions";
 import { useCurrentUser } from "@/lib/auth-client";
 
@@ -654,40 +655,73 @@ export function PendingList({
     });
   }
 
+  function handleSyncUsers() {
+    startTransition(async () => {
+      const res = await syncUsersFromDevice();
+      setFeedback(res.message);
+    });
+  }
+
   const selectedObjects = pendingEmployees.filter((e) => selectedIds.includes(e.id));
 
   return (
     <div className="space-y-4">
-      {/* Tab Navigation */}
-      <div className="flex items-center gap-2 border-b border-[var(--border)]">
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab("PENDING");
-            setSelectedIds([]);
-          }}
-          className={`px-4 py-2 text-xs font-semibold border-b-2 transition-colors ${
-            activeTab === "PENDING"
-              ? "border-[var(--brand)] text-[var(--foreground)]"
-              : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
-          }`}
-        >
-          Menunggu ACC ({pendingEmployees.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab("IGNORED");
-            setSelectedIds([]);
-          }}
-          className={`px-4 py-2 text-xs font-semibold border-b-2 transition-colors ${
-            activeTab === "IGNORED"
-              ? "border-[var(--brand)] text-[var(--foreground)]"
-              : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
-          }`}
-        >
-          Diabaikan ({ignoredEmployees.length})
-        </button>
+      {/* Tab Navigation and Terminal Sync Button */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border)]">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("PENDING");
+              setSelectedIds([]);
+            }}
+            className={`px-4 py-2 text-xs font-semibold border-b-2 transition-colors ${
+              activeTab === "PENDING"
+                ? "border-[var(--brand)] text-[var(--foreground)]"
+                : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
+            }`}
+          >
+            Menunggu ACC ({pendingEmployees.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("IGNORED");
+              setSelectedIds([]);
+            }}
+            className={`px-4 py-2 text-xs font-semibold border-b-2 transition-colors ${
+              activeTab === "IGNORED"
+                ? "border-[var(--brand)] text-[var(--foreground)]"
+                : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
+            }`}
+          >
+            Diabaikan ({ignoredEmployees.length})
+          </button>
+        </div>
+
+        {canMutate && (
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={handleSyncUsers}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 mb-1 text-xs font-medium rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] hover:bg-[var(--border)]/30 disabled:opacity-50 transition-colors"
+          >
+            <svg
+              className={`w-3.5 h-3.5 text-[var(--muted)] ${isPending ? "animate-spin" : ""}`}
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+              />
+            </svg>
+            <span>{isPending ? "Menghubungi Mesin..." : "Tarik Pengguna dari Mesin"}</span>
+          </button>
+        )}
       </div>
 
       {feedback && (
