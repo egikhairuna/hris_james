@@ -180,6 +180,12 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
               <span className="font-mono">PIN: {employee.pin}</span>
               <span>•</span>
               <span>{employee.departmentName}</span>
+              {employee.jobTitle && (
+                <>
+                  <span>•</span>
+                  <span className="font-semibold text-[var(--foreground)]">{employee.jobTitle}</span>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -206,7 +212,7 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
         aria-label="Profil Karyawan"
         className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)]"
       >
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 text-xs">
           <div>
             <div className="text-[var(--muted)] font-medium">Status Pegawai</div>
             <div className="font-semibold text-[var(--foreground)] mt-1">
@@ -221,6 +227,12 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
             <div className="text-[var(--muted)] font-medium">Departemen</div>
             <div className="font-semibold text-[var(--foreground)] mt-1">
               {employee.departmentName}
+            </div>
+          </div>
+          <div>
+            <div className="text-[var(--muted)] font-medium">Jabatan / Posisi</div>
+            <div className="font-semibold text-[var(--foreground)] mt-1">
+              {employee.jobTitle || "-"}
             </div>
           </div>
           <div>
@@ -473,6 +485,7 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
             photoPath: employee.photoPath,
             photoUpdatedAt: employee.photoUpdatedAt,
             name: employee.name,
+            jobTitle: employee.jobTitle,
             departmentId: employee.departmentId || null,
             departmentName: employee.departmentName,
             status: employee.status,

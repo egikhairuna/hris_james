@@ -146,6 +146,7 @@ export async function approvePendingEmployee(
     name: string;
     employeeNo?: string;
     departmentId?: string;
+    jobTitle?: string;
     joinedAt?: string;
   }
 ) {
@@ -184,6 +185,7 @@ export async function approvePendingEmployee(
         name: formData.name.trim(),
         employeeNo,
         departmentId: formData.departmentId || null,
+        jobTitle: formData.jobTitle?.trim() || null,
         status: EmployeeStatus.ACTIVE,
         joinedAt: formData.joinedAt ? new Date(formData.joinedAt) : new Date(),
       },
@@ -371,6 +373,7 @@ export interface BulkApproveInputItem {
   employeeNo?: string;
   name?: string;
   departmentId?: string;
+  jobTitle?: string;
   joinedAt?: string;
 }
 
@@ -414,6 +417,7 @@ export async function bulkApprovePendingEmployees(
           name,
           employeeNo,
           departmentId: deptId || null,
+          jobTitle: item.jobTitle !== undefined ? (item.jobTitle?.trim() || null) : emp.jobTitle,
           status: EmployeeStatus.ACTIVE,
           joinedAt: joinedAtDate,
         },

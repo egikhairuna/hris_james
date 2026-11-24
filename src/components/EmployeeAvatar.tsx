@@ -11,7 +11,7 @@ interface EmployeeAvatarProps {
   name: string;
   photoPath?: string | null;
   photoUpdatedAt?: string | null;
-  size?: "thumb" | "full" | "sm" | "md" | "lg" | "xl";
+  size?: "thumb" | "full" | "sm" | "md" | "lg" | "xl" | "card";
   className?: string;
   square?: boolean;
 }
@@ -59,7 +59,10 @@ export function EmployeeAvatar({
   let sizeClasses = "w-10 h-10 text-xs";
   let photoSizeParam: "thumb" | "full" = "thumb";
 
-  if (square) {
+  if (size === "card") {
+    sizeClasses = "w-full aspect-[4/5] text-3xl sm:text-4xl";
+    photoSizeParam = "full";
+  } else if (square) {
     if (size === "sm") {
       sizeClasses = "w-8 h-10 text-[11px]";
     } else if (size === "md" || size === "thumb") {
@@ -85,7 +88,12 @@ export function EmployeeAvatar({
     }
   }
 
-  const shapeClass = square ? "rounded-md aspect-[4/5]" : "rounded-full aspect-square";
+  const shapeClass =
+    size === "card"
+      ? "w-full aspect-[4/5]"
+      : square
+      ? "rounded-md aspect-[4/5]"
+      : "rounded-full aspect-square";
 
   if (photoPath && !imgError) {
     const timeParam = photoUpdatedAt ? `&t=${encodeURIComponent(photoUpdatedAt)}` : "";

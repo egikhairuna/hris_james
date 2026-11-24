@@ -21,6 +21,7 @@ interface EmployeeEditModalProps {
     photoPath: string | null;
     photoUpdatedAt: string | null;
     name: string;
+    jobTitle?: string | null;
     departmentId: string | null;
     departmentName: string;
     status: EmployeeStatus;
@@ -37,6 +38,7 @@ export function EmployeeEditModal({
   departments,
 }: EmployeeEditModalProps) {
   const [name, setName] = useState(employee.name);
+  const [jobTitle, setJobTitle] = useState(employee.jobTitle || "");
   const [employeeNo, setEmployeeNo] = useState(employee.employeeNo || employee.pin);
   const [departmentId, setDepartmentId] = useState(
     employee.departmentId || (departments[0]?.id || "")
@@ -206,6 +208,7 @@ export function EmployeeEditModal({
       const payload: UpdateEmployeeInput = {
         id: employee.id,
         name: name.trim(),
+        jobTitle: jobTitle.trim() || null,
         employeeNo: employeeNo.trim(),
         departmentId,
         joinedAt,
@@ -383,6 +386,22 @@ export function EmployeeEditModal({
             </div>
 
             <div>
+              <label htmlFor="edit-job-title" className="block font-semibold text-[var(--foreground)] mb-1">
+                Jabatan / Posisi
+              </label>
+              <input
+                id="edit-job-title"
+                type="text"
+                value={jobTitle}
+                onChange={(e) => setJobTitle(e.target.value)}
+                placeholder="Misal: Head QC, Staff, Graphic Designer"
+                className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] focus:border-[var(--brand)] focus:ring-1 focus:ring-[var(--brand)] outline-hidden"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
               <label htmlFor="edit-joined" className="block font-semibold text-[var(--foreground)] mb-1">
                 Tanggal Bergabung
               </label>
@@ -394,22 +413,23 @@ export function EmployeeEditModal({
                 className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] font-mono focus:border-[var(--brand)] focus:ring-1 focus:ring-[var(--brand)] outline-hidden"
               />
             </div>
-          </div>
 
-          <div>
-            <label htmlFor="edit-status" className="block font-semibold text-[var(--foreground)] mb-1">
-              Status Karyawan
-            </label>
-            <select
-              id="edit-status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as EmployeeStatus)}
-              className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] focus:border-[var(--brand)] focus:ring-1 focus:ring-[var(--brand)] outline-hidden"
-            >
-              <option value="ACTIVE">Aktif</option>
-              <option value="PENDING">Menunggu ACC</option>
-              <option value="INACTIVE">Nonaktif (Menandai Tanggal Keluar)</option>
-            </select>
+            <div>
+              <label htmlFor="edit-status" className="block font-semibold text-[var(--foreground)] mb-1">
+                Status Karyawan
+              </label>
+              <select
+                id="edit-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as EmployeeStatus)}
+                className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] focus:border-[var(--brand)] focus:ring-1 focus:ring-[var(--brand)] outline-hidden"
+              >
+                <option value="ACTIVE">Aktif</option>
+                <option value="PENDING">Menunggu ACC</option>
+                <option value="INACTIVE">Nonaktif (Menandai Tanggal Keluar)</option>
+              </select>
+            </div>
+          </div>
             <p className="text-[11px] text-[var(--muted)] mt-1">
               {status === "INACTIVE"
                 ? "Menonaktifkan karyawan akan otomatis mencatat tanggal keluar (leftAt) saat ini."

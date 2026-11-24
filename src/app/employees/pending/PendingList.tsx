@@ -66,6 +66,7 @@ function ApproveModal({
 }) {
   const [name, setName] = useState(employee.name);
   const [employeeNo, setEmployeeNo] = useState(employee.pin);
+  const [jobTitle, setJobTitle] = useState("");
   const [departmentId, setDepartmentId] = useState(
     employee.departmentId || (departments[0]?.id ?? "")
   );
@@ -91,6 +92,7 @@ function ApproveModal({
         name,
         employeeNo,
         departmentId,
+        jobTitle: jobTitle.trim() || undefined,
         joinedAt,
       });
       if (res.success) {
@@ -184,6 +186,23 @@ function ApproveModal({
                 </option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="emp-job"
+              className="block text-xs font-medium text-[var(--muted)] mb-1"
+            >
+              Jabatan / Posisi
+            </label>
+            <input
+              id="emp-job"
+              type="text"
+              value={jobTitle}
+              onChange={(e) => setJobTitle(e.target.value)}
+              placeholder="Misal: Head QC, Staff, Graphic Designer"
+              className="w-full px-3 py-2 border border-[var(--border)] rounded-md bg-[var(--background)] text-[var(--foreground)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
+            />
           </div>
 
           <div>

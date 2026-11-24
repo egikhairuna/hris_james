@@ -373,61 +373,29 @@ export function EmployeeList({
           )}
         </section>
       ) : view === "grid" ? (
-        /* CARD (GRID) VIEW */
-        /* Breakpoints: 1 col at 375px (compact horizontal), 2 at sm (640px), 3 at lg (1024px), 4 to 5 at 2xl (1536px) */
+        /* CARD (GRID) VIEW - Modern ID Badge Layout */
         <section
           aria-label="Katalog Kartu Karyawan"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5"
         >
           {data.employees.map((emp) => (
             <div
               key={emp.id}
-              className="relative group rounded-md border border-[var(--border)] bg-[var(--card-bg)] hover:border-[var(--brand)] transition-colors overflow-hidden"
+              className="relative group rounded-2xl border border-[var(--border)] bg-[var(--card-bg)] hover:border-[var(--brand)] shadow-xs hover:shadow-md transition-all overflow-hidden flex flex-col"
             >
-              <Link
-                href={`/employees/${emp.id}`}
-                className="block p-4 focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
-              >
-                {/* Compact horizontal layout at 375px; clean vertical stacking on larger cards */}
-                <div className="flex items-start gap-3.5">
-                  <EmployeeAvatar
-                    employeeId={emp.id}
-                    name={emp.name}
-                    photoPath={emp.photoPath}
-                    photoUpdatedAt={emp.photoUpdatedAt}
-                    size="md"
-                    square
-                    className="w-14 h-14"
-                  />
+              {/* ID Badge Lanyard Slot Hole at Top Center */}
+              <div
+                aria-hidden="true"
+                className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 w-8 h-2 rounded-full bg-slate-300/80 dark:bg-slate-700/80 border border-slate-400/50 shadow-inner pointer-events-none"
+              />
 
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-1">
-                      <h3 className="text-sm font-bold text-[var(--foreground)] truncate group-hover:text-[var(--brand)] transition-colors">
-                        {emp.name}
-                      </h3>
-                      {getStatusBadge(emp.status)}
-                    </div>
+              {/* Floating Status & Attendance Badges (Top-Left) */}
+              <div className="absolute top-3 left-3 z-20 flex flex-col gap-1 items-start pointer-events-none">
+                <span className="shadow-xs backdrop-blur-xs">{getStatusBadge(emp.status)}</span>
+                <span className="shadow-xs backdrop-blur-xs">{renderAttendanceChip(emp.todayAttendance)}</span>
+              </div>
 
-                    <div className="text-[11px] font-mono text-[var(--muted)] mt-0.5">
-                      NIK: <span className="font-semibold text-[var(--foreground)]">{emp.employeeNo || emp.pin}</span>
-                    </div>
-
-                    <div className="text-[11px] text-[var(--muted)] truncate mt-0.5">
-                      {emp.departmentName}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-3.5 pt-3 border-t border-[var(--border)]/70 flex items-center justify-between gap-2 text-xs">
-                  <div className="text-[11px] text-[var(--muted)] truncate">
-                    Bergabung: {emp.joinedAt ? emp.joinedAt.slice(0, 10) : "-"}
-                    <span className="ml-1 text-[var(--foreground)] font-medium">({emp.tenureFormatted})</span>
-                  </div>
-                  <div>{renderAttendanceChip(emp.todayAttendance)}</div>
-                </div>
-              </Link>
-
-              {/* Edit Button for Admin / HR */}
+              {/* Edit Button for Admin / HR (Top-Right) */}
               <button
                 type="button"
                 onClick={(e) => {
@@ -437,12 +405,61 @@ export function EmployeeList({
                 }}
                 title={`Ubah data ${emp.name}`}
                 aria-label={`Ubah data ${emp.name}`}
-                className="absolute top-2 right-2 p-1.5 rounded-md bg-[var(--card-bg)]/80 text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--border)] opacity-0 group-hover:opacity-100 transition-opacity focus:opacity-100 focus-visible:outline-2"
+                className="absolute top-3 right-3 z-20 p-2 rounded-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-xs text-[var(--foreground)] hover:bg-white dark:hover:bg-slate-900 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity focus:opacity-100 focus-visible:outline-2"
               >
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                 </svg>
               </button>
+
+              <Link
+                href={`/employees/${emp.id}`}
+                className="flex flex-col flex-1 focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
+              >
+                {/* Large 4:5 Portrait Photo */}
+                <div className="relative w-full aspect-[4/5] overflow-hidden bg-slate-100 dark:bg-slate-800">
+                  <EmployeeAvatar
+                    employeeId={emp.id}
+                    name={emp.name}
+                    photoPath={emp.photoPath}
+                    photoUpdatedAt={emp.photoUpdatedAt}
+                    size="card"
+                  />
+                </div>
+
+                {/* Bottom ID Badge Panel with Curved Shoulder Notch */}
+                <div className="relative -mt-6 z-10 flex flex-col flex-1">
+                  <svg
+                    viewBox="0 0 320 28"
+                    fill="currentColor"
+                    className="w-full h-7 text-[var(--card-bg)] block shrink-0"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path d="M0,0 L180,0 C210,0 220,24 250,24 L320,24 L320,28 L0,28 Z" />
+                  </svg>
+
+                  <div className="bg-[var(--card-bg)] px-4 pb-4 -mt-[1px] flex flex-col flex-1 justify-between">
+                    <div>
+                      <h3 className="text-base sm:text-lg font-bold text-[var(--foreground)] leading-tight tracking-tight group-hover:text-[var(--brand)] transition-colors line-clamp-2">
+                        {emp.name}
+                      </h3>
+                      <div className="text-[11px] text-[var(--muted)] mt-1 truncate">
+                        {emp.departmentName}
+                      </div>
+                    </div>
+
+                    <div className="mt-3.5 pt-2.5 border-t border-[var(--border)]/70 flex items-center justify-between gap-2 text-xs">
+                      <div className="text-xs font-semibold text-[var(--foreground)] truncate">
+                        {emp.jobTitle || emp.departmentName}
+                      </div>
+                      <div className="text-xs font-mono font-medium text-[var(--muted)] shrink-0">
+                        ID #{emp.employeeNo || emp.pin}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Link>
             </div>
           ))}
         </section>
@@ -505,7 +522,12 @@ export function EmployeeList({
                         {emp.name}
                       </Link>
                     </td>
-                    <td className="px-3 py-2 text-[var(--muted)]">{emp.departmentName}</td>
+                    <td className="px-3 py-2">
+                      <div className="text-[var(--foreground)] font-medium">{emp.departmentName}</div>
+                      {emp.jobTitle && (
+                        <div className="text-[11px] text-[var(--muted)]">{emp.jobTitle}</div>
+                      )}
+                    </td>
                     <td className="px-3 py-2">{getStatusBadge(emp.status)}</td>
                     <td className="px-3 py-2 text-[var(--muted)]">
                       {emp.joinedAt ? emp.joinedAt.slice(0, 10) : "-"}
@@ -583,6 +605,7 @@ export function EmployeeList({
             photoPath: editEmployee.photoPath,
             photoUpdatedAt: editEmployee.photoUpdatedAt,
             name: editEmployee.name,
+            jobTitle: editEmployee.jobTitle,
             departmentId: editEmployee.departmentId,
             departmentName: editEmployee.departmentName,
             status: editEmployee.status,
@@ -609,18 +632,15 @@ export function EmployeeListSkeleton() {
       <div className="h-24 bg-[var(--border)] rounded-md" />
 
       {/* Grid skeletons */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5">
         {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-3">
-            <div className="flex items-start gap-3">
-              <div className="w-14 h-14 rounded-md bg-[var(--border)]" />
-              <div className="flex-1 space-y-2">
-                <div className="h-4 w-28 bg-[var(--border)] rounded" />
-                <div className="h-3 w-20 bg-[var(--border)] rounded" />
-                <div className="h-3 w-24 bg-[var(--border)] rounded" />
-              </div>
+          <div key={i} className="rounded-2xl border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden flex flex-col">
+            <div className="w-full aspect-[4/5] bg-[var(--border)]" />
+            <div className="p-4 space-y-2.5">
+              <div className="h-5 w-3/4 bg-[var(--border)] rounded" />
+              <div className="h-3.5 w-1/2 bg-[var(--border)] rounded" />
+              <div className="h-4 w-full bg-[var(--border)] rounded pt-2" />
             </div>
-            <div className="h-4 w-full bg-[var(--border)] rounded pt-2" />
           </div>
         ))}
       </div>
