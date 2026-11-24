@@ -5,9 +5,6 @@ const nextConfig: NextConfig = {
   output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
-  serverActions: {
-    bodySizeLimit: "10mb",
-  },
   experimental: {
     serverActions: {
       bodySizeLimit: "10mb",

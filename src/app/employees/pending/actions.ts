@@ -470,8 +470,7 @@ export async function syncUsersFromDevice(): Promise<{
   message: string;
   error?: string | null;
 }> {
-  const session = await requireSession();
-  requireRole(session, [UserRole.ADMIN, UserRole.HR]);
+  const session = await requireRole(UserRole.ADMIN, UserRole.HR);
 
   try {
     const activeDevices = await prisma.device.findMany({

@@ -428,13 +428,12 @@ export function EmployeeEditModal({
                 <option value="PENDING">Menunggu ACC</option>
                 <option value="INACTIVE">Nonaktif (Menandai Tanggal Keluar)</option>
               </select>
+              <p className="text-[11px] text-[var(--muted)] mt-1">
+                {status === "INACTIVE"
+                  ? "Menonaktifkan karyawan akan otomatis mencatat tanggal keluar (leftAt) saat ini."
+                  : "Karyawan aktif berhak atas penghitungan presensi harian otomatis."}
+              </p>
             </div>
-          </div>
-            <p className="text-[11px] text-[var(--muted)] mt-1">
-              {status === "INACTIVE"
-                ? "Menonaktifkan karyawan akan otomatis mencatat tanggal keluar (leftAt) saat ini."
-                : "Karyawan aktif berhak atas penghitungan presensi harian otomatis."}
-            </p>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-4 border-t border-[var(--border)]">
