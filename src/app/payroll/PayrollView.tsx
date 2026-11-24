@@ -93,6 +93,16 @@ export function PayrollView({ initialData }: PayrollViewProps) {
     }).format(val || 0);
   };
 
+  const formatThousand = (val: number): string => {
+    if (!val) return "";
+    return new Intl.NumberFormat("id-ID").format(val);
+  };
+
+  const parseDigits = (str: string): number => {
+    const clean = str.replace(/\D/g, "");
+    return clean ? parseInt(clean, 10) : 0;
+  };
+
   const handlePeriodOrEmpChange = (newEmpId: string, newYear: number, newMonth: number) => {
     setSelectedEmpId(newEmpId);
     setYear(newYear);
@@ -721,11 +731,10 @@ export function PayrollView({ initialData }: PayrollViewProps) {
               </label>
               <input
                 id="earning-base"
-                type="number"
-                min="0"
-                step="1000"
-                value={baseSalary || ""}
-                onChange={(e) => setBaseSalary(Number(e.target.value) || 0)}
+                type="text"
+                inputMode="numeric"
+                value={formatThousand(baseSalary)}
+                onChange={(e) => setBaseSalary(parseDigits(e.target.value))}
                 placeholder="0"
                 className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
               />
@@ -764,11 +773,10 @@ export function PayrollView({ initialData }: PayrollViewProps) {
               </div>
               <input
                 id="deduct-absent"
-                type="number"
-                min="0"
-                step="1000"
-                value={deductionAbsent || ""}
-                onChange={(e) => setDeductionAbsent(Number(e.target.value) || 0)}
+                type="text"
+                inputMode="numeric"
+                value={formatThousand(deductionAbsent)}
+                onChange={(e) => setDeductionAbsent(parseDigits(e.target.value))}
                 placeholder="0"
                 className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
               />
@@ -795,11 +803,10 @@ export function PayrollView({ initialData }: PayrollViewProps) {
               </label>
               <input
                 id="deduct-loan"
-                type="number"
-                min="0"
-                step="1000"
-                value={deductionLoan || ""}
-                onChange={(e) => setDeductionLoan(Number(e.target.value) || 0)}
+                type="text"
+                inputMode="numeric"
+                value={formatThousand(deductionLoan)}
+                onChange={(e) => setDeductionLoan(parseDigits(e.target.value))}
                 placeholder="0"
                 className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
               />
