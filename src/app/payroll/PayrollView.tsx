@@ -637,48 +637,95 @@ export function PayrollView({ initialData }: PayrollViewProps) {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-1 text-xs">
-          <div className="p-3 rounded-md bg-slate-50 dark:bg-slate-900/40 border border-[var(--border)]">
-            <span className="text-[var(--muted)] font-medium">Hari Kerja</span>
-            <div className="text-lg font-bold text-[var(--foreground)] mt-0.5">
-              {att.workingDays} <span className="text-xs font-normal text-[var(--muted)]">Hari</span>
+          {/* Hari Kerja */}
+          <div className="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--card-bg)] shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1.5 mb-1.5">
+              <span className="text-xs font-semibold text-[var(--muted)]">Hari Kerja</span>
+              <span className="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-500" aria-hidden="true" />
+            </div>
+            <div>
+              <div className="text-2xl font-bold font-mono text-[var(--foreground)]">
+                {att.workingDays}
+                <span className="text-xs font-sans font-medium text-[var(--muted)] ml-1">Hari</span>
+              </div>
+              <div className="text-[11px] text-[var(--muted)] mt-1">Jadwal kerja aktif</div>
             </div>
           </div>
 
-          <div className="p-3 rounded-md bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900">
-            <span className="text-emerald-800 dark:text-emerald-300 font-medium">Hadir</span>
-            <div className="text-lg font-bold text-emerald-800 dark:text-emerald-200 mt-0.5">
-              {att.presentDays} <span className="text-xs font-normal text-emerald-700/80 dark:text-emerald-400">Hari</span>
+          {/* Hadir */}
+          <div className="p-3.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-[var(--card-bg)] shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1.5 mb-1.5">
+              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Hadir</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
             </div>
-            <div className="text-[10px] text-emerald-700/70 dark:text-emerald-400 mt-0.5">
-              {att.onTimeDays} Tepat, {att.lateDays} Telat
-            </div>
-          </div>
-
-          <div className="p-3 rounded-md bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900">
-            <span className="text-purple-800 dark:text-purple-300 font-medium">Sakit (S)</span>
-            <div className="text-lg font-bold text-purple-800 dark:text-purple-200 mt-0.5">
-              {att.sickDays} <span className="text-xs font-normal text-purple-700/80 dark:text-purple-400">Hari</span>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-md bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900">
-            <span className="text-sky-800 dark:text-sky-300 font-medium">Izin (I)</span>
-            <div className="text-lg font-bold text-sky-800 dark:text-sky-200 mt-0.5">
-              {att.permissionDays} <span className="text-xs font-normal text-sky-700/80 dark:text-sky-400">Hari</span>
+            <div>
+              <div className="text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400">
+                {att.presentDays}
+                <span className="text-xs font-sans font-medium text-[var(--muted)] ml-1">Hari</span>
+              </div>
+              <div className="text-[11px] text-[var(--muted)] mt-1">
+                {att.onTimeDays} Tepat, {att.lateDays} Telat
+              </div>
             </div>
           </div>
 
-          <div className="p-3 rounded-md bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900">
-            <span className="text-rose-800 dark:text-rose-300 font-medium">Mangkir / Absen (A)</span>
-            <div className="text-lg font-bold text-rose-800 dark:text-rose-200 mt-0.5">
-              {att.absentDays} <span className="text-xs font-normal text-rose-700/80 dark:text-rose-400">Hari</span>
+          {/* Sakit */}
+          <div className="p-3.5 rounded-lg border border-purple-200 dark:border-purple-900/60 bg-[var(--card-bg)] shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1.5 mb-1.5">
+              <span className="text-xs font-semibold text-purple-700 dark:text-purple-400">Sakit (S)</span>
+              <span className="w-2 h-2 rounded-full bg-purple-500" aria-hidden="true" />
+            </div>
+            <div>
+              <div className="text-2xl font-bold font-mono text-purple-700 dark:text-purple-400">
+                {att.sickDays}
+                <span className="text-xs font-sans font-medium text-[var(--muted)] ml-1">Hari</span>
+              </div>
+              <div className="text-[11px] text-[var(--muted)] mt-1">Izin sakit resmi</div>
             </div>
           </div>
 
-          <div className="p-3 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900">
-            <span className="text-amber-800 dark:text-amber-300 font-medium">Keterlambatan</span>
-            <div className="text-lg font-bold text-amber-800 dark:text-amber-200 mt-0.5">
-              {att.totalLateMin} <span className="text-xs font-normal text-amber-700/80 dark:text-amber-400">Mnt</span>
+          {/* Izin */}
+          <div className="p-3.5 rounded-lg border border-sky-200 dark:border-sky-900/60 bg-[var(--card-bg)] shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1.5 mb-1.5">
+              <span className="text-xs font-semibold text-sky-700 dark:text-sky-400">Izin (I)</span>
+              <span className="w-2 h-2 rounded-full bg-sky-500" aria-hidden="true" />
+            </div>
+            <div>
+              <div className="text-2xl font-bold font-mono text-sky-700 dark:text-sky-400">
+                {att.permissionDays}
+                <span className="text-xs font-sans font-medium text-[var(--muted)] ml-1">Hari</span>
+              </div>
+              <div className="text-[11px] text-[var(--muted)] mt-1">Izin keperluan</div>
+            </div>
+          </div>
+
+          {/* Mangkir */}
+          <div className="p-3.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-[var(--card-bg)] shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1.5 mb-1.5">
+              <span className="text-xs font-semibold text-rose-700 dark:text-rose-400">Mangkir (A)</span>
+              <span className="w-2 h-2 rounded-full bg-rose-500" aria-hidden="true" />
+            </div>
+            <div>
+              <div className="text-2xl font-bold font-mono text-rose-700 dark:text-rose-400">
+                {att.absentDays}
+                <span className="text-xs font-sans font-medium text-[var(--muted)] ml-1">Hari</span>
+              </div>
+              <div className="text-[11px] text-[var(--muted)] mt-1">Tanpa keterangan</div>
+            </div>
+          </div>
+
+          {/* Keterlambatan */}
+          <div className="p-3.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-[var(--card-bg)] shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1.5 mb-1.5">
+              <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">Keterlambatan</span>
+              <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
+            </div>
+            <div>
+              <div className="text-2xl font-bold font-mono text-amber-700 dark:text-amber-400">
+                {att.totalLateMin}
+                <span className="text-xs font-sans font-medium text-[var(--muted)] ml-1">Mnt</span>
+              </div>
+              <div className="text-[11px] text-[var(--muted)] mt-1">Total terlambat</div>
             </div>
           </div>
         </div>
