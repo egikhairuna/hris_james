@@ -9,7 +9,12 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { id } from "@/lib/i18n/id";
-import { EmployeeDetailResult, getEmployeeDetail } from "../actions";
+import {
+  CalendarDayItem,
+  EmployeeDetailResult,
+  getEmployeeDetail,
+  adjustEmployeeDayStatus,
+} from "../actions";
 import { EmployeeAvatar } from "@/components/EmployeeAvatar";
 import { EmployeeEditModal } from "@/components/EmployeeEditModal";
 
@@ -24,6 +29,20 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
   const [month, setMonth] = useState<number>(initialData.month);
   const [isPending, startTransition] = useTransition();
   const [isEditOpen, setIsEditOpen] = useState(false);
+
+  const [dayStatusModal, setDayStatusModal] = useState<{
+    isOpen: boolean;
+    day: CalendarDayItem | null;
+    selectedType: "SAKIT" | "IZIN" | "MANGKIR";
+    reason: string;
+  }>({
+    isOpen: false,
+    day: null,
+    selectedType: "SAKIT",
+    reason: "",
+  });
+  const [statusLoading, setStatusLoading] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   const router = useRouter();
 
@@ -82,7 +101,77 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
     );
   }
 
-  const getStatusBadge = (status: string) => {
+  const handleSaveDayStatus = async () => {
+    if (!dayStatusModal.day) return;
+    setStatusLoading(true);
+    setStatusError(null);
+    try {
+      const res = await adjustEmployeeDayStatus({
+        employeeId,
+        dateStr: dayStatusModal.day.dateStr,
+        statusType: dayStatusModal.selectedType,
+        reason: dayStatusModal.reason.trim() || undefined,
+      });
+      if (res.success) {
+        setDayStatusModal({ isOpen: false, day: null, selectedType: "SAKIT", reason: "" });
+        const refreshed = await getEmployeeDetail(employeeId, year, month);
+        setData(refreshed);
+      } else {
+        setStatusError(res.error || "Gagal menyimpan status kehadiran.");
+      }
+    } catch (err: any) {
+      setStatusError(err?.message || "Terjadi kesalahan.");
+    } finally {
+      setStatusLoading(false);
+    }
+  };
+
+  const handleResetDayStatus = async () => {
+    if (!dayStatusModal.day) return;
+    setStatusLoading(true);
+    setStatusError(null);
+    try {
+      const res = await adjustEmployeeDayStatus({
+        employeeId,
+        dateStr: dayStatusModal.day.dateStr,
+        statusType: "RESET",
+      });
+      if (res.success) {
+        setDayStatusModal({ isOpen: false, day: null, selectedType: "SAKIT", reason: "" });
+        const refreshed = await getEmployeeDetail(employeeId, year, month);
+        setData(refreshed);
+      } else {
+        setStatusError(res.error || "Gagal mereset status kehadiran.");
+      }
+    } catch (err: any) {
+      setStatusError(err?.message || "Terjadi kesalahan.");
+    } finally {
+      setStatusLoading(false);
+    }
+  };
+
+  const getStatusBadge = (status: string, flags: string[] = []) => {
+    if (flags.includes("SAKIT")) {
+      return (
+        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
+          Sakit
+        </span>
+      );
+    }
+    if (flags.includes("IZIN")) {
+      return (
+        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+          Izin
+        </span>
+      );
+    }
+    if (flags.includes("MANGKIR")) {
+      return (
+        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+          Mangkir
+        </span>
+      );
+    }
     switch (status) {
       case "PRESENT":
         return (
@@ -388,7 +477,33 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
                     <td className="px-3 py-2.5 text-right font-mono font-medium text-[var(--foreground)]">
                       {formatWorkedTime(d.workedMin)}
                     </td>
-                    <td className="px-3 py-2.5 text-center">{getStatusBadge(d.status)}</td>
+                    <td className="px-3 py-2.5 text-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatusError(null);
+                          setDayStatusModal({
+                            isOpen: true,
+                            day: d,
+                            selectedType: d.flags.includes("SAKIT")
+                              ? "SAKIT"
+                              : d.flags.includes("IZIN")
+                              ? "IZIN"
+                              : d.flags.includes("MANGKIR")
+                              ? "MANGKIR"
+                              : "SAKIT",
+                            reason: "",
+                          });
+                        }}
+                        title={`Ubah status tanggal ${String(d.day).padStart(2, "0")}`}
+                        className="inline-flex items-center gap-1.5 px-2 py-1 rounded hover:bg-[var(--border)] transition-colors focus-visible:outline-2 cursor-pointer"
+                      >
+                        {getStatusBadge(d.status, d.flags)}
+                        <svg className="w-3 h-3 text-[var(--muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                        </svg>
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -471,6 +586,134 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
           </div>
         )}
       </section>
+
+      {/* Modal Penyesuaian Status Kehadiran (Sakit / Izin / Mangkir) */}
+      {dayStatusModal.isOpen && dayStatusModal.day && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="day-status-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-sm p-5 bg-[var(--card-bg)] border border-[var(--border)] rounded-lg shadow-xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+              <div>
+                <h3 id="day-status-title" className="text-sm font-bold text-[var(--foreground)]">
+                  Ubah Status Kehadiran
+                </h3>
+                <p className="text-[var(--muted)] mt-0.5">
+                  Tanggal {String(dayStatusModal.day.day).padStart(2, "0")}/{String(month).padStart(2, "0")}/{year} ({dayStatusModal.day.dayName})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDayStatusModal({ isOpen: false, day: null, selectedType: "SAKIT", reason: "" })}
+                className="p-1 rounded text-[var(--muted)] hover:text-[var(--foreground)] transition-colors focus-visible:outline-2"
+                aria-label="Tutup dialog"
+              >
+                ✕
+              </button>
+            </div>
+
+            {statusError && (
+              <div
+                role="alert"
+                className="p-2.5 rounded bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-950/60 dark:border-rose-900 dark:text-rose-200 text-xs font-medium"
+              >
+                {statusError}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="block font-semibold text-[var(--foreground)]">
+                Pilih Kategori Kehadiran:
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDayStatusModal((prev) => ({ ...prev, selectedType: "SAKIT" }))}
+                  className={`p-2.5 rounded-md border text-center font-semibold transition-all ${
+                    dayStatusModal.selectedType === "SAKIT"
+                      ? "border-purple-600 bg-purple-50 text-purple-900 dark:bg-purple-950/60 dark:text-purple-200 ring-2 ring-purple-500"
+                      : "border-[var(--border)] hover:bg-[var(--border)]/40 text-[var(--foreground)]"
+                  }`}
+                >
+                  <div className="text-base mb-0.5">🩺</div>
+                  Sakit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDayStatusModal((prev) => ({ ...prev, selectedType: "IZIN" }))}
+                  className={`p-2.5 rounded-md border text-center font-semibold transition-all ${
+                    dayStatusModal.selectedType === "IZIN"
+                      ? "border-sky-600 bg-sky-50 text-sky-900 dark:bg-sky-950/60 dark:text-sky-200 ring-2 ring-sky-500"
+                      : "border-[var(--border)] hover:bg-[var(--border)]/40 text-[var(--foreground)]"
+                  }`}
+                >
+                  <div className="text-base mb-0.5">📝</div>
+                  Izin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDayStatusModal((prev) => ({ ...prev, selectedType: "MANGKIR" }))}
+                  className={`p-2.5 rounded-md border text-center font-semibold transition-all ${
+                    dayStatusModal.selectedType === "MANGKIR"
+                      ? "border-rose-600 bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200 ring-2 ring-rose-500"
+                      : "border-[var(--border)] hover:bg-[var(--border)]/40 text-[var(--foreground)]"
+                  }`}
+                >
+                  <div className="text-base mb-0.5">❌</div>
+                  Mangkir
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="day-reason" className="block font-semibold text-[var(--foreground)] mb-1">
+                Keterangan / Alasan (Opsional):
+              </label>
+              <input
+                id="day-reason"
+                type="text"
+                value={dayStatusModal.reason}
+                onChange={(e) => setDayStatusModal((prev) => ({ ...prev, reason: e.target.value }))}
+                placeholder="Misal: Surat dokter dari RS, urusan keluarga..."
+                className="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] outline-hidden focus:border-[var(--brand)]"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-3 border-t border-[var(--border)]">
+              <button
+                type="button"
+                onClick={handleResetDayStatus}
+                disabled={statusLoading}
+                className="text-xs text-[var(--muted)] hover:text-rose-600 underline font-medium cursor-pointer"
+              >
+                Reset ke Data Mesin
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDayStatusModal({ isOpen: false, day: null, selectedType: "SAKIT", reason: "" })}
+                  disabled={statusLoading}
+                  className="px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--foreground)] font-semibold hover:bg-[var(--border)]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveDayStatus}
+                  disabled={statusLoading}
+                  className="px-4 py-1.5 rounded-md bg-[var(--brand)] text-white font-semibold hover:opacity-90 disabled:opacity-50"
+                >
+                  {statusLoading ? "Menyimpan..." : "Simpan Status"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Edit Profile & Photo Modal */}
       {isEditOpen && (

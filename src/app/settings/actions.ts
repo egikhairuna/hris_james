@@ -428,12 +428,19 @@ export async function updateDepartment(data: {
 
 export async function deleteDepartment(id: string): Promise<{ success: boolean; error?: string }> {
   try {
-    const session = await requireRole(UserRole.ADMIN);
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
 
-    const dept = await prisma.department.findUnique({
+    let dept = await prisma.department.findUnique({
       where: { id },
       include: { _count: { select: { employees: true } } },
     });
+
+    if (!dept) {
+      dept = await prisma.department.findFirst({
+        where: { name: id },
+        include: { _count: { select: { employees: true } } },
+      });
+    }
 
     if (!dept) {
       return { success: false, error: "Departemen tidak ditemukan." };
@@ -447,7 +454,7 @@ export async function deleteDepartment(id: string): Promise<{ success: boolean; 
     }
 
     await prisma.department.delete({
-      where: { id },
+      where: { id: dept.id },
     });
 
     await prisma.auditLog.create({

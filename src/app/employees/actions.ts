@@ -6,12 +6,14 @@
 // Governing Rule: R-02 (no em dashes)
 
 import { connection } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { EmployeeStatus, UserRole } from "@prisma/client";
+import { AttendanceStatus, EmployeeStatus, UserRole } from "@prisma/client";
 import { requireRole, requireSession } from "@/lib/auth-guard";
 import { deletePhotoFiles, processAndSavePhoto, validatePhotoBuffer } from "@/lib/photo-storage";
 import { calculateTenure, getCurrentWibMonth } from "@/lib/employee-utils";
+import { AttendanceScheduleService } from "@/server/attendance/schedule";
 
 export interface TodayAttendanceChip {
   status: string;
@@ -403,19 +405,28 @@ export async function getEmployeeDetail(
         }
       }
 
+      const dayAdjs = adjustments.filter(
+        (a) => a.date.toISOString().slice(0, 10) === dateStr
+      );
+      const statusAdj = dayAdjs.find((a) => a.field === "status");
+      const dayFlags = [...((att?.flags as string[]) || [])];
+      if (statusAdj && !dayFlags.includes(statusAdj.newValue)) {
+        dayFlags.push(statusAdj.newValue);
+      }
+
       calendarDays.push({
         day,
         dateStr,
         dayName,
         scheduleCode,
         shiftName,
-        status: att ? att.status : "ABSENT",
+        status: att ? att.status : statusAdj?.newValue ? (statusAdj.newValue === "MANGKIR" ? "ABSENT" : "LEAVE") : "ABSENT",
         firstIn: att?.firstIn ? timeFormatter.format(att.firstIn) : null,
         lastOut: att?.lastOut ? timeFormatter.format(att.lastOut) : null,
         lateMin: att ? att.lateMin : 0,
         earlyLeaveMin: att ? att.earlyLeaveMin : 0,
         workedMin: att ? att.workedMin : 0,
-        flags: (att?.flags as string[]) || [],
+        flags: dayFlags,
       });
     }
 
@@ -687,6 +698,133 @@ export async function removeEmployeePhoto(
     return {
       success: false,
       error: err?.message || "Gagal menghapus foto karyawan.",
+    };
+  }
+}
+
+export async function adjustEmployeeDayStatus(input: {
+  employeeId: string;
+  dateStr: string;
+  statusType: "SAKIT" | "IZIN" | "MANGKIR" | "RESET";
+  reason?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  await connection();
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+    const { employeeId, dateStr, statusType } = input;
+    const dateUtcZero = new Date(`${dateStr}T00:00:00.000Z`);
+
+    const employee = await prisma.employee.findUnique({
+      where: { id: employeeId },
+    });
+    if (!employee) {
+      return { success: false, error: "Karyawan tidak ditemukan." };
+    }
+
+    if (statusType === "RESET") {
+      await prisma.adjustment.deleteMany({
+        where: {
+          employeeId,
+          date: dateUtcZero,
+          field: "status",
+        },
+      });
+
+      const rawPunches = await prisma.punch.count({
+        where: {
+          pin: employee.pin,
+          punchTime: {
+            gte: new Date(`${dateStr}T00:00:00.000+07:00`),
+            lte: new Date(`${dateStr}T23:59:59.999+07:00`),
+          },
+        },
+      });
+
+      if (rawPunches === 0) {
+        await prisma.attendanceDay.deleteMany({
+          where: {
+            employeeId,
+            date: dateUtcZero,
+          },
+        });
+      } else {
+        await AttendanceScheduleService.recomputeEmployeeDays(
+          employeeId,
+          [dateUtcZero]
+        );
+      }
+
+      revalidatePath(`/employees/${employeeId}`);
+      revalidatePath("/attendance");
+      revalidatePath("/reports");
+      return { success: true };
+    }
+
+    let targetStatus: AttendanceStatus = AttendanceStatus.ABSENT;
+    let label = "Mangkir";
+    if (statusType === "SAKIT") {
+      targetStatus = AttendanceStatus.LEAVE;
+      label = "Sakit";
+    } else if (statusType === "IZIN") {
+      targetStatus = AttendanceStatus.LEAVE;
+      label = "Izin";
+    } else if (statusType === "MANGKIR") {
+      targetStatus = AttendanceStatus.ABSENT;
+      label = "Mangkir";
+    }
+
+    const defaultReason = input.reason?.trim() || `Penyesuaian status kehadiran: ${label}`;
+
+    await prisma.adjustment.create({
+      data: {
+        employeeId,
+        date: dateUtcZero,
+        field: "status",
+        oldValue: "ABSENT",
+        newValue: statusType,
+        category: label,
+        reason: defaultReason,
+        createdById: session.user.id,
+      },
+    });
+
+    await prisma.attendanceDay.upsert({
+      where: {
+        employeeId_date: {
+          employeeId,
+          date: dateUtcZero,
+        },
+      },
+      create: {
+        employeeId,
+        date: dateUtcZero,
+        status: targetStatus,
+        flags: [statusType, "MANUAL_ADJUSTED"],
+        lateMin: 0,
+        earlyLeaveMin: 0,
+        absentMin: statusType === "MANGKIR" ? 540 : 0,
+        workedMin: 0,
+      },
+      update: {
+        status: targetStatus,
+        flags: [statusType, "MANUAL_ADJUSTED"],
+        lateMin: 0,
+        earlyLeaveMin: 0,
+        absentMin: statusType === "MANGKIR" ? 540 : 0,
+        workedMin: 0,
+      },
+    });
+
+    revalidatePath(`/employees/${employeeId}`);
+    revalidatePath("/attendance");
+    revalidatePath("/reports");
+
+    return { success: true };
+  } catch (err: any) {
+    logger.error({ err, input }, "Failed to adjust employee day status");
+    return {
+      success: false,
+      error: err?.message || "Gagal menyesuaikan status kehadiran.",
     };
   }
 }
