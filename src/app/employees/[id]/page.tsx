@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { getEmployeeDetail } from "../actions";
 import { getCurrentWibMonth } from "@/lib/employee-utils";
 import { EmployeeDetailView, EmployeeDetailSkeleton } from "./EmployeeDetailView";
@@ -6,12 +7,15 @@ import { EmployeeDetailView, EmployeeDetailSkeleton } from "./EmployeeDetailView
 // Page rendered with Next.js 16 Partial Prerendering (PPR)
 // Governing Rule: R-02 (no em dashes)
 
+export const dynamic = "force-dynamic";
+
 interface EmployeeDetailPageProps {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ m?: string; year?: string; month?: string }>;
 }
 
 async function EmployeeDetailContent({ params, searchParams }: EmployeeDetailPageProps) {
+  await connection();
   const resolvedParams = await params;
   const resolvedQuery = await searchParams;
 
