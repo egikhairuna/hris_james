@@ -201,13 +201,15 @@ export async function createUserAccount(data: {
         name: trimmedName,
         email: trimmedEmail,
         role: data.role,
-        accounts: {
-          create: {
-            providerId: "credential",
-            accountId: trimmedEmail,
-            password: hashedPassword,
-          },
-        },
+      },
+    });
+
+    await prisma.account.create({
+      data: {
+        userId: user.id,
+        providerId: "credential",
+        accountId: user.id,
+        password: hashedPassword,
       },
     });
 

@@ -21,4 +21,18 @@ describe("Authentication & Argon2id Hashing", () => {
     const isWrongMatch = await verify(hashedPassword, "wrongPassword");
     expect(isWrongMatch).toBe(false);
   });
+
+  it("successfully signs in an active admin user via Better Auth", async () => {
+    const res = await auth.api.signInEmail({
+      body: {
+        email: "egi@jamesboogie.com",
+        password: "newpassword123",
+      },
+    });
+
+    expect(res).toBeDefined();
+    expect(res.user).toBeDefined();
+    expect(res.user.email).toBe("egi@jamesboogie.com");
+    expect(res.user.role).toBe("ADMIN");
+  });
 });

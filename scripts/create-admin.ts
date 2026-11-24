@@ -68,17 +68,34 @@ async function main() {
   });
 
   if (existingUser) {
-    if (existingUser.role === UserRole.ADMIN) {
-      console.log(`Akun admin (${normalizedEmail}) sudah terdaftar dan aktif. Tidak ada perubahan.`);
-      process.exit(0);
+    const hashedPassword = await hash(password);
+    const credentialAccount = existingUser.accounts.find((a) => a.providerId === "credential");
+
+    if (credentialAccount) {
+      await prisma.account.update({
+        where: { id: credentialAccount.id },
+        data: {
+          accountId: existingUser.id,
+          password: hashedPassword,
+        },
+      });
+    } else {
+      await prisma.account.create({
+        data: {
+          userId: existingUser.id,
+          providerId: "credential",
+          accountId: existingUser.id,
+          password: hashedPassword,
+        },
+      });
     }
 
-    // Upgrade existing user to ADMIN
     await prisma.user.update({
       where: { id: existingUser.id },
       data: { role: UserRole.ADMIN },
     });
-    console.log(`Peran pengguna (${normalizedEmail}) berhasil diperbarui menjadi ADMIN.`);
+
+    console.log(`Akun admin (${normalizedEmail}) berhasil diperbarui dengan peran ADMIN dan kata sandi baru.`);
     process.exit(0);
   }
 
@@ -89,13 +106,6 @@ async function main() {
       name,
       email: normalizedEmail,
       role: UserRole.ADMIN,
-      accounts: {
-        create: {
-          providerId: "credential",
-          accountId: normalizedEmail,
-          password: hashedPassword,
-        },
-      },
       auditLogs: {
         create: {
           action: "BOOTSTRAP_ADMIN",
@@ -103,6 +113,15 @@ async function main() {
           details: { email: normalizedEmail, role: "ADMIN" },
         },
       },
+    },
+  });
+
+  await prisma.account.create({
+    data: {
+      userId: newUser.id,
+      providerId: "credential",
+      accountId: newUser.id,
+      password: hashedPassword,
     },
   });
 

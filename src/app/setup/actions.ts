@@ -36,18 +36,11 @@ export async function setupInitialAdmin(data: {
 
     const hashedPassword = await hash(data.password);
 
-    await prisma.user.create({
+    const newUser = await prisma.user.create({
       data: {
         name: trimmedName,
         email: trimmedEmail,
         role: UserRole.ADMIN,
-        accounts: {
-          create: {
-            providerId: "credential",
-            accountId: trimmedEmail,
-            password: hashedPassword,
-          },
-        },
         auditLogs: {
           create: {
             action: "SETUP_FIRST_ADMIN",
@@ -55,6 +48,15 @@ export async function setupInitialAdmin(data: {
             details: { name: trimmedName, email: trimmedEmail, role: "ADMIN" },
           },
         },
+      },
+    });
+
+    await prisma.account.create({
+      data: {
+        userId: newUser.id,
+        providerId: "credential",
+        accountId: newUser.id,
+        password: hashedPassword,
       },
     });
 
