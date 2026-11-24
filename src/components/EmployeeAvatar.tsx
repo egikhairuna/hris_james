@@ -59,19 +59,33 @@ export function EmployeeAvatar({
   let sizeClasses = "w-10 h-10 text-xs";
   let photoSizeParam: "thumb" | "full" = "thumb";
 
-  if (size === "sm") {
-    sizeClasses = "w-8 h-8 text-[11px]";
-  } else if (size === "md" || size === "thumb") {
-    sizeClasses = "w-12 h-12 text-sm";
-  } else if (size === "lg") {
-    sizeClasses = "w-16 h-16 text-base";
-    photoSizeParam = "full";
-  } else if (size === "xl" || size === "full") {
-    sizeClasses = "w-20 h-20 text-lg";
-    photoSizeParam = "full";
+  if (square) {
+    if (size === "sm") {
+      sizeClasses = "w-8 h-10 text-[11px]";
+    } else if (size === "md" || size === "thumb") {
+      sizeClasses = "w-10 h-[50px] text-xs";
+    } else if (size === "lg") {
+      sizeClasses = "w-14 h-[70px] sm:w-16 sm:h-20 text-base";
+      photoSizeParam = "full";
+    } else if (size === "xl" || size === "full") {
+      sizeClasses = "w-20 h-[100px] text-lg";
+      photoSizeParam = "full";
+    }
+  } else {
+    if (size === "sm") {
+      sizeClasses = "w-8 h-8 text-[11px]";
+    } else if (size === "md" || size === "thumb") {
+      sizeClasses = "w-10 h-10 text-xs";
+    } else if (size === "lg") {
+      sizeClasses = "w-14 h-14 text-sm";
+      photoSizeParam = "full";
+    } else if (size === "xl" || size === "full") {
+      sizeClasses = "w-16 h-16 text-base";
+      photoSizeParam = "full";
+    }
   }
 
-  const shapeClass = square ? "rounded-md" : "rounded-full";
+  const shapeClass = square ? "rounded-md aspect-[4/5]" : "rounded-full aspect-square";
 
   if (photoPath && !imgError) {
     const timeParam = photoUpdatedAt ? `&t=${encodeURIComponent(photoUpdatedAt)}` : "";

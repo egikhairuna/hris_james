@@ -115,17 +115,17 @@ export async function processAndSavePhoto(
   const fullFilePath = path.join(uploadDir, fullFileName);
   const thumbFilePath = path.join(uploadDir, thumbFileName);
 
-  // Resize full: 512x512 center square, webp 85% quality, strip EXIF (.rotate() respects orientation)
+  // Resize full: 512x640 center (4:5 aspect ratio), webp 85% quality, strip EXIF (.rotate() respects orientation)
   const fullWebpBuffer = await sharp(rawBuffer)
     .rotate()
-    .resize(512, 512, { fit: "cover", position: "center" })
+    .resize(512, 640, { fit: "cover", position: "center" })
     .webp({ quality: 85 })
     .toBuffer();
 
-  // Resize thumb: 128x128 center square, webp 80% quality
+  // Resize thumb: 128x160 center (4:5 aspect ratio), webp 80% quality
   const thumbWebpBuffer = await sharp(rawBuffer)
     .rotate()
-    .resize(128, 128, { fit: "cover", position: "center" })
+    .resize(128, 160, { fit: "cover", position: "center" })
     .webp({ quality: 80 })
     .toBuffer();
 

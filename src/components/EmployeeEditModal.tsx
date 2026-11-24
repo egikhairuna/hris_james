@@ -128,18 +128,50 @@ export function EmployeeEditModal({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Ukuran foto maksimal 5 MB.");
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Ukuran foto maksimal 10 MB.");
       return;
     }
 
     const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      setPhotoPreview(result);
-      setPhotoBase64(result);
-      setRemovePhoto(false);
-      setError(null);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        // Optimize image on client-side to 4:5 ratio (max 800x1000) for instant Server Action upload
+        const maxW = 800;
+        const maxH = 1000;
+        let targetW = img.width;
+        let targetH = img.height;
+
+        if (targetW > maxW || targetH > maxH) {
+          const ratio = Math.min(maxW / targetW, maxH / targetH);
+          targetW = Math.round(targetW * ratio);
+          targetH = Math.round(targetH * ratio);
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.88);
+          setPhotoPreview(compressedDataUrl);
+          setPhotoBase64(compressedDataUrl);
+          setRemovePhoto(false);
+          setError(null);
+        } else {
+          const rawResult = reader.result as string;
+          setPhotoPreview(rawResult);
+          setPhotoBase64(rawResult);
+          setRemovePhoto(false);
+          setError(null);
+        }
+      };
+      img.onerror = () => {
+        setError("File gambar tidak dapat dimuat.");
+      };
+      img.src = event.target?.result as string;
     };
     reader.onerror = () => {
       setError("Gagal membaca file foto.");
@@ -244,7 +276,7 @@ export function EmployeeEditModal({
           <div className="flex flex-col sm:flex-row items-center gap-4 p-3 bg-slate-50 dark:bg-slate-900/50 rounded-md border border-[var(--border)]">
             <div className="relative">
               {photoPreview ? (
-                <div className="w-20 h-20 rounded-md overflow-hidden border border-[var(--border)] bg-slate-200 dark:bg-slate-800">
+                <div className="w-20 h-[100px] rounded-md overflow-hidden border border-[var(--border)] bg-slate-200 dark:bg-slate-800 shadow-xs">
                   <img
                     src={photoPreview}
                     alt="Preview foto baru"
@@ -252,7 +284,7 @@ export function EmployeeEditModal({
                   />
                 </div>
               ) : removePhoto ? (
-                <div className="w-20 h-20 rounded-md border border-dashed border-[var(--border)] flex items-center justify-center text-[var(--muted)] text-[11px] text-center p-1">
+                <div className="w-20 h-[100px] rounded-md border border-dashed border-[var(--border)] flex items-center justify-center text-[var(--muted)] text-[11px] text-center p-1">
                   Foto Dihapus
                 </div>
               ) : (
@@ -270,7 +302,7 @@ export function EmployeeEditModal({
             <div className="space-y-2 flex-1 text-center sm:text-left">
               <div className="font-medium text-[var(--foreground)]">Foto Karyawan</div>
               <p className="text-[11px] text-[var(--muted)]">
-                Format JPG, PNG, atau WebP. Maksimal 5 MB. Dipotong otomatis ke ukuran persegi.
+                Format JPG, PNG, atau WebP. Maksimal 10 MB. Rasio pas foto 4:5.
               </p>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                 <input
