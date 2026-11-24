@@ -13,6 +13,9 @@ vi.mock("@/lib/db", () => ({
       findUnique: vi.fn(),
       create: vi.fn(),
     },
+    account: {
+      create: vi.fn(),
+    },
     auditLog: {
       findMany: vi.fn(),
       create: vi.fn(),
@@ -176,6 +179,7 @@ describe("Settings Module & User Management", () => {
       image: null,
     });
     vi.mocked(prisma.auditLog.create).mockResolvedValueOnce({} as any);
+    vi.mocked(prisma.account.create).mockResolvedValueOnce({} as any);
 
     const res = await createUserAccount({
       name: "Budi Santoso",

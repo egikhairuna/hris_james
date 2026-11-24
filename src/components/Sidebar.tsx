@@ -129,23 +129,40 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       <aside
         id="app-sidebar"
         aria-label="Navigasi Utama"
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 border-r border-[var(--border)] bg-[var(--card-bg)] flex flex-col transition-transform duration-200 ease-in-out md:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 border-r border-white/10 bg-[#16325B] text-white flex flex-col transition-transform duration-200 ease-in-out md:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between h-16 px-5 border-b border-[var(--border)]">
+        <div className="flex items-center justify-between h-16 px-4 border-b border-white/10">
           <Link
             href="/"
-            className="flex items-center gap-2 font-bold tracking-wider text-base text-[var(--foreground)] focus-visible:outline-2"
+            className="flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-white rounded"
           >
-            <span className="w-2.5 h-2.5 rounded-sm bg-[var(--brand)]" aria-hidden="true" />
-            <span>{id.app.wordmarkPlaceholder}</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon-james.svg"
+              alt="Logo HRIS"
+              className="w-8 h-8 object-contain brightness-0 invert shrink-0"
+            />
+            <div className="flex flex-col">
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-base text-white tracking-wide leading-none">
+                  HRIS
+                </span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full border border-white/30 text-white/90 font-mono font-medium leading-tight">
+                  v1.4.0
+                </span>
+              </div>
+              <span className="text-[9.5px] text-blue-200/80 leading-tight mt-0.5 tracking-tight whitespace-nowrap">
+                Human Resource Information System
+              </span>
+            </div>
           </Link>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup navigasi"
-            className="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md text-[var(--muted)] hover:text-[var(--foreground)] focus-visible:outline-2"
+            className="md:hidden inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-md text-white/80 hover:text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -162,20 +179,20 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                 href={item.href}
                 onClick={onClose}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex items-center justify-between min-h-[44px] px-3.5 py-2.5 text-sm font-medium rounded-md transition-colors focus-visible:outline-2 ${
+                className={`flex items-center justify-between min-h-[44px] px-3.5 py-2.5 text-sm rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-white ${
                   isActive
-                    ? "bg-[var(--border)] text-[var(--foreground)] border-l-4 border-[var(--brand)] font-semibold"
-                    : "text-[var(--muted)] hover:bg-[var(--background)] hover:text-[var(--foreground)]"
+                    ? "bg-white/15 text-white border-l-4 border-sky-400 font-semibold"
+                    : "text-blue-100/80 hover:bg-white/10 hover:text-white font-medium"
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <span className={isActive ? "text-[var(--brand)]" : "text-[var(--muted)]"}>
+                  <span className={isActive ? "text-sky-300" : "text-blue-200/70"}>
                     {item.icon}
                   </span>
                   <span>{item.label}</span>
                 </div>
                 {item.badge && (
-                  <span className="px-1.5 py-0.5 text-[11px] font-bold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-400 text-slate-900">
                     {item.badge}
                   </span>
                 )}
@@ -184,15 +201,15 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-[var(--border)] text-xs text-[var(--muted)]">
+        <div className="p-4 border-t border-white/10 text-xs text-blue-200/70">
           <div className="flex items-center justify-between">
             <span>Zona Waktu:</span>
-            <span className="font-mono font-medium text-[var(--foreground)]">Asia/Jakarta</span>
+            <span className="font-mono font-medium text-white">Asia/Jakarta</span>
           </div>
           <div className="flex items-center justify-between mt-1.5">
             <span>Server:</span>
-            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 text-emerald-300 font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
               Aktif
             </span>
           </div>
