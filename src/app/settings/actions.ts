@@ -262,7 +262,11 @@ export async function createUserAccount(data: {
 export async function createDepartment(data: {
   name: string;
   code?: string;
-}): Promise<{ success: boolean; error?: string }> {
+}): Promise<{
+  success: boolean;
+  department?: DepartmentItem;
+  error?: string;
+}> {
   try {
     const session = await requireRole(UserRole.ADMIN, UserRole.HR);
     const trimmedName = data.name.trim();
@@ -309,7 +313,15 @@ export async function createDepartment(data: {
     revalidatePath("/employees");
     revalidatePath("/employees/pending");
 
-    return { success: true };
+    return {
+      success: true,
+      department: {
+        id: dept.id,
+        name: dept.name,
+        code: dept.code,
+        employeeCount: 0,
+      },
+    };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Gagal menambahkan departemen.";
     return { success: false, error: msg };
@@ -320,7 +332,11 @@ export async function updateDepartment(data: {
   id: string;
   name: string;
   code?: string;
-}): Promise<{ success: boolean; error?: string }> {
+}): Promise<{
+  success: boolean;
+  department?: DepartmentItem;
+  error?: string;
+}> {
   try {
     const session = await requireRole(UserRole.ADMIN, UserRole.HR);
     const trimmedName = data.name.trim();
@@ -330,8 +346,32 @@ export async function updateDepartment(data: {
       return { success: false, error: "Nama departemen tidak boleh kosong." };
     }
 
+    // Resolve target department by id, or fallback by code/name in case a synthetic id was sent
+    let target = await prisma.department.findUnique({
+      where: { id: data.id },
+      include: { _count: { select: { employees: true } } },
+    });
+
+    if (!target && trimmedCode) {
+      target = await prisma.department.findUnique({
+        where: { code: trimmedCode },
+        include: { _count: { select: { employees: true } } },
+      });
+    }
+
+    if (!target) {
+      target = await prisma.department.findFirst({
+        where: { name: trimmedName },
+        include: { _count: { select: { employees: true } } },
+      });
+    }
+
+    if (!target) {
+      return { success: false, error: "Departemen tidak ditemukan di dalam sistem." };
+    }
+
     const existingName = await prisma.department.findFirst({
-      where: { name: trimmedName, id: { not: data.id } },
+      where: { name: trimmedName, id: { not: target.id } },
     });
     if (existingName) {
       return { success: false, error: `Departemen dengan nama "${trimmedName}" sudah ada.` };
@@ -339,7 +379,7 @@ export async function updateDepartment(data: {
 
     if (trimmedCode) {
       const existingCode = await prisma.department.findFirst({
-        where: { code: trimmedCode, id: { not: data.id } },
+        where: { code: trimmedCode, id: { not: target.id } },
       });
       if (existingCode) {
         return { success: false, error: `Kode departemen "${trimmedCode}" sudah digunakan.` };
@@ -347,10 +387,13 @@ export async function updateDepartment(data: {
     }
 
     const dept = await prisma.department.update({
-      where: { id: data.id },
+      where: { id: target.id },
       data: {
         name: trimmedName,
         code: trimmedCode,
+      },
+      include: {
+        _count: { select: { employees: true } },
       },
     });
 
@@ -368,7 +411,15 @@ export async function updateDepartment(data: {
     revalidatePath("/employees");
     revalidatePath("/employees/pending");
 
-    return { success: true };
+    return {
+      success: true,
+      department: {
+        id: dept.id,
+        name: dept.name,
+        code: dept.code,
+        employeeCount: dept._count.employees,
+      },
+    };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Gagal memperbarui departemen.";
     return { success: false, error: msg };

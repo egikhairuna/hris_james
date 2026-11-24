@@ -83,10 +83,16 @@ export function SettingsView({
           code: deptCode,
         });
         if (res.success) {
+          const updatedId = res.department?.id || editingDept.id;
           setDepartments((prev) =>
             prev.map((d) =>
               d.id === editingDept.id
-                ? { ...d, name: deptName.trim(), code: deptCode.trim().toUpperCase() || null }
+                ? {
+                    ...d,
+                    id: updatedId,
+                    name: deptName.trim(),
+                    code: deptCode.trim().toUpperCase() || null,
+                  }
                 : d
             )
           );
@@ -100,15 +106,10 @@ export function SettingsView({
           name: deptName,
           code: deptCode,
         });
-        if (res.success) {
+        if (res.success && res.department) {
           setDepartments((prev) => [
             ...prev,
-            {
-              id: `dept_${Date.now()}`,
-              name: deptName.trim(),
-              code: deptCode.trim().toUpperCase() || null,
-              employeeCount: 0,
-            },
+            res.department!,
           ]);
           setDeptModalOpen(false);
           setGeneralMessage({ type: "success", text: `Departemen "${deptName}" berhasil ditambahkan.` });
