@@ -31,39 +31,25 @@ export function PayrollView({ initialData }: PayrollViewProps) {
   const [year, setYear] = useState<number>(initialData.year);
   const [month, setMonth] = useState<number>(initialData.month);
 
-  // Earnings Form Inputs
+  // Earnings Form Inputs (Simplified to Gaji Pokok only)
   const [baseSalary, setBaseSalary] = useState<number>(
     initialData.savedRecord?.baseSalary || 0
   );
-  const [allowance, setAllowance] = useState<number>(
-    initialData.savedRecord?.allowance || 0
-  );
-  const [overtimePay, setOvertimePay] = useState<number>(
-    initialData.savedRecord?.overtimePay || 0
-  );
-  const [bonus, setBonus] = useState<number>(
-    initialData.savedRecord?.bonus || 0
-  );
-  const [otherEarnings, setOtherEarnings] = useState<number>(
-    initialData.savedRecord?.otherEarnings || 0
-  );
+  const [allowance, setAllowance] = useState<number>(0);
+  const [overtimePay, setOvertimePay] = useState<number>(0);
+  const [bonus, setBonus] = useState<number>(0);
+  const [otherEarnings, setOtherEarnings] = useState<number>(0);
 
-  // Deductions Form Inputs
+  // Deductions Form Inputs (Simplified to Potongan Absen & Pinjaman only)
   const [deductionAbsent, setDeductionAbsent] = useState<number>(
     initialData.savedRecord?.deductionAbsent || 0
   );
-  const [deductionLate, setDeductionLate] = useState<number>(
-    initialData.savedRecord?.deductionLate || 0
-  );
-  const [deductionBpjs, setDeductionBpjs] = useState<number>(
-    initialData.savedRecord?.deductionBpjs || 0
-  );
+  const [deductionLate, setDeductionLate] = useState<number>(0);
+  const [deductionBpjs, setDeductionBpjs] = useState<number>(0);
   const [deductionLoan, setDeductionLoan] = useState<number>(
     initialData.savedRecord?.deductionLoan || 0
   );
-  const [otherDeductions, setOtherDeductions] = useState<number>(
-    initialData.savedRecord?.otherDeductions || 0
-  );
+  const [otherDeductions, setOtherDeductions] = useState<number>(0);
 
   const [notes, setNotes] = useState<string>(initialData.savedRecord?.notes || "");
 
@@ -79,9 +65,8 @@ export function PayrollView({ initialData }: PayrollViewProps) {
   const [emailLoading, setEmailLoading] = useState(false);
 
   // Calculations
-  const grossTotal = baseSalary + allowance + overtimePay + bonus + otherEarnings;
-  const deductionTotal =
-    deductionAbsent + deductionLate + deductionBpjs + deductionLoan + otherDeductions;
+  const grossTotal = baseSalary;
+  const deductionTotal = deductionAbsent + deductionLoan;
   const netTotal = Math.max(0, grossTotal - deductionTotal);
 
   const monthNames = [
@@ -127,19 +112,19 @@ export function PayrollView({ initialData }: PayrollViewProps) {
 
       if (refreshed.savedRecord) {
         setBaseSalary(refreshed.savedRecord.baseSalary);
-        setAllowance(refreshed.savedRecord.allowance);
-        setOvertimePay(refreshed.savedRecord.overtimePay);
-        setBonus(refreshed.savedRecord.bonus);
-        setOtherEarnings(refreshed.savedRecord.otherEarnings);
+        setAllowance(0);
+        setOvertimePay(0);
+        setBonus(0);
+        setOtherEarnings(0);
 
         setDeductionAbsent(refreshed.savedRecord.deductionAbsent);
-        setDeductionLate(refreshed.savedRecord.deductionLate);
-        setDeductionBpjs(refreshed.savedRecord.deductionBpjs);
+        setDeductionLate(0);
+        setDeductionBpjs(0);
         setDeductionLoan(refreshed.savedRecord.deductionLoan);
-        setOtherDeductions(refreshed.savedRecord.otherDeductions);
+        setOtherDeductions(0);
         setNotes(refreshed.savedRecord.notes || "");
       } else {
-        // Reset or suggest deductions based on attendance
+        // Reset inputs
         setBaseSalary(0);
         setAllowance(0);
         setOvertimePay(0);
@@ -173,15 +158,15 @@ export function PayrollView({ initialData }: PayrollViewProps) {
         lateMinutes: data.attendanceSummary.totalLateMin,
         overtimeHours: 0,
         baseSalary,
-        allowance,
-        overtimePay,
-        bonus,
-        otherEarnings,
-        deductionLate,
+        allowance: 0,
+        overtimePay: 0,
+        bonus: 0,
+        otherEarnings: 0,
+        deductionLate: 0,
         deductionAbsent,
-        deductionBpjs,
+        deductionBpjs: 0,
         deductionLoan,
-        otherDeductions,
+        otherDeductions: 0,
         grossTotal,
         deductionTotal,
         netTotal,
@@ -307,7 +292,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
     doc.setTextColor(30, 41, 59);
 
     // Left Column: Pendapatan
-    doc.text("PENDAPATAN (PENERIMAAN)", 14, y);
+    doc.text("PENDAPATAN", 14, y);
     doc.setDrawColor(226, 232, 240);
     doc.line(14, y + 2, 100, y + 2);
 
@@ -315,47 +300,32 @@ export function PayrollView({ initialData }: PayrollViewProps) {
     doc.text("POTONGAN", 110, y);
     doc.line(110, y + 2, 196, y + 2);
 
-    const earningsItems = [
-      { label: "Gaji Pokok", val: baseSalary },
-      { label: "Tunjangan Jabatan / Makan", val: allowance },
-      { label: "Uang Lembur", val: overtimePay },
-      { label: "Bonus / Insentif", val: bonus },
-      { label: "Tambahan Lainnya", val: otherEarnings },
-    ];
-
-    const deductionItems = [
-      { label: "Potongan Mangkir / Absen", val: deductionAbsent },
-      { label: "Potongan Keterlambatan", val: deductionLate },
-      { label: "BPJS Kesehatan / TK", val: deductionBpjs },
-      { label: "Kasbon / Pinjaman", val: deductionLoan },
-      { label: "Potongan Lainnya", val: otherDeductions },
-    ];
-
     let rowY = y + 8;
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
 
-    for (let i = 0; i < 5; i++) {
-      // Earning item
-      doc.text(earningsItems[i].label, 14, rowY);
-      doc.text(formatRupiah(earningsItems[i].val), 100, rowY, { align: "right" });
+    // Pendapatan: Gaji Pokok
+    doc.text("Gaji Pokok", 14, rowY);
+    doc.text(formatRupiah(baseSalary), 100, rowY, { align: "right" });
 
-      // Deduction item
-      doc.text(deductionItems[i].label, 110, rowY);
-      doc.text(formatRupiah(deductionItems[i].val), 196, rowY, { align: "right" });
+    // Potongan: Potongan Absen
+    doc.text("Potongan Absen", 110, rowY);
+    doc.text(formatRupiah(deductionAbsent), 196, rowY, { align: "right" });
 
-      rowY += 6;
-    }
+    // Row 2: Pinjaman / Kasbon
+    rowY += 6;
+    doc.text("Pinjaman / Kasbon", 110, rowY);
+    doc.text(formatRupiah(deductionLoan), 196, rowY, { align: "right" });
 
     // Subtotals
-    rowY += 2;
+    rowY += 8;
     doc.setDrawColor(226, 232, 240);
     doc.line(14, rowY, 100, rowY);
     doc.line(110, rowY, 196, rowY);
 
     rowY += 6;
     doc.setFont("helvetica", "bold");
-    doc.text("Total Pendapatan Kotor", 14, rowY);
+    doc.text("Total Pendapatan", 14, rowY);
     doc.text(formatRupiah(grossTotal), 100, rowY, { align: "right" });
 
     doc.text("Total Potongan", 110, rowY);
@@ -440,15 +410,12 @@ export function PayrollView({ initialData }: PayrollViewProps) {
           <table style="width: 100%; font-size: 13px; border-collapse: collapse; margin-bottom: 15px;">
             <tr style="border-bottom: 1px solid #e2e8f0;"><th style="text-align: left; padding: 6px 0;">Komponen Pendapatan</th><th style="text-align: right;">Jumlah</th></tr>
             <tr><td>Gaji Pokok</td><td style="text-align: right;">${formatRupiah(baseSalary)}</td></tr>
-            <tr><td>Tunjangan</td><td style="text-align: right;">${formatRupiah(allowance)}</td></tr>
-            <tr><td>Lembur & Bonus</td><td style="text-align: right;">${formatRupiah(overtimePay + bonus + otherEarnings)}</td></tr>
             <tr style="font-weight: bold; border-top: 1px solid #cbd5e1;"><td>Total Pendapatan</td><td style="text-align: right;">${formatRupiah(grossTotal)}</td></tr>
           </table>
           <table style="width: 100%; font-size: 13px; border-collapse: collapse; margin-bottom: 15px;">
             <tr style="border-bottom: 1px solid #e2e8f0;"><th style="text-align: left; padding: 6px 0;">Komponen Potongan</th><th style="text-align: right;">Jumlah</th></tr>
-            <tr><td>Potongan Mangkir/Absen</td><td style="text-align: right;">${formatRupiah(deductionAbsent)}</td></tr>
-            <tr><td>Potongan Terlambat</td><td style="text-align: right;">${formatRupiah(deductionLate)}</td></tr>
-            <tr><td>BPJS & Kasbon & Lainnya</td><td style="text-align: right;">${formatRupiah(deductionBpjs + deductionLoan + otherDeductions)}</td></tr>
+            <tr><td>Potongan Absen</td><td style="text-align: right;">${formatRupiah(deductionAbsent)}</td></tr>
+            <tr><td>Pinjaman / Kasbon</td><td style="text-align: right;">${formatRupiah(deductionLoan)}</td></tr>
             <tr style="font-weight: bold; border-top: 1px solid #cbd5e1;"><td>Total Potongan</td><td style="text-align: right;">${formatRupiah(deductionTotal)}</td></tr>
           </table>
           <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; padding: 12px; border-radius: 6px; text-align: center; margin-top: 15px;">
@@ -740,10 +707,10 @@ export function PayrollView({ initialData }: PayrollViewProps) {
         >
           <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
             <h2 className="text-sm font-bold text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
-              <span>(+) Komponen Pendapatan (Penerimaan)</span>
+              <span>(+) Komponen Pendapatan</span>
             </h2>
             <span className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-300">
-              {formatRupiah(grossTotal)}
+              {formatRupiah(grossTotal)}  
             </span>
           </div>
 
@@ -762,70 +729,9 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                 placeholder="0"
                 className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
               />
-            </div>
-
-            <div>
-              <label htmlFor="earning-allowance" className="block font-semibold text-[var(--foreground)] mb-1">
-                Tunjangan Jabatan / Makan / Transport (Rp):
-              </label>
-              <input
-                id="earning-allowance"
-                type="number"
-                min="0"
-                step="1000"
-                value={allowance || ""}
-                onChange={(e) => setAllowance(Number(e.target.value) || 0)}
-                placeholder="0"
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="earning-overtime" className="block font-semibold text-[var(--foreground)] mb-1">
-                Uang Lembur (Rp):
-              </label>
-              <input
-                id="earning-overtime"
-                type="number"
-                min="0"
-                step="1000"
-                value={overtimePay || ""}
-                onChange={(e) => setOvertimePay(Number(e.target.value) || 0)}
-                placeholder="0"
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="earning-bonus" className="block font-semibold text-[var(--foreground)] mb-1">
-                Bonus / Insentif Kinerja (Rp):
-              </label>
-              <input
-                id="earning-bonus"
-                type="number"
-                min="0"
-                step="1000"
-                value={bonus || ""}
-                onChange={(e) => setBonus(Number(e.target.value) || 0)}
-                placeholder="0"
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="earning-other" className="block font-semibold text-[var(--foreground)] mb-1">
-                Tambahan / Pendapatan Lainnya (Rp):
-              </label>
-              <input
-                id="earning-other"
-                type="number"
-                min="0"
-                step="1000"
-                value={otherEarnings || ""}
-                onChange={(e) => setOtherEarnings(Number(e.target.value) || 0)}
-                placeholder="0"
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-              />
+              <p className="text-[11px] text-[var(--muted)] mt-1.5">
+                Nominal gaji pokok bulanan karyawan sebelum dikurangi potongan.
+              </p>
             </div>
           </div>
         </section>
@@ -837,22 +743,22 @@ export function PayrollView({ initialData }: PayrollViewProps) {
         >
           <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
             <h2 className="text-sm font-bold text-rose-800 dark:text-rose-400 flex items-center gap-1.5">
-              <span>(-) Komponen Potongan (Deductions)</span>
+              <span>(-) Komponen Potongan</span>
             </h2>
             <span className="text-xs font-mono font-semibold text-rose-700 dark:text-rose-300">
               {formatRupiah(deductionTotal)}
             </span>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label htmlFor="deduct-absent" className="font-semibold text-[var(--foreground)]">
-                  Potongan Mangkir / Absen (Rp):
+                  Potongan Absen (Rp):
                 </label>
                 {att.absentDays > 0 && (
-                  <span className="text-[11px] text-rose-600 font-medium">
-                    {att.absentDays} hari mangkir terdeteksi
+                  <span className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                    {att.absentDays} hari mangkir/absen
                   </span>
                 )}
               </div>
@@ -866,50 +772,26 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                 placeholder="0"
                 className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
               />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label htmlFor="deduct-late" className="font-semibold text-[var(--foreground)]">
-                  Potongan Terlambat (Rp):
-                </label>
-                {att.totalLateMin > 0 && (
-                  <span className="text-[11px] text-amber-600 font-medium">
-                    {att.totalLateMin} menit keterlambatan
-                  </span>
-                )}
-              </div>
-              <input
-                id="deduct-late"
-                type="number"
-                min="0"
-                step="1000"
-                value={deductionLate || ""}
-                onChange={(e) => setDeductionLate(Number(e.target.value) || 0)}
-                placeholder="0"
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="deduct-bpjs" className="block font-semibold text-[var(--foreground)] mb-1">
-                Potongan BPJS Ketenagakerjaan / Kesehatan (Rp):
-              </label>
-              <input
-                id="deduct-bpjs"
-                type="number"
-                min="0"
-                step="1000"
-                value={deductionBpjs || ""}
-                onChange={(e) => setDeductionBpjs(Number(e.target.value) || 0)}
-                placeholder="0"
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-              />
+              {att.absentDays > 0 && baseSalary > 0 && att.workingDays > 0 && (
+                <div className="mt-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const perDay = baseSalary / att.workingDays;
+                      const calculated = Math.round(perDay * att.absentDays);
+                      setDeductionAbsent(calculated);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--brand)] hover:underline"
+                  >
+                    <span>💡 Hitung proporsional ({att.absentDays} hari): {formatRupiah(Math.round((baseSalary / att.workingDays) * att.absentDays))}</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <div>
               <label htmlFor="deduct-loan" className="block font-semibold text-[var(--foreground)] mb-1">
-                Kasbon / Pinjaman Karyawan (Rp):
+                Pinjaman / Kasbon Karyawan (Rp):
               </label>
               <input
                 id="deduct-loan"
@@ -921,22 +803,9 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                 placeholder="0"
                 className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
               />
-            </div>
-
-            <div>
-              <label htmlFor="deduct-other" className="block font-semibold text-[var(--foreground)] mb-1">
-                Potongan Lainnya / PPh21 (Rp):
-              </label>
-              <input
-                id="deduct-other"
-                type="number"
-                min="0"
-                step="1000"
-                value={otherDeductions || ""}
-                onChange={(e) => setOtherDeductions(Number(e.target.value) || 0)}
-                placeholder="0"
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-              />
+              <p className="text-[11px] text-[var(--muted)] mt-1.5">
+                Potongan cicilan pinjaman atau kasbon berjalan periode ini.
+              </p>
             </div>
           </div>
         </section>
@@ -1004,8 +873,10 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                 <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-medium">
                   <th scope="col" className="px-4 py-3">Nama Pegawai</th>
                   <th scope="col" className="px-4 py-3">Departemen & Jabatan</th>
-                  <th scope="col" className="px-4 py-3 text-right">Gaji Kotor</th>
-                  <th scope="col" className="px-4 py-3 text-right">Potongan</th>
+                  <th scope="col" className="px-4 py-3 text-right">Gaji Pokok</th>
+                  <th scope="col" className="px-4 py-3 text-right">Pot. Absen</th>
+                  <th scope="col" className="px-4 py-3 text-right">Pinjaman</th>
+                  <th scope="col" className="px-4 py-3 text-right">Total Potongan</th>
                   <th scope="col" className="px-4 py-3 text-right font-bold">Take Home Pay</th>
                   <th scope="col" className="px-4 py-3 text-right">Aksi</th>
                 </tr>
@@ -1024,9 +895,15 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                       {rec.jobTitle && <div className="text-[11px]">{rec.jobTitle}</div>}
                     </td>
                     <td className="px-4 py-3 text-right font-mono text-[var(--foreground)]">
-                      {formatRupiah(rec.grossTotal)}
+                      {formatRupiah(rec.baseSalary)}
                     </td>
                     <td className="px-4 py-3 text-right font-mono text-rose-700 dark:text-rose-400">
+                      {formatRupiah(rec.deductionAbsent)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-rose-700 dark:text-rose-400">
+                      {formatRupiah(rec.deductionLoan)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono font-medium text-rose-700 dark:text-rose-400">
                       {formatRupiah(rec.deductionTotal)}
                     </td>
                     <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
