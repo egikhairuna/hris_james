@@ -509,7 +509,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
             >
               <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
                 <h2 className="text-sm font-bold text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
-                  <span>(+) Pendapatan</span>
+                  <span>Pendapatan</span>
                 </h2>
                 <span className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-300">
                   {formatRupiah(grossTotal)}
@@ -519,7 +519,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
               <div className="space-y-3">
                 <div>
                   <label htmlFor="earning-base" className="block font-semibold text-[var(--foreground)] mb-1">
-                    Gaji Pokok (Rp):
+                    Gaji Pokok :
                   </label>
                   <input
                     id="earning-base"
@@ -534,7 +534,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
 
                 <div>
                   <label htmlFor="earning-overtime" className="block font-semibold text-[var(--foreground)] mb-1">
-                    +Lembur (Rp):
+                    Lembur :
                   </label>
                   <input
                     id="earning-overtime"
@@ -556,7 +556,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
             >
               <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
                 <h2 className="text-sm font-bold text-rose-800 dark:text-rose-400 flex items-center gap-1.5">
-                  <span>(-) Potongan</span>
+                  <span>Potongan</span>
                 </h2>
                 <span className="text-xs font-mono font-semibold text-rose-700 dark:text-rose-300">
                   {formatRupiah(deductionTotal)}
@@ -567,7 +567,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label htmlFor="deduct-absent" className="font-semibold text-[var(--foreground)]">
-                      Pot. Absen (Rp):
+                      Pot. Absen :
                     </label>
                     {att.absentDays > 0 && (
                       <span className="text-[10px] text-rose-600 dark:text-rose-400 font-medium">
@@ -603,7 +603,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
 
                 <div>
                   <label htmlFor="deduct-loan" className="block font-semibold text-[var(--foreground)] mb-1">
-                    Pot. Pinjaman (Rp):
+                    Pot. Pinjaman :
                   </label>
                   <input
                     id="deduct-loan"
@@ -618,7 +618,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
 
                 <div>
                   <label htmlFor="deduct-savings" className="block font-semibold text-[var(--foreground)] mb-1">
-                    Pot. Tabungan (Rp):
+                    Pot. Tabungan :
                   </label>
                   <input
                     id="deduct-savings"
@@ -646,7 +646,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label htmlFor="remaining-loan" className="block font-semibold text-[var(--foreground)] mb-1">
-                  Sisa Tunggakan (Rp):
+                  Sisa Pinjaman :
                 </label>
                 <input
                   id="remaining-loan"
@@ -662,7 +662,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
 
               <div>
                 <label htmlFor="total-savings" className="block font-semibold text-[var(--foreground)] mb-1">
-                  Total Tabungan (Rp):
+                  Total Tabungan :
                 </label>
                 <input
                   id="total-savings"

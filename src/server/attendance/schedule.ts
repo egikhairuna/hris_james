@@ -20,32 +20,33 @@ export class AttendanceScheduleService {
       return {
         id: existing.id,
         code: existing.code,
-        name: existing.name,
-        startTime: existing.startTime,
-        endTime: existing.endTime,
-        workMinutes: existing.workMinutes,
-        graceMinutes: existing.graceMinutes,
-        breakMinutes: existing.breakDeductionMin,
-        crossesMidnight: existing.crossesMidnight,
+        name: "Jam Kerja Fleksibel (8 Jam)",
+        startTime: "08:00",
+        endTime: "21:00",
+        workMinutes: 480,
+        graceMinutes: 15,
+        breakMinutes: 0,
+        crossesMidnight: false,
         color: existing.color || "#1E3A8A",
+        isFlatRule: true,
       };
     }
 
     const created = await prisma.shift.create({
       data: {
         code: 1,
-        name: "Shift 1",
-        startTime: "09:00",
-        endTime: "18:00",
-        workMinutes: 540,
-        graceMinutes: 0,
+        name: "Jam Kerja Fleksibel (8 Jam)",
+        startTime: "08:00",
+        endTime: "21:00",
+        workMinutes: 480,
+        graceMinutes: 15,
         breakDeductionMin: 0,
         crossesMidnight: false,
         color: "#1E3A8A",
       },
     });
 
-    logger.info({ id: created.id }, "Seeded default Shift 1 (09:00 - 18:00)");
+    logger.info({ id: created.id }, "Seeded default flat shift (08:00 - 21:00, 480 min)");
 
     return {
       id: created.id,
@@ -58,6 +59,7 @@ export class AttendanceScheduleService {
       breakMinutes: created.breakDeductionMin,
       crossesMidnight: created.crossesMidnight,
       color: created.color || "#1E3A8A",
+      isFlatRule: true,
     };
   }
 
@@ -112,8 +114,11 @@ export class AttendanceScheduleService {
         (a) => getBusinessDateStr(a.date, timezone) === dateStr
       );
 
-      // Default to Shift 1 if no explicit schedule assignment (matching sample report)
-      const scheduleCode = assignment ? (assignment.specialCode !== null ? assignment.specialCode : 1) : 1;
+      // Default to Shift 1 on weekdays (Senin - Jumat) and LIBUR on weekends (Sabtu - Minggu)
+      const targetDayOfWeek = new Date(`${dateStr}T00:00:00.000Z`).getUTCDay(); // 0 = Sun, 6 = Sat
+      const isWeekend = targetDayOfWeek === 0 || targetDayOfWeek === 6;
+      const defaultScheduleCode = isWeekend ? "LIBUR" : 1;
+      const scheduleCode = assignment ? (assignment.specialCode !== null ? assignment.specialCode : 1) : defaultScheduleCode;
 
       // Find adjustments for this date
       const dayAdjustments = employee.adjustments

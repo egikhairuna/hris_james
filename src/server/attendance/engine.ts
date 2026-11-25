@@ -148,24 +148,24 @@ export function computeAttendanceDay(input: ComputeDayInput): ComputedDayResult 
     };
   }
 
-  // Default shift if not explicitly provided: Shift 1 (09:00 to 18:00, 540 min)
+  // Default shift if not explicitly provided: Flat 8-Hour Rule (08:00 - 21:00, target 480 min)
   const effectiveShift: ShiftConfig = shift || {
     code: "1",
-    name: "Shift 1",
-    startTime: "09:00",
-    endTime: "18:00",
-    workMinutes: 540,
-    graceMinutes: 0,
+    name: "Jam Kerja Fleksibel (8 Jam)",
+    startTime: "08:00",
+    endTime: "21:00",
+    workMinutes: 480,
+    graceMinutes: 15,
     breakMinutes: 0,
     crossesMidnight: false,
+    isFlatRule: true,
   };
 
-  const startMin = parseTimeToMinutes(effectiveShift.startTime);
-  const endMin = parseTimeToMinutes(effectiveShift.endTime);
-  const durationMin = effectiveShift.workMinutes || 540;
-  const graceMin = effectiveShift.graceMinutes || 0;
-  const breakMin = effectiveShift.breakMinutes || 0;
-  const midpointMin = Math.floor((startMin + endMin) / 2); // 13:30 (810 min) for Shift 1
+  // The Flat 8-Hour Operational Rule applies when isFlatRule is set, or by default (when no explicit fixed shift is configured)
+  const useFlatRule =
+    !shift ||
+    shift.isFlatRule === true ||
+    ((shift.code === 1 || shift.code === "1") && (shift.startTime === "08:00" || shift.name.includes("Fleksibel")));
 
   let firstIn: Date | null = null;
   let lastOut: Date | null = null;
@@ -178,77 +178,163 @@ export function computeAttendanceDay(input: ComputeDayInput): ComputedDayResult 
   let overtimeMin = 0;
   let status: AttendanceStatus = AttendanceStatus.ABSENT;
 
-  // Case 1: 0 punches on scheduled day -> ABSENT for full shift duration
-  if (validPunches.length === 0) {
-    absentMin = durationMin;
-    status = AttendanceStatus.ABSENT;
-  }
-  // Case 2: Exactly 1 punch on scheduled day -> classified by shift midpoint (Section 5)
-  else if (validPunches.length === 1) {
-    const singlePunch = validPunches[0];
-    const punchInfo = getTimeInTimezone(singlePunch, timezone);
+  if (!useFlatRule) {
+    const startMin = parseTimeToMinutes(effectiveShift.startTime);
+    const endMin = parseTimeToMinutes(effectiveShift.endTime);
+    const durationMin = effectiveShift.workMinutes || 540;
+    const graceMin = effectiveShift.graceMinutes || 0;
+    const breakMin = effectiveShift.breakMinutes || 0;
+    const midpointMin = Math.floor((startMin + endMin) / 2); // 13:30 (810 min) for Shift 1
 
-    // Punch before shift midpoint (13:30): MASUK with NO keluar
-    if (punchInfo.minutes < midpointMin) {
-      firstIn = singlePunch;
-      firstInTimeStr = punchInfo.timeStr;
-      lateMin = Math.max(0, punchInfo.minutes - startMin - graceMin);
-      earlyLeaveMin = 0;
-      absentMin = Math.max(0, durationMin - lateMin);
-      workedMin = 0;
-      status = AttendanceStatus.INCOMPLETE;
-      flags.push("INCOMPLETE_NO_OUT");
+    // Case 1: 0 punches on scheduled day -> ABSENT for full shift duration
+    if (validPunches.length === 0) {
+      absentMin = durationMin;
+      status = AttendanceStatus.ABSENT;
     }
-    // Punch at or after shift midpoint (13:30): KELUAR with NO masuk
+    // Case 2: Exactly 1 punch on scheduled day -> classified by shift midpoint (Section 5)
+    else if (validPunches.length === 1) {
+      const singlePunch = validPunches[0];
+      const punchInfo = getTimeInTimezone(singlePunch, timezone);
+
+      if (punchInfo.minutes < midpointMin) {
+        firstIn = singlePunch;
+        firstInTimeStr = punchInfo.timeStr;
+        lateMin = Math.max(0, punchInfo.minutes - startMin - graceMin);
+        earlyLeaveMin = 0;
+        absentMin = Math.max(0, durationMin - lateMin);
+        workedMin = 0;
+        status = AttendanceStatus.INCOMPLETE;
+        flags.push("INCOMPLETE_NO_OUT");
+      } else {
+        lastOut = singlePunch;
+        lastOutTimeStr = punchInfo.timeStr;
+        lateMin = 0;
+        earlyLeaveMin = Math.max(0, endMin - punchInfo.minutes);
+        absentMin = Math.max(0, durationMin - earlyLeaveMin);
+        workedMin = 0;
+        status = AttendanceStatus.INCOMPLETE;
+        flags.push("INCOMPLETE_NO_IN");
+      }
+    }
+    // Case 3: 2 or more valid punches
     else {
-      lastOut = singlePunch;
-      lastOutTimeStr = punchInfo.timeStr;
-      lateMin = 0;
-      earlyLeaveMin = Math.max(0, endMin - punchInfo.minutes);
-      absentMin = Math.max(0, durationMin - earlyLeaveMin);
-      workedMin = 0;
-      status = AttendanceStatus.INCOMPLETE;
-      flags.push("INCOMPLETE_NO_IN");
+      firstIn = validPunches[0];
+      lastOut = validPunches[validPunches.length - 1];
+
+      const firstInInfo = getTimeInTimezone(firstIn, timezone);
+      const lastOutInfo = getTimeInTimezone(lastOut, timezone);
+      firstInTimeStr = firstInInfo.timeStr;
+      lastOutTimeStr = lastOutInfo.timeStr;
+
+      let inMin = firstInInfo.minutes;
+      let outMin = lastOutInfo.minutes;
+
+      if (effectiveShift.crossesMidnight && outMin < inMin) {
+        outMin += 24 * 60;
+      }
+
+      lateMin = Math.max(0, inMin - startMin - graceMin);
+      earlyLeaveMin = Math.max(0, endMin - outMin);
+      absentMin = 0;
+
+      const rawElapsedMin = Math.floor((lastOut.getTime() - firstIn.getTime()) / 60000);
+      workedMin = Math.max(0, rawElapsedMin - breakMin);
+      overtimeMin = 0;
+
+      if (lateMin > 0 && earlyLeaveMin > 0) {
+        status = AttendanceStatus.LATE_AND_EARLY;
+      } else if (lateMin > 0) {
+        status = AttendanceStatus.LATE;
+      } else if (earlyLeaveMin > 0) {
+        status = AttendanceStatus.EARLY_LEAVE;
+      } else {
+        status = AttendanceStatus.PRESENT;
+      }
     }
-  }
-  // Case 3: 2 or more valid punches
-  else {
-    firstIn = validPunches[0];
-    lastOut = validPunches[validPunches.length - 1];
+  } else {
+    // Flat 8-Hour Operational Rule:
+    // Operational window: 08:00 (480 min) to 21:00 (1260 min)
+    // Target duration: 480 min (8 jam)
+    // Check-in window: 08:00 - 13:00 (780 min), grace period until 13:15 (795 min)
+    // If in > 13:15, late is counted from 13:00 (Opsi A)
+    // Overtime is manual (overtimeMin = 0)
+    const OP_START_MIN = 480;   // 08:00
+    const OP_END_MIN = 1260;    // 21:00
+    const TARGET_WORK_MIN = 480; // 8 hours
+    const LATE_BASE_MIN = 780;  // 13:00
+    const LATE_GRACE_MIN = 795; // 13:15
 
-    const firstInInfo = getTimeInTimezone(firstIn, timezone);
-    const lastOutInfo = getTimeInTimezone(lastOut, timezone);
-    firstInTimeStr = firstInInfo.timeStr;
-    lastOutTimeStr = lastOutInfo.timeStr;
+    if (validPunches.length === 0) {
+      absentMin = TARGET_WORK_MIN;
+      status = AttendanceStatus.ABSENT;
+    } else if (validPunches.length === 1) {
+      const singlePunch = validPunches[0];
+      const punchInfo = getTimeInTimezone(singlePunch, timezone);
 
-    let inMin = firstInInfo.minutes;
-    let outMin = lastOutInfo.minutes;
-
-    // Handle shift crossing midnight if configured
-    if (effectiveShift.crossesMidnight && outMin < inMin) {
-      outMin += 24 * 60;
-    }
-
-    lateMin = Math.max(0, inMin - startMin - graceMin);
-    earlyLeaveMin = Math.max(0, endMin - outMin);
-    absentMin = 0;
-
-    // Worked minutes: total elapsed minutes between in and out minus break
-    const rawElapsedMin = Math.floor((lastOut.getTime() - firstIn.getTime()) / 60000);
-    workedMin = Math.max(0, rawElapsedMin - breakMin);
-
-    // Overtime: default 0 (overtimeEnabled default false per Section 5)
-    overtimeMin = 0;
-
-    // Determine status
-    if (lateMin > 0 && earlyLeaveMin > 0) {
-      status = AttendanceStatus.LATE_AND_EARLY;
-    } else if (lateMin > 0) {
-      status = AttendanceStatus.LATE;
-    } else if (earlyLeaveMin > 0) {
-      status = AttendanceStatus.EARLY_LEAVE;
+      // Classified as check-in if on or before 14:00 (840 min)
+      if (punchInfo.minutes <= 840) {
+        firstIn = singlePunch;
+        firstInTimeStr = punchInfo.timeStr;
+        lateMin = punchInfo.minutes > LATE_GRACE_MIN ? punchInfo.minutes - LATE_BASE_MIN : 0;
+        earlyLeaveMin = 0;
+        absentMin = Math.max(0, TARGET_WORK_MIN - lateMin);
+        workedMin = 0;
+        status = AttendanceStatus.INCOMPLETE;
+        flags.push("INCOMPLETE_NO_OUT");
+      } else {
+        lastOut = singlePunch;
+        lastOutTimeStr = punchInfo.timeStr;
+        lateMin = 0;
+        earlyLeaveMin = 0;
+        absentMin = TARGET_WORK_MIN;
+        workedMin = 0;
+        status = AttendanceStatus.INCOMPLETE;
+        flags.push("INCOMPLETE_NO_IN");
+      }
     } else {
-      status = AttendanceStatus.PRESENT;
+      firstIn = validPunches[0];
+      lastOut = validPunches[validPunches.length - 1];
+
+      const firstInInfo = getTimeInTimezone(firstIn, timezone);
+      const lastOutInfo = getTimeInTimezone(lastOut, timezone);
+      firstInTimeStr = firstInInfo.timeStr;
+      lastOutTimeStr = lastOutInfo.timeStr;
+
+      const rawInMin = firstInInfo.minutes;
+      const rawOutMin = lastOutInfo.minutes;
+
+      // Clamping to operational window (08:00 to 21:00)
+      const effInMin = Math.max(OP_START_MIN, rawInMin);
+      const effOutMin = Math.min(OP_END_MIN, rawOutMin);
+
+      workedMin = Math.max(0, effOutMin - effInMin);
+
+      // Late penalty: if entered after 13:15, counted from 13:00 (Opsi A)
+      if (rawInMin > LATE_GRACE_MIN) {
+        lateMin = rawInMin - LATE_BASE_MIN;
+      } else {
+        lateMin = 0;
+      }
+
+      // Kurang Jam: if total effective worked minutes is less than 8 hours (480 min)
+      if (workedMin < TARGET_WORK_MIN) {
+        earlyLeaveMin = TARGET_WORK_MIN - workedMin;
+      } else {
+        earlyLeaveMin = 0;
+      }
+
+      absentMin = 0;
+      overtimeMin = 0; // Manual
+
+      if (lateMin > 0 && earlyLeaveMin > 0) {
+        status = AttendanceStatus.LATE_AND_EARLY;
+      } else if (lateMin > 0) {
+        status = AttendanceStatus.LATE;
+      } else if (earlyLeaveMin > 0) {
+        status = AttendanceStatus.EARLY_LEAVE;
+      } else {
+        status = AttendanceStatus.PRESENT;
+      }
     }
   }
 

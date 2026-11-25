@@ -552,7 +552,7 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
                     Terlambat
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-right">
-                    Pulang Awal
+                    Kurang Jam
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-right font-mono">
                     Jam Kerja Real

@@ -9,11 +9,12 @@ export interface ShiftConfig {
   name: string;
   startTime: string; // "HH:MM" e.g. "09:00"
   endTime: string;   // "HH:MM" e.g. "18:00"
-  workMinutes: number; // e.g. 540
+  workMinutes: number; // e.g. 540 or 480
   graceMinutes?: number; // default 0
   breakMinutes?: number; // default 0
   crossesMidnight?: boolean; // default false
   color?: string;
+  isFlatRule?: boolean;
 }
 
 export interface AttendanceSettings {

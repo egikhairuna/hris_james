@@ -414,8 +414,9 @@ export async function getEmployeeDetail(
       const assignment = assignmentMap.get(dateStr);
       const att = attendanceMap.get(dateStr);
 
-      let scheduleCode = "1";
-      let shiftName = "Shift 1 (09:00 - 18:00)";
+      const isWeekend = dayName === "SAB" || dayName === "MIN";
+      let scheduleCode = isWeekend ? "LIBUR" : "1";
+      let shiftName = isWeekend ? "Libur Akhir Pekan" : "Jam Kerja Fleksibel (8 Jam)";
       if (assignment) {
         if (assignment.specialCode === 25) {
           scheduleCode = "25";
@@ -447,7 +448,13 @@ export async function getEmployeeDetail(
         dayName,
         scheduleCode,
         shiftName,
-        status: att ? att.status : statusAdj?.newValue ? (statusAdj.newValue === "MANGKIR" ? "ABSENT" : "LEAVE") : "ABSENT",
+        status: att
+          ? att.status
+          : isWeekend
+          ? "HOLIDAY"
+          : statusAdj?.newValue
+          ? (statusAdj.newValue === "MANGKIR" ? "ABSENT" : "LEAVE")
+          : "ABSENT",
         firstIn: att?.firstIn ? timeFormatter.format(att.firstIn) : null,
         lastOut: att?.lastOut ? timeFormatter.format(att.lastOut) : null,
         lateMin: att ? att.lateMin : 0,

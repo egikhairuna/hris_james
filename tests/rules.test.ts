@@ -242,4 +242,139 @@ describe("Attendance Rules Engine (computeAttendanceDay)", () => {
     expect(res.lateMin).toBe(0);
     expect(res.flags).toContain("MANUAL_ADJUSTED");
   });
+
+  describe("Flat 8-Hour Operational Rules Engine (08:00 - 21:00)", () => {
+    const flatShift: ShiftConfig = {
+      code: "1",
+      name: "Jam Kerja Fleksibel (8 Jam)",
+      startTime: "08:00",
+      endTime: "21:00",
+      workMinutes: 480,
+      graceMinutes: 15,
+      isFlatRule: true,
+    };
+
+    it("User Case 1: 07:30 in, 15:30 out gives 7h 30m (450m) worked, 0 late, 30m kurang jam", () => {
+      const punches = [
+        convertDeviceTimeToUtc("2026-11-25 07:30:00", "Asia/Jakarta"),
+        convertDeviceTimeToUtc("2026-11-25 15:30:00", "Asia/Jakarta"),
+      ];
+
+      const res = computeAttendanceDay({
+        employeeId: "emp_1",
+        dateStr: "2026-11-25",
+        punches,
+        shift: flatShift,
+        scheduleCode: "1",
+      });
+
+      expect(res.firstInTimeStr).toBe("07:30");
+      expect(res.lastOutTimeStr).toBe("15:30");
+      expect(res.workedMin).toBe(450); // 7 hours 30 min (08:00 to 15:30)
+      expect(res.lateMin).toBe(0);
+      expect(res.earlyLeaveMin).toBe(30); // 480 - 450 = 30 min kurang jam
+      expect(res.status).toBe(AttendanceStatus.EARLY_LEAVE);
+    });
+
+    it("User Case 2: 14:00 in, 22:00 out gives 7h (420m) worked, 60m late (Opsi A from 13:00), 60m kurang jam", () => {
+      const punches = [
+        convertDeviceTimeToUtc("2026-11-25 14:00:00", "Asia/Jakarta"),
+        convertDeviceTimeToUtc("2026-11-25 22:00:00", "Asia/Jakarta"),
+      ];
+
+      const res = computeAttendanceDay({
+        employeeId: "emp_1",
+        dateStr: "2026-11-25",
+        punches,
+        shift: flatShift,
+        scheduleCode: "1",
+      });
+
+      expect(res.firstInTimeStr).toBe("14:00");
+      expect(res.lastOutTimeStr).toBe("22:00");
+      expect(res.workedMin).toBe(420); // 7 hours (14:00 to clamped 21:00)
+      expect(res.lateMin).toBe(60); // 14:00 - 13:00 = 60 min late (Opsi A)
+      expect(res.earlyLeaveMin).toBe(60); // 480 - 420 = 60 min kurang jam
+      expect(res.status).toBe(AttendanceStatus.LATE_AND_EARLY);
+    });
+
+    it("Full 8-Hour day: 08:00 in, 16:00 out gives 480m worked, 0 late, 0 kurang jam, PRESENT", () => {
+      const punches = [
+        convertDeviceTimeToUtc("2026-11-25 08:00:00", "Asia/Jakarta"),
+        convertDeviceTimeToUtc("2026-11-25 16:00:00", "Asia/Jakarta"),
+      ];
+
+      const res = computeAttendanceDay({
+        employeeId: "emp_1",
+        dateStr: "2026-11-25",
+        punches,
+        shift: flatShift,
+        scheduleCode: "1",
+      });
+
+      expect(res.workedMin).toBe(480);
+      expect(res.lateMin).toBe(0);
+      expect(res.earlyLeaveMin).toBe(0);
+      expect(res.status).toBe(AttendanceStatus.PRESENT);
+    });
+
+    it("Tolerance check: 13:10 in (within 13:15 grace) gives 0 late", () => {
+      const punches = [
+        convertDeviceTimeToUtc("2026-11-25 13:10:00", "Asia/Jakarta"),
+        convertDeviceTimeToUtc("2026-11-25 21:15:00", "Asia/Jakarta"),
+      ];
+
+      const res = computeAttendanceDay({
+        employeeId: "emp_1",
+        dateStr: "2026-11-25",
+        punches,
+        shift: flatShift,
+        scheduleCode: "1",
+      });
+
+      expect(res.lateMin).toBe(0); // <= 13:15 is NOT late
+      expect(res.workedMin).toBe(470); // 13:10 to 21:00 = 470 min
+      expect(res.earlyLeaveMin).toBe(10); // 480 - 470 = 10 min
+      expect(res.status).toBe(AttendanceStatus.EARLY_LEAVE);
+    });
+
+    it("Single tap before 14:00: 09:00 in gives INCOMPLETE_NO_OUT", () => {
+      const punches = [
+        convertDeviceTimeToUtc("2026-11-25 09:00:00", "Asia/Jakarta"),
+      ];
+
+      const res = computeAttendanceDay({
+        employeeId: "emp_1",
+        dateStr: "2026-11-25",
+        punches,
+        shift: flatShift,
+        scheduleCode: "1",
+      });
+
+      expect(res.status).toBe(AttendanceStatus.INCOMPLETE);
+      expect(res.flags).toContain("INCOMPLETE_NO_OUT");
+      expect(res.lateMin).toBe(0);
+      expect(res.firstIn).not.toBeNull();
+      expect(res.lastOut).toBeNull();
+    });
+
+    it("Single tap after 14:00: 17:30 out gives INCOMPLETE_NO_IN", () => {
+      const punches = [
+        convertDeviceTimeToUtc("2026-11-25 17:30:00", "Asia/Jakarta"),
+      ];
+
+      const res = computeAttendanceDay({
+        employeeId: "emp_1",
+        dateStr: "2026-11-25",
+        punches,
+        shift: flatShift,
+        scheduleCode: "1",
+      });
+
+      expect(res.status).toBe(AttendanceStatus.INCOMPLETE);
+      expect(res.flags).toContain("INCOMPLETE_NO_IN");
+      expect(res.firstIn).toBeNull();
+      expect(res.lastOut).not.toBeNull();
+    });
+  });
 });
