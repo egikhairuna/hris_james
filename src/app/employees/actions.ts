@@ -29,6 +29,7 @@ export interface EmployeeListItem {
   photoUpdatedAt: string | null;
   name: string;
   jobTitle: string | null;
+  bankAccount: string | null;
   departmentName: string;
   departmentId: string | null;
   status: EmployeeStatus;
@@ -95,6 +96,7 @@ export interface EmployeeDetailResult {
     photoUpdatedAt: string | null;
     name: string;
     jobTitle?: string | null;
+    bankAccount?: string | null;
     departmentName: string;
     departmentId?: string | null;
     status: EmployeeStatus;
@@ -279,6 +281,7 @@ export async function getEmployeesData(params?: {
         photoUpdatedAt: e.photoUpdatedAt ? e.photoUpdatedAt.toISOString() : null,
         name: e.name,
         jobTitle: e.jobTitle,
+        bankAccount: e.bankAccount || null,
         departmentName: e.department?.name || "JAMES BOOGIE",
         departmentId: e.departmentId,
         status: e.status,
@@ -522,6 +525,7 @@ export async function getEmployeeDetail(
         photoUpdatedAt: employee.photoUpdatedAt ? employee.photoUpdatedAt.toISOString() : null,
         name: employee.name,
         jobTitle: employee.jobTitle,
+        bankAccount: employee.bankAccount,
         departmentName: employee.department?.name || "JAMES BOOGIE",
         departmentId: employee.departmentId,
         status: employee.status,
@@ -551,6 +555,7 @@ export interface UpdateEmployeeInput {
   id: string;
   name: string;
   jobTitle?: string | null;
+  bankAccount?: string | null;
   employeeNo: string;
   departmentId: string;
   joinedAt: string; // YYYY-MM-DD
@@ -681,6 +686,7 @@ export async function updateEmployeeProfile(
       data: {
         name,
         jobTitle: input.jobTitle !== undefined ? (input.jobTitle?.trim() || null) : existing.jobTitle,
+        bankAccount: input.bankAccount !== undefined ? (input.bankAccount?.trim() || null) : existing.bankAccount,
         employeeNo,
         departmentId: input.departmentId,
         joinedAt: parsedJoinedAt,

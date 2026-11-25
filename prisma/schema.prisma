@@ -211,6 +211,7 @@ model Employee {
   photoUpdatedAt      DateTime?            @db.Timestamptz(6)
   name                String
   jobTitle            String?              // Specific job title / role, e.g. "Head Quality Control", "QC Staff"
+  bankAccount         String?              // Bank & No. Rekening, e.g. "BCA 1370366906"
   departmentId        String?
   department          Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   status              EmployeeStatus       @default(PENDING)
@@ -427,18 +428,24 @@ model PayrollRecord {
   otherEarnings   Float    @default(0)
 
   // Komponen Potongan (Deductions)
-  deductionLate   Float    @default(0)
-  deductionAbsent Float    @default(0)
-  deductionBpjs   Float    @default(0)
-  deductionLoan   Float    @default(0)
-  otherDeductions Float    @default(0)
+  deductionLate    Float    @default(0)
+  deductionAbsent  Float    @default(0)
+  deductionBpjs    Float    @default(0)
+  deductionLoan    Float    @default(0)
+  deductionSavings Float    @default(0) // Potongan Tabungan
+  otherDeductions  Float    @default(0)
+
+  // Status Keuangan Karyawan
+  remainingLoan    Float    @default(0) // Sisa Tunggakan
+  totalSavings     Float    @default(0) // Total Tabungan
 
   // Total
-  grossTotal      Float    @default(0)
-  deductionTotal  Float    @default(0)
-  netTotal        Float    @default(0)
+  grossTotal       Float    @default(0)
+  deductionTotal   Float    @default(0)
+  netTotal         Float    @default(0)
 
-  notes           String?
+  whatsappSlipText String?
+  notes            String?
   createdAt       DateTime @default(now()) @db.Timestamptz(6)
   updatedAt       DateTime @updatedAt @db.Timestamptz(6)
 

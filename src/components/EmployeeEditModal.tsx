@@ -22,6 +22,7 @@ interface EmployeeEditModalProps {
     photoUpdatedAt: string | null;
     name: string;
     jobTitle?: string | null;
+    bankAccount?: string | null;
     departmentId: string | null;
     departmentName: string;
     status: EmployeeStatus;
@@ -39,6 +40,7 @@ export function EmployeeEditModal({
 }: EmployeeEditModalProps) {
   const [name, setName] = useState(employee.name);
   const [jobTitle, setJobTitle] = useState(employee.jobTitle || "");
+  const [bankAccount, setBankAccount] = useState(employee.bankAccount || "");
   const [employeeNo, setEmployeeNo] = useState(employee.employeeNo || employee.pin);
   const [departmentId, setDepartmentId] = useState(
     employee.departmentId || (departments[0]?.id || "")
@@ -65,6 +67,8 @@ export function EmployeeEditModal({
     if (isOpen) {
       triggerRef.current = document.activeElement as HTMLElement;
       setName(employee.name);
+      setJobTitle(employee.jobTitle || "");
+      setBankAccount(employee.bankAccount || "");
       setEmployeeNo(employee.employeeNo || employee.pin);
       setDepartmentId(employee.departmentId || (departments[0]?.id || ""));
       setStatus(employee.status);
@@ -209,6 +213,7 @@ export function EmployeeEditModal({
         id: employee.id,
         name: name.trim(),
         jobTitle: jobTitle.trim() || null,
+        bankAccount: bankAccount.trim() || null,
         employeeNo: employeeNo.trim(),
         departmentId,
         joinedAt,
@@ -415,25 +420,39 @@ export function EmployeeEditModal({
             </div>
 
             <div>
-              <label htmlFor="edit-status" className="block font-semibold text-[var(--foreground)] mb-1">
-                Status Karyawan
+              <label htmlFor="edit-bank-account" className="block font-semibold text-[var(--foreground)] mb-1">
+                Bank & No. Rekening (Slip Gaji)
               </label>
-              <select
-                id="edit-status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value as EmployeeStatus)}
-                className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] focus:border-[var(--brand)] focus:ring-1 focus:ring-[var(--brand)] outline-hidden"
-              >
-                <option value="ACTIVE">Aktif</option>
-                <option value="PENDING">Menunggu ACC</option>
-                <option value="INACTIVE">Nonaktif (Menandai Tanggal Keluar)</option>
-              </select>
-              <p className="text-[11px] text-[var(--muted)] mt-1">
-                {status === "INACTIVE"
-                  ? "Menonaktifkan karyawan akan otomatis mencatat tanggal keluar (leftAt) saat ini."
-                  : "Karyawan aktif berhak atas penghitungan presensi harian otomatis."}
-              </p>
+              <input
+                id="edit-bank-account"
+                type="text"
+                value={bankAccount}
+                onChange={(e) => setBankAccount(e.target.value)}
+                placeholder="Contoh: BCA 1370366906"
+                className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] font-mono focus:border-[var(--brand)] focus:ring-1 focus:ring-[var(--brand)] outline-hidden"
+              />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="edit-status" className="block font-semibold text-[var(--foreground)] mb-1">
+              Status Karyawan
+            </label>
+            <select
+              id="edit-status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as EmployeeStatus)}
+              className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] focus:border-[var(--brand)] focus:ring-1 focus:ring-[var(--brand)] outline-hidden"
+            >
+              <option value="ACTIVE">Aktif</option>
+              <option value="PENDING">Menunggu ACC</option>
+              <option value="INACTIVE">Nonaktif (Menandai Tanggal Keluar)</option>
+            </select>
+            <p className="text-[11px] text-[var(--muted)] mt-1">
+              {status === "INACTIVE"
+                ? "Menonaktifkan karyawan akan otomatis mencatat tanggal keluar (leftAt) saat ini."
+                : "Karyawan aktif berhak atas penghitungan presensi harian otomatis."}
+            </p>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-4 border-t border-[var(--border)]">

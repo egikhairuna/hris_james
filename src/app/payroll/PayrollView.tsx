@@ -1,8 +1,9 @@
 "use client";
 
-// Interactive Payroll & Payslip View
+// Interactive Payroll & WhatsApp Text Slip Generator
 // Allows selecting employee, period, auto-computing attendance summary,
-// flexible salary & deduction inputs, instant Take-Home-Pay, PDF download, and email dispatch.
+// live formatted salary & deduction inputs, auto-calculated net total,
+// 1-click WhatsApp monospace copy formatting, and VPS database persistence.
 // Governing Rule: R-02 (no em dashes)
 
 import { useState, useTransition } from "react";
@@ -12,9 +13,7 @@ import {
   PayrollDataResult,
   getPayrollData,
   savePayrollRecord,
-  sendPayslipEmail,
 } from "./actions";
-import { jsPDF } from "jspdf";
 
 interface PayrollViewProps {
   initialData: PayrollDataResult;
@@ -31,26 +30,37 @@ export function PayrollView({ initialData }: PayrollViewProps) {
   const [year, setYear] = useState<number>(initialData.year);
   const [month, setMonth] = useState<number>(initialData.month);
 
-  // Earnings Form Inputs (Simplified to Gaji Pokok only)
+  // Komponen Pendapatan
   const [baseSalary, setBaseSalary] = useState<number>(
     initialData.savedRecord?.baseSalary || 0
   );
-  const [allowance, setAllowance] = useState<number>(0);
-  const [overtimePay, setOvertimePay] = useState<number>(0);
-  const [bonus, setBonus] = useState<number>(0);
-  const [otherEarnings, setOtherEarnings] = useState<number>(0);
+  const [overtimePay, setOvertimePay] = useState<number>(
+    initialData.savedRecord?.overtimePay || 0
+  );
 
-  // Deductions Form Inputs (Simplified to Potongan Absen & Pinjaman only)
+  // Komponen Potongan
   const [deductionAbsent, setDeductionAbsent] = useState<number>(
     initialData.savedRecord?.deductionAbsent || 0
   );
-  const [deductionLate, setDeductionLate] = useState<number>(0);
-  const [deductionBpjs, setDeductionBpjs] = useState<number>(0);
   const [deductionLoan, setDeductionLoan] = useState<number>(
     initialData.savedRecord?.deductionLoan || 0
   );
-  const [otherDeductions, setOtherDeductions] = useState<number>(0);
+  const [deductionSavings, setDeductionSavings] = useState<number>(
+    initialData.savedRecord?.deductionSavings || 0
+  );
 
+  // Status Keuangan Tambahan
+  const [remainingLoan, setRemainingLoan] = useState<number>(
+    initialData.savedRecord?.remainingLoan || 0
+  );
+  const [totalSavings, setTotalSavings] = useState<number>(
+    initialData.savedRecord?.totalSavings || 0
+  );
+
+  // Lembur Jam & Catatan
+  const [overtimeHours, setOvertimeHours] = useState<number>(
+    initialData.savedRecord?.overtimeHours || 0
+  );
   const [notes, setNotes] = useState<string>(initialData.savedRecord?.notes || "");
 
   // Feedback State
@@ -58,15 +68,11 @@ export function PayrollView({ initialData }: PayrollViewProps) {
     null
   );
   const [saveLoading, setSaveLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  // Email Modal State
-  const [emailModalOpen, setEmailModalOpen] = useState(false);
-  const [emailTarget, setEmailTarget] = useState("");
-  const [emailLoading, setEmailLoading] = useState(false);
-
-  // Calculations
-  const grossTotal = baseSalary;
-  const deductionTotal = deductionAbsent + deductionLoan;
+  // Perhitungan Keuangan
+  const grossTotal = baseSalary + overtimePay;
+  const deductionTotal = deductionAbsent + deductionLoan + deductionSavings;
   const netTotal = Math.max(0, grossTotal - deductionTotal);
 
   const monthNames = [
@@ -83,6 +89,22 @@ export function PayrollView({ initialData }: PayrollViewProps) {
     "November",
     "Desember",
   ];
+
+  const shortMonthNames = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Agt",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Des",
+  ];
+
   const periodLabel = `${monthNames[month - 1]} ${year}`;
 
   const formatRupiah = (val: number) => {
@@ -103,13 +125,73 @@ export function PayrollView({ initialData }: PayrollViewProps) {
     return clean ? parseInt(clean, 10) : 0;
   };
 
+  const selectedEmp = data.selectedEmployee;
+  const att = data.attendanceSummary;
+
+  const formatWaVal = (val: number): string => {
+    if (!val || val <= 0) return "-".padStart(10);
+    return new Intl.NumberFormat("id-ID").format(val).padStart(10);
+  };
+
+  const generateWhatsAppSlipText = (): string => {
+    if (!selectedEmp) return "";
+    const mStr = shortMonthNames[month - 1] || "Okt";
+    const line1 = `${mStr} ${year}`;
+    const line2 = `${selectedEmp.employeeNo || selectedEmp.pin} - ${selectedEmp.name} - ${selectedEmp.bankAccount || "-"}`;
+
+    const lineGaji = `Gaji           : ${formatWaVal(baseSalary)}`;
+    const lineLembur = `Lembur         : ${formatWaVal(overtimePay)}`;
+
+    const linePotAbsen = `Pot Absen      : ${formatWaVal(deductionAbsent)}`;
+    const linePotPinjaman = `Pot Pinjaman   : ${formatWaVal(deductionLoan)}`;
+    const linePotTabungan = `Pot Tabungan   : ${formatWaVal(deductionSavings)}`;
+
+    const lineSisaTunggakan = `Sisa Tunggakan : ${formatWaVal(remainingLoan)}`;
+    const lineTotalTabungan = `Total Tabungan : ${formatWaVal(totalSavings)}`;
+
+    const lineGajiBersih = `Gaji Bersih    : ${formatWaVal(netTotal)}`;
+
+    const lineMasuk = `Masuk            : ${att.presentDays > 0 ? String(att.presentDays) : "-"}`;
+    const lineSakit = `Sakit            : ${att.sickDays > 0 ? String(att.sickDays) : "-"}`;
+    const lineLemburJam = `Lembur           : ${overtimeHours > 0 ? `${overtimeHours} jam` : "-"}`;
+    const lineAbsen = `Absen            : ${att.absentDays > 0 ? String(att.absentDays) : "-"}`;
+    const lineKurangJam = `Kurang Jam/Telat : ${att.totalLateMin > 0 ? `${att.totalLateMin} mnt` : "-"}`;
+
+    const lineCatatan = `Catatan          : ${notes.trim() || "-"}`;
+
+    return [
+      line1,
+      line2,
+      "",
+      lineGaji,
+      lineLembur,
+      "",
+      linePotAbsen,
+      linePotPinjaman,
+      linePotTabungan,
+      "",
+      lineSisaTunggakan,
+      lineTotalTabungan,
+      "",
+      lineGajiBersih,
+      "",
+      lineMasuk,
+      lineSakit,
+      lineLemburJam,
+      lineAbsen,
+      lineKurangJam,
+      "",
+      lineCatatan,
+    ].join("\n");
+  };
+
   const handlePeriodOrEmpChange = (newEmpId: string, newYear: number, newMonth: number) => {
     setSelectedEmpId(newEmpId);
     setYear(newYear);
     setMonth(newMonth);
     setFeedback(null);
+    setCopied(false);
 
-    const mQuery = `${newYear}-${String(newMonth).padStart(2, "0")}`;
     router.push(`/payroll?employeeId=${newEmpId}&year=${newYear}&month=${newMonth}`);
 
     startTransition(async () => {
@@ -122,40 +204,36 @@ export function PayrollView({ initialData }: PayrollViewProps) {
 
       if (refreshed.savedRecord) {
         setBaseSalary(refreshed.savedRecord.baseSalary);
-        setAllowance(0);
-        setOvertimePay(0);
-        setBonus(0);
-        setOtherEarnings(0);
-
+        setOvertimePay(refreshed.savedRecord.overtimePay);
         setDeductionAbsent(refreshed.savedRecord.deductionAbsent);
-        setDeductionLate(0);
-        setDeductionBpjs(0);
         setDeductionLoan(refreshed.savedRecord.deductionLoan);
-        setOtherDeductions(0);
+        setDeductionSavings(refreshed.savedRecord.deductionSavings);
+        setRemainingLoan(refreshed.savedRecord.remainingLoan);
+        setTotalSavings(refreshed.savedRecord.totalSavings);
+        setOvertimeHours(refreshed.savedRecord.overtimeHours);
         setNotes(refreshed.savedRecord.notes || "");
       } else {
         // Reset inputs
         setBaseSalary(0);
-        setAllowance(0);
         setOvertimePay(0);
-        setBonus(0);
-        setOtherEarnings(0);
         setDeductionAbsent(0);
-        setDeductionLate(0);
-        setDeductionBpjs(0);
         setDeductionLoan(0);
-        setOtherDeductions(0);
+        setDeductionSavings(0);
+        setRemainingLoan(0);
+        setTotalSavings(0);
+        setOvertimeHours(0);
         setNotes("");
       }
     });
   };
 
-  const handleSavePayroll = async () => {
+  const handleSavePayroll = async (showFeedback = true) => {
     if (!data.selectedEmployee) return;
     setSaveLoading(true);
-    setFeedback(null);
+    if (showFeedback) setFeedback(null);
 
     try {
+      const waText = generateWhatsAppSlipText();
       const res = await savePayrollRecord({
         employeeId: data.selectedEmployee.id,
         periodYear: year,
@@ -166,299 +244,75 @@ export function PayrollView({ initialData }: PayrollViewProps) {
         permissionDays: data.attendanceSummary.permissionDays,
         absentDays: data.attendanceSummary.absentDays,
         lateMinutes: data.attendanceSummary.totalLateMin,
-        overtimeHours: 0,
+        overtimeHours,
         baseSalary,
         allowance: 0,
-        overtimePay: 0,
+        overtimePay,
         bonus: 0,
         otherEarnings: 0,
         deductionLate: 0,
         deductionAbsent,
         deductionBpjs: 0,
         deductionLoan,
+        deductionSavings,
         otherDeductions: 0,
+        remainingLoan,
+        totalSavings,
         grossTotal,
         deductionTotal,
         netTotal,
+        whatsappSlipText: waText,
         notes: notes.trim() || undefined,
       });
 
       if (res.success) {
-        setFeedback({
-          type: "success",
-          text: `Data payroll untuk ${data.selectedEmployee.name} periode ${periodLabel} berhasil disimpan.`,
-        });
-        const refreshed = await getPayrollData({
-          employeeId: selectedEmpId,
-          year,
-          month,
-        });
-        setData(refreshed);
+        if (showFeedback) {
+          setFeedback({
+            type: "success",
+            text: `Data payroll untuk ${data.selectedEmployee.name} periode ${periodLabel} berhasil disimpan ke database.`,
+          });
+        }
       } else {
-        setFeedback({
-          type: "error",
-          text: res.error || "Gagal menyimpan data payroll.",
-        });
+        if (showFeedback) {
+          setFeedback({
+            type: "error",
+            text: res.error || "Gagal menyimpan data payroll.",
+          });
+        }
       }
     } catch (err: any) {
-      setFeedback({ type: "error", text: err?.message || "Terjadi kesalahan." });
+      if (showFeedback) {
+        setFeedback({ type: "error", text: err?.message || "Terjadi kesalahan saat menyimpan." });
+      }
     } finally {
       setSaveLoading(false);
     }
   };
 
-  const handleDownloadPdf = () => {
-    if (!data.selectedEmployee) return;
-
-    const doc = new jsPDF({
-      orientation: "portrait",
-      unit: "mm",
-      format: "a4",
-    });
-
-    const emp = data.selectedEmployee;
-    const att = data.attendanceSummary;
-
-    // Header Background Accent
-    doc.setFillColor(15, 23, 42); // Navy 900
-    doc.rect(0, 0, 210, 32, "F");
-
-    // Company Name & Brand
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(16);
-    doc.text("JAMES BOOGIE INDONESIA", 14, 13);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.text("Human Resource Information System - Official Slip Gaji", 14, 19);
-    doc.text(`Periode Penggajian: ${periodLabel}`, 14, 25);
-
-    // Title Badge
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.text("SLIP GAJI", 160, 16);
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "normal");
-    doc.text("DOKUMEN RESMI", 160, 22);
-
-    // Employee Profile Block
-    let y = 42;
-    doc.setTextColor(30, 41, 59);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.text("INFORMASI KARYAWAN", 14, y);
-
-    y += 4;
-    doc.setDrawColor(226, 232, 240);
-    doc.line(14, y, 196, y);
-
-    y += 7;
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "normal");
-    doc.text("Nama Karyawan", 14, y);
-    doc.text(":", 50, y);
-    doc.setFont("helvetica", "bold");
-    doc.text(emp.name, 53, y);
-
-    doc.setFont("helvetica", "normal");
-    doc.text("Departemen", 115, y);
-    doc.text(":", 145, y);
-    doc.text(emp.departmentName, 148, y);
-
-    y += 6;
-    doc.text("Nomor Induk / PIN", 14, y);
-    doc.text(":", 50, y);
-    doc.text(emp.employeeNo || emp.pin, 53, y);
-
-    doc.text("Jabatan / Posisi", 115, y);
-    doc.text(":", 145, y);
-    doc.text(emp.jobTitle || "-", 148, y);
-
-    // Attendance Summary Box
-    y += 10;
-    doc.setFillColor(248, 250, 252);
-    doc.roundedRect(14, y, 182, 18, 2, 2, "F");
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(14, y, 182, 18, 2, 2, "S");
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.setTextColor(71, 85, 105);
-    doc.text("REKAP KEHADIRAN BULAN INI", 18, y + 5);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.text(
-      `Hari Kerja: ${att.workingDays}  |  Hadir: ${att.presentDays}  |  Sakit: ${att.sickDays}  |  Izin: ${att.permissionDays}  |  Mangkir/Absen: ${att.absentDays}  |  Terlambat: ${att.totalLateMin} Menit`,
-      18,
-      y + 12
-    );
-
-    // Earnings & Deductions Tables
-    y += 26;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.setTextColor(30, 41, 59);
-
-    // Left Column: Pendapatan
-    doc.text("PENDAPATAN", 14, y);
-    doc.setDrawColor(226, 232, 240);
-    doc.line(14, y + 2, 100, y + 2);
-
-    // Right Column: Potongan
-    doc.text("POTONGAN", 110, y);
-    doc.line(110, y + 2, 196, y + 2);
-
-    let rowY = y + 8;
-    doc.setFontSize(8.5);
-    doc.setFont("helvetica", "normal");
-
-    // Pendapatan: Gaji Pokok
-    doc.text("Gaji Pokok", 14, rowY);
-    doc.text(formatRupiah(baseSalary), 100, rowY, { align: "right" });
-
-    // Potongan: Potongan Absen
-    doc.text("Potongan Absen", 110, rowY);
-    doc.text(formatRupiah(deductionAbsent), 196, rowY, { align: "right" });
-
-    // Row 2: Pinjaman / Kasbon
-    rowY += 6;
-    doc.text("Pinjaman / Kasbon", 110, rowY);
-    doc.text(formatRupiah(deductionLoan), 196, rowY, { align: "right" });
-
-    // Subtotals
-    rowY += 8;
-    doc.setDrawColor(226, 232, 240);
-    doc.line(14, rowY, 100, rowY);
-    doc.line(110, rowY, 196, rowY);
-
-    rowY += 6;
-    doc.setFont("helvetica", "bold");
-    doc.text("Total Pendapatan", 14, rowY);
-    doc.text(formatRupiah(grossTotal), 100, rowY, { align: "right" });
-
-    doc.text("Total Potongan", 110, rowY);
-    doc.text(formatRupiah(deductionTotal), 196, rowY, { align: "right" });
-
-    // Net Total (Take Home Pay) Box
-    rowY += 12;
-    doc.setFillColor(240, 253, 244); // Emerald 50
-    doc.roundedRect(14, rowY, 182, 20, 2, 2, "F");
-    doc.setDrawColor(187, 247, 208); // Emerald 200
-    doc.roundedRect(14, rowY, 182, 20, 2, 2, "S");
-
-    doc.setFontSize(11);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(22, 101, 52); // Emerald 800
-    doc.text("GAJI BERSIH DITERIMA (TAKE HOME PAY)", 20, rowY + 9);
-    doc.setFontSize(14);
-    doc.text(formatRupiah(netTotal), 190, rowY + 13, { align: "right" });
-
-    // Notes
-    if (notes.trim()) {
-      rowY += 26;
-      doc.setFontSize(8);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(100, 116, 139);
-      doc.text(`Catatan: ${notes.trim()}`, 14, rowY);
-    }
-
-    // Signature Area
-    const signY = 220;
-    doc.setFontSize(8.5);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(71, 85, 105);
-
-    doc.text("Diterima Oleh Karyawan,", 30, signY);
-    doc.line(20, signY + 25, 75, signY + 25);
-    doc.setFont("helvetica", "bold");
-    doc.text(emp.name, 47, signY + 30, { align: "center" });
-
-    doc.setFont("helvetica", "normal");
-    doc.text("Disahkan Oleh HRD / Manajemen,", 135, signY);
-    doc.line(130, signY + 25, 185, signY + 25);
-    doc.setFont("helvetica", "bold");
-    doc.text("JAMES BOOGIE MANAGEMENT", 158, signY + 30, { align: "center" });
-
-    // Footer note
-    doc.setFontSize(7.5);
-    doc.setFont("helvetica", "italic");
-    doc.setTextColor(148, 163, 184);
-    doc.text(
-      "Dokumen ini digenerate otomatis oleh Sistem HRIS James Boogie dan sah tanpa tanda tangan basah jika bertanda digital.",
-      105,
-      275,
-      { align: "center" }
-    );
-
-    const safeFilename = `Slip_Gaji_${emp.name.replace(/\s+/g, "_")}_${month}_${year}.pdf`;
-    doc.save(safeFilename);
-  };
-
-  const handleSendEmail = async () => {
-    if (!data.selectedEmployee || !emailTarget.trim()) return;
-    setEmailLoading(true);
+  const handleCopyWhatsApp = async () => {
+    const text = generateWhatsAppSlipText();
+    if (!text) return;
     try {
-      const emp = data.selectedEmployee;
-      const att = data.attendanceSummary;
-
-      const htmlContent = `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
-          <h2 style="color: #0f172a; margin-top: 0;">JAMES BOOGIE INDONESIA</h2>
-          <p style="color: #64748b; font-size: 13px;">Slip Gaji Resmi - Periode ${periodLabel}</p>
-          <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 15px 0;" />
-          <table style="width: 100%; font-size: 13px; margin-bottom: 15px;">
-            <tr><td><strong>Nama Karyawan:</strong></td><td>${emp.name}</td></tr>
-            <tr><td><strong>Departemen:</strong></td><td>${emp.departmentName}</td></tr>
-            <tr><td><strong>Jabatan:</strong></td><td>${emp.jobTitle || "-"}</td></tr>
-            <tr><td><strong>Nomor Induk:</strong></td><td>${emp.employeeNo || emp.pin}</td></tr>
-          </table>
-          <div style="background-color: #f8fafc; padding: 10px; border-radius: 6px; font-size: 12px; margin-bottom: 15px;">
-            <strong>Ringkasan Kehadiran:</strong> Hari Kerja: ${att.workingDays} | Hadir: ${att.presentDays} | Sakit: ${att.sickDays} | Izin: ${att.permissionDays} | Mangkir: ${att.absentDays} | Terlambat: ${att.totalLateMin} Menit
-          </div>
-          <table style="width: 100%; font-size: 13px; border-collapse: collapse; margin-bottom: 15px;">
-            <tr style="border-bottom: 1px solid #e2e8f0;"><th style="text-align: left; padding: 6px 0;">Komponen Pendapatan</th><th style="text-align: right;">Jumlah</th></tr>
-            <tr><td>Gaji Pokok</td><td style="text-align: right;">${formatRupiah(baseSalary)}</td></tr>
-            <tr style="font-weight: bold; border-top: 1px solid #cbd5e1;"><td>Total Pendapatan</td><td style="text-align: right;">${formatRupiah(grossTotal)}</td></tr>
-          </table>
-          <table style="width: 100%; font-size: 13px; border-collapse: collapse; margin-bottom: 15px;">
-            <tr style="border-bottom: 1px solid #e2e8f0;"><th style="text-align: left; padding: 6px 0;">Komponen Potongan</th><th style="text-align: right;">Jumlah</th></tr>
-            <tr><td>Potongan Absen</td><td style="text-align: right;">${formatRupiah(deductionAbsent)}</td></tr>
-            <tr><td>Pinjaman / Kasbon</td><td style="text-align: right;">${formatRupiah(deductionLoan)}</td></tr>
-            <tr style="font-weight: bold; border-top: 1px solid #cbd5e1;"><td>Total Potongan</td><td style="text-align: right;">${formatRupiah(deductionTotal)}</td></tr>
-          </table>
-          <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; padding: 12px; border-radius: 6px; text-align: center; margin-top: 15px;">
-            <div style="font-size: 12px; font-weight: bold; color: #166534;">GAJI BERSIH YANG DITERIMA:</div>
-            <div style="font-size: 20px; font-weight: bold; color: #15803d; margin-top: 4px;">${formatRupiah(netTotal)}</div>
-          </div>
-          <p style="font-size: 11px; color: #94a3b8; text-align: center; margin-top: 20px;">Diterbitkan oleh HRIS James Boogie.</p>
-        </div>
-      `;
-
-      const res = await sendPayslipEmail({
-        employeeName: emp.name,
-        recipientEmail: emailTarget.trim(),
-        periodStr: periodLabel,
-        netTotal,
-        payslipHtml: htmlContent,
-      });
-
-      if (res.success) {
-        setFeedback({ type: "success", text: res.message });
-        setEmailModalOpen(false);
-      } else {
-        setFeedback({ type: "error", text: res.message || "Gagal mengirim email." });
-      }
-    } catch (err: any) {
-      setFeedback({ type: "error", text: err?.message || "Terjadi kesalahan pengiriman email." });
-    } finally {
-      setEmailLoading(false);
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
+      // Auto-save to database in background
+      await handleSavePayroll(false);
+    } catch {
+      // Fallback copy using textarea
+      const el = document.createElement("textarea");
+      el.value = text;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand("copy");
+      document.body.removeChild(el);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
+      await handleSavePayroll(false);
     }
   };
 
-  const selectedEmp = data.selectedEmployee;
-  const att = data.attendanceSummary;
+  const waTextPreview = generateWhatsAppSlipText();
 
   return (
     <div className="space-y-6">
@@ -469,7 +323,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
             Penggajian & Slip Gaji (Payroll)
           </h1>
           <p className="text-xs text-[var(--muted)] mt-0.5">
-            Kelola rincian gaji, komponen tunjangan, potongan kehadiran, dan unduh slip gaji resmi.
+            Format teks siap salin untuk WhatsApp dan tersimpan aman di database VPS.
           </p>
         </div>
 
@@ -477,41 +331,34 @@ export function PayrollView({ initialData }: PayrollViewProps) {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleDownloadPdf}
-            disabled={!selectedEmp || isPending}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors focus-visible:outline-2 disabled:opacity-50"
-          >
-            <svg className="w-4 h-4 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <span>Unduh PDF Slip</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setEmailTarget("");
-              setEmailModalOpen(true);
-            }}
-            disabled={!selectedEmp || isPending}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors focus-visible:outline-2 disabled:opacity-50"
-          >
-            <svg className="w-4 h-4 text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-            </svg>
-            <span>Kirim via Email</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSavePayroll}
-            disabled={!selectedEmp || saveLoading || isPending}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-[var(--brand)] text-white hover:opacity-90 transition-opacity focus-visible:outline-2 disabled:opacity-50"
+            onClick={handleCopyWhatsApp}
+            disabled={!selectedEmp}
+            className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-md transition-all shadow-xs focus-visible:outline-2 ${
+              copied
+                ? "bg-emerald-600 text-white ring-2 ring-emerald-400"
+                : "bg-emerald-600 hover:bg-emerald-700 text-white"
+            }`}
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              {copied ? (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+              ) : (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+              )}
+            </svg>
+            <span>{copied ? "Tersalin ke WhatsApp!" : "Salin Format WhatsApp"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSavePayroll(true)}
+            disabled={!selectedEmp || saveLoading || isPending}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors focus-visible:outline-2 disabled:opacity-50"
+          >
+            <svg className="w-4 h-4 text-[var(--brand)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
             </svg>
-            <span>{saveLoading ? "Menyimpan..." : "Simpan Payroll"}</span>
+            <span>{saveLoading ? "Menyimpan..." : "Simpan ke Database (VPS)"}</span>
           </button>
         </div>
       </div>
@@ -580,18 +427,18 @@ export function PayrollView({ initialData }: PayrollViewProps) {
 
           <div className="flex flex-col justify-end">
             {selectedEmp && (
-              <div className="p-2 rounded bg-slate-50 dark:bg-slate-900/40 border border-[var(--border)] flex items-center justify-between">
+              <div className="p-2.5 rounded bg-slate-50 dark:bg-slate-900/40 border border-[var(--border)] flex items-center justify-between">
                 <div>
                   <div className="font-bold text-[var(--foreground)] truncate">{selectedEmp.name}</div>
-                  <div className="text-[11px] text-[var(--muted)] truncate">
-                    {selectedEmp.jobTitle || selectedEmp.departmentName}
+                  <div className="text-[11px] text-[var(--muted)] truncate font-mono">
+                    Rekening: <strong className="text-[var(--foreground)]">{selectedEmp.bankAccount || "Belum diisi"}</strong>
                   </div>
                 </div>
                 <Link
                   href={`/employees/${selectedEmp.id}`}
-                  className="text-xs text-[var(--brand)] hover:underline font-semibold shrink-0"
+                  className="text-xs text-[var(--brand)] hover:underline font-semibold shrink-0 ml-2"
                 >
-                  Detail Profil →
+                  Edit Profil →
                 </Link>
               </div>
             )}
@@ -708,304 +555,292 @@ export function PayrollView({ initialData }: PayrollViewProps) {
         </div>
       </section>
 
-      {/* Salary & Deductions Form */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Earnings Column */}
-        <section
-          aria-label="Komponen Pendapatan"
-          className="p-5 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-4 text-xs"
-        >
-          <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
-            <h2 className="text-sm font-bold text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
-              <span>(+) Komponen Pendapatan</span>
-            </h2>
-            <span className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-300">
-              {formatRupiah(grossTotal)}  
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            <div>
-              <label htmlFor="earning-base" className="block font-semibold text-[var(--foreground)] mb-1">
-                Gaji Pokok (Rp):
-              </label>
-              <input
-                id="earning-base"
-                type="text"
-                inputMode="numeric"
-                value={formatThousand(baseSalary)}
-                onChange={(e) => setBaseSalary(parseDigits(e.target.value))}
-                placeholder="0"
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-              />
-              <p className="text-[11px] text-[var(--muted)] mt-1.5">
-                Nominal gaji pokok bulanan karyawan sebelum dikurangi potongan.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Deductions Column */}
-        <section
-          aria-label="Komponen Potongan"
-          className="p-5 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-4 text-xs"
-        >
-          <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
-            <h2 className="text-sm font-bold text-rose-800 dark:text-rose-400 flex items-center gap-1.5">
-              <span>(-) Komponen Potongan</span>
-            </h2>
-            <span className="text-xs font-mono font-semibold text-rose-700 dark:text-rose-300">
-              {formatRupiah(deductionTotal)}
-            </span>
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label htmlFor="deduct-absent" className="font-semibold text-[var(--foreground)]">
-                  Potongan Absen (Rp):
-                </label>
-                {att.absentDays > 0 && (
-                  <span className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
-                    {att.absentDays} hari mangkir/absen
-                  </span>
-                )}
+      {/* Main Grid: Form Inputs & WhatsApp Monospace Preview */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left Section: Form Inputs (8 Columns) */}
+        <div className="lg:col-span-7 space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Earnings Column */}
+            <section
+              aria-label="Komponen Pendapatan"
+              className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-3 text-xs"
+            >
+              <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+                <h2 className="text-sm font-bold text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
+                  <span>(+) Pendapatan</span>
+                </h2>
+                <span className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                  {formatRupiah(grossTotal)}
+                </span>
               </div>
-              <input
-                id="deduct-absent"
-                type="text"
-                inputMode="numeric"
-                value={formatThousand(deductionAbsent)}
-                onChange={(e) => setDeductionAbsent(parseDigits(e.target.value))}
-                placeholder="0"
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-              />
-              {att.absentDays > 0 && baseSalary > 0 && att.workingDays > 0 && (
-                <div className="mt-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const perDay = baseSalary / att.workingDays;
-                      const calculated = Math.round(perDay * att.absentDays);
-                      setDeductionAbsent(calculated);
-                    }}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--brand)] hover:underline"
-                  >
-                    <span>💡 Hitung proporsional ({att.absentDays} hari): {formatRupiah(Math.round((baseSalary / att.workingDays) * att.absentDays))}</span>
-                  </button>
+
+              <div className="space-y-3">
+                <div>
+                  <label htmlFor="earning-base" className="block font-semibold text-[var(--foreground)] mb-1">
+                    Gaji Pokok (Rp):
+                  </label>
+                  <input
+                    id="earning-base"
+                    type="text"
+                    inputMode="numeric"
+                    value={formatThousand(baseSalary)}
+                    onChange={(e) => setBaseSalary(parseDigits(e.target.value))}
+                    placeholder="0"
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
+                  />
                 </div>
-              )}
-            </div>
 
-            <div>
-              <label htmlFor="deduct-loan" className="block font-semibold text-[var(--foreground)] mb-1">
-                Pinjaman / Kasbon Karyawan (Rp):
-              </label>
-              <input
-                id="deduct-loan"
-                type="text"
-                inputMode="numeric"
-                value={formatThousand(deductionLoan)}
-                onChange={(e) => setDeductionLoan(parseDigits(e.target.value))}
-                placeholder="0"
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-              />
-              <p className="text-[11px] text-[var(--muted)] mt-1.5">
-                Potongan cicilan pinjaman atau kasbon berjalan periode ini.
-              </p>
-            </div>
-          </div>
-        </section>
-      </div>
+                <div>
+                  <label htmlFor="earning-overtime" className="block font-semibold text-[var(--foreground)] mb-1">
+                    +Lembur (Rp):
+                  </label>
+                  <input
+                    id="earning-overtime"
+                    type="text"
+                    inputMode="numeric"
+                    value={formatThousand(overtimePay)}
+                    onChange={(e) => setOvertimePay(parseDigits(e.target.value))}
+                    placeholder="0"
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
+                  />
+                </div>
+              </div>
+            </section>
 
-      {/* Net Total (Take Home Pay) Summary Card */}
-      <section
-        aria-label="Ringkasan Gaji Bersih"
-        className="p-5 rounded-md border border-emerald-300 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 flex flex-col md:flex-row md:items-center justify-between gap-4"
-      >
-        <div className="space-y-1">
-          <div className="text-xs font-semibold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider">
-            Total Gaji Bersih Diterima (Take Home Pay)
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-emerald-700 dark:text-emerald-400 font-mono">
-            {formatRupiah(netTotal)}
-          </div>
-          <div className="text-xs text-[var(--muted)]">
-            Total Pendapatan ({formatRupiah(grossTotal)}) - Total Potongan ({formatRupiah(deductionTotal)})
-          </div>
-        </div>
+            {/* Deductions Column */}
+            <section
+              aria-label="Komponen Potongan"
+              className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-3 text-xs"
+            >
+              <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+                <h2 className="text-sm font-bold text-rose-800 dark:text-rose-400 flex items-center gap-1.5">
+                  <span>(-) Potongan</span>
+                </h2>
+                <span className="text-xs font-mono font-semibold text-rose-700 dark:text-rose-300">
+                  {formatRupiah(deductionTotal)}
+                </span>
+              </div>
 
-        <div className="w-full md:w-80">
-          <label htmlFor="payroll-notes" className="block text-xs font-semibold text-[var(--foreground)] mb-1">
-            Catatan Tambahan untuk Slip:
-          </label>
-          <input
-            id="payroll-notes"
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Contoh: Ditransfer tanggal 25 via BCA..."
-            className="w-full px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--card-bg)] text-xs text-[var(--foreground)] outline-hidden focus:border-[var(--brand)]"
-          />
-        </div>
-      </section>
-
-      {/* Month Saved Payroll Records Table */}
-      <section
-        aria-label="Riwayat Slip Gaji Bulan Ini"
-        className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"
-      >
-        <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-[var(--foreground)]">
-              Riwayat Slip Gaji Tersimpan ({periodLabel})
-            </h2>
-            <p className="text-xs text-[var(--muted)] mt-0.5">
-              Daftar karyawan yang slip gajinya sudah dihitung dan tersimpan di database.
-            </p>
-          </div>
-          <span className="text-xs font-mono font-semibold text-[var(--muted)]">
-            {data.monthRecords.length} slip tersimpan
-          </span>
-        </div>
-
-        {data.monthRecords.length === 0 ? (
-          <div className="py-10 px-4 text-center text-xs text-[var(--muted)]">
-            Belum ada slip gaji yang tersimpan untuk periode {periodLabel}.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-medium">
-                  <th scope="col" className="px-4 py-3">Nama Pegawai</th>
-                  <th scope="col" className="px-4 py-3">Departemen & Jabatan</th>
-                  <th scope="col" className="px-4 py-3 text-right">Gaji Pokok</th>
-                  <th scope="col" className="px-4 py-3 text-right">Pot. Absen</th>
-                  <th scope="col" className="px-4 py-3 text-right">Pinjaman</th>
-                  <th scope="col" className="px-4 py-3 text-right">Total Potongan</th>
-                  <th scope="col" className="px-4 py-3 text-right font-bold">Take Home Pay</th>
-                  <th scope="col" className="px-4 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border)]">
-                {data.monthRecords.map((rec) => (
-                  <tr key={rec.id} className="hover:bg-[var(--border)]/30 transition-colors">
-                    <td className="px-4 py-3 font-semibold text-[var(--foreground)]">
-                      {rec.employeeName}
-                      <div className="text-[11px] font-mono text-[var(--muted)] font-normal">
-                        NIK: {rec.employeeNo}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-[var(--muted)]">
-                      <div>{rec.departmentName}</div>
-                      {rec.jobTitle && <div className="text-[11px]">{rec.jobTitle}</div>}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono text-[var(--foreground)]">
-                      {formatRupiah(rec.baseSalary)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono text-rose-700 dark:text-rose-400">
-                      {formatRupiah(rec.deductionAbsent)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono text-rose-700 dark:text-rose-400">
-                      {formatRupiah(rec.deductionLoan)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-medium text-rose-700 dark:text-rose-400">
-                      {formatRupiah(rec.deductionTotal)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                      {formatRupiah(rec.netTotal)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
+              <div className="space-y-3">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="deduct-absent" className="font-semibold text-[var(--foreground)]">
+                      Pot. Absen (Rp):
+                    </label>
+                    {att.absentDays > 0 && (
+                      <span className="text-[10px] text-rose-600 dark:text-rose-400 font-medium">
+                        {att.absentDays} hari mangkir
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    id="deduct-absent"
+                    type="text"
+                    inputMode="numeric"
+                    value={formatThousand(deductionAbsent)}
+                    onChange={(e) => setDeductionAbsent(parseDigits(e.target.value))}
+                    placeholder="0"
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
+                  />
+                  {att.absentDays > 0 && baseSalary > 0 && att.workingDays > 0 && (
+                    <div className="mt-1">
                       <button
                         type="button"
-                        onClick={() => handlePeriodOrEmpChange(rec.employeeId, year, month)}
-                        className="px-2.5 py-1 text-xs font-semibold rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors"
+                        onClick={() => {
+                          const perDay = baseSalary / att.workingDays;
+                          const calculated = Math.round(perDay * att.absentDays);
+                          setDeductionAbsent(calculated);
+                        }}
+                        className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--brand)] hover:underline"
                       >
-                        Pilih & Edit
+                        <span>💡 Hitung proporsional: {formatRupiah(Math.round((baseSalary / att.workingDays) * att.absentDays))}</span>
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                    </div>
+                  )}
+                </div>
 
-      {/* Email Dispatch Modal */}
-      {emailModalOpen && selectedEmp && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-        >
-          <div className="w-full max-w-md p-5 bg-[var(--card-bg)] border border-[var(--border)] rounded-lg shadow-xl space-y-4 text-xs">
-            <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
-              <div>
-                <h3 className="text-sm font-bold text-[var(--foreground)]">
-                  Kirim Slip Gaji via Email
-                </h3>
-                <p className="text-[var(--muted)] mt-0.5">
-                  Periode {periodLabel} untuk {selectedEmp.name}
-                </p>
+                <div>
+                  <label htmlFor="deduct-loan" className="block font-semibold text-[var(--foreground)] mb-1">
+                    Pot. Pinjaman (Rp):
+                  </label>
+                  <input
+                    id="deduct-loan"
+                    type="text"
+                    inputMode="numeric"
+                    value={formatThousand(deductionLoan)}
+                    onChange={(e) => setDeductionLoan(parseDigits(e.target.value))}
+                    placeholder="0"
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="deduct-savings" className="block font-semibold text-[var(--foreground)] mb-1">
+                    Pot. Tabungan (Rp):
+                  </label>
+                  <input
+                    id="deduct-savings"
+                    type="text"
+                    inputMode="numeric"
+                    value={formatThousand(deductionSavings)}
+                    onChange={(e) => setDeductionSavings(parseDigits(e.target.value))}
+                    placeholder="0"
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
+                  />
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setEmailModalOpen(false)}
-                className="p-1 rounded text-[var(--muted)] hover:text-[var(--foreground)]"
-              >
-                ✕
-              </button>
-            </div>
+            </section>
+          </div>
 
-            <div className="space-y-3">
+          {/* Status Keuangan Karyawan & Catatan */}
+          <section
+            aria-label="Status Keuangan Karyawan dan Catatan"
+            className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-3 text-xs"
+          >
+            <h2 className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider border-b border-[var(--border)] pb-2">
+              Status Tunggakan, Tabungan & Catatan
+            </h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label htmlFor="email-input" className="block font-semibold text-[var(--foreground)] mb-1">
-                  Alamat Email Penerima:
+                <label htmlFor="remaining-loan" className="block font-semibold text-[var(--foreground)] mb-1">
+                  Sisa Tunggakan (Rp):
                 </label>
                 <input
-                  id="email-input"
-                  type="email"
-                  required
-                  value={emailTarget}
-                  onChange={(e) => setEmailTarget(e.target.value)}
-                  placeholder="Contoh: karyawan@jamesboogie.com"
-                  className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs outline-hidden focus:border-[var(--brand)]"
+                  id="remaining-loan"
+                  type="text"
+                  inputMode="numeric"
+                  value={formatThousand(remainingLoan)}
+                  onChange={(e) => setRemainingLoan(parseDigits(e.target.value))}
+                  placeholder="0"
+                  className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
                 />
+                <p className="text-[10px] text-[var(--muted)] mt-1">Sisa saldo pinjaman belum lunas</p>
               </div>
 
-              <div className="p-3 rounded bg-slate-50 dark:bg-slate-900/40 border border-[var(--border)] space-y-1 text-[11px] text-[var(--muted)]">
-                <div>
-                  Karyawan: <strong className="text-[var(--foreground)]">{selectedEmp.name}</strong>
-                </div>
-                <div>
-                  Total Gaji Bersih: <strong className="text-emerald-700 font-mono">{formatRupiah(netTotal)}</strong>
-                </div>
+              <div>
+                <label htmlFor="total-savings" className="block font-semibold text-[var(--foreground)] mb-1">
+                  Total Tabungan (Rp):
+                </label>
+                <input
+                  id="total-savings"
+                  type="text"
+                  inputMode="numeric"
+                  value={formatThousand(totalSavings)}
+                  onChange={(e) => setTotalSavings(parseDigits(e.target.value))}
+                  placeholder="0"
+                  className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
+                />
+                <p className="text-[10px] text-[var(--muted)] mt-1">Saldo tabungan terkumpul</p>
+              </div>
+
+              <div>
+                <label htmlFor="overtime-hours" className="block font-semibold text-[var(--foreground)] mb-1">
+                  Lembur Jam (Opsional):
+                </label>
+                <input
+                  id="overtime-hours"
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  value={overtimeHours || ""}
+                  onChange={(e) => setOvertimeHours(Number(e.target.value) || 0)}
+                  placeholder="0"
+                  className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
+                />
+                <p className="text-[10px] text-[var(--muted)] mt-1">Untuk rincian baris Lembur</p>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
-              <button
-                type="button"
-                onClick={() => setEmailModalOpen(false)}
-                disabled={emailLoading}
-                className="px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--foreground)] font-semibold hover:bg-[var(--border)]"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleSendEmail}
-                disabled={emailLoading || !emailTarget.trim()}
-                className="px-4 py-1.5 rounded-md bg-[var(--brand)] text-white font-semibold hover:opacity-90 disabled:opacity-50"
-              >
-                {emailLoading ? "Mengirim..." : "Kirim Email"}
-              </button>
+            <div className="pt-2">
+              <label htmlFor="payroll-notes" className="block font-semibold text-[var(--foreground)] mb-1">
+                Catatan Slip Gaji:
+              </label>
+              <input
+                id="payroll-notes"
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Contoh: Ditransfer via BCA, potongan kasbon ke-2..."
+                className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs focus:border-[var(--brand)] outline-hidden"
+              />
+            </div>
+          </section>
+
+          {/* Gaji Bersih Display Bar */}
+          <div className="p-4 rounded-md border border-emerald-300 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-semibold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider">
+                Total Gaji Bersih (Take Home Pay)
+              </div>
+              <div className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 font-mono">
+                {formatRupiah(netTotal)}
+              </div>
+            </div>
+            <div className="text-xs text-[var(--muted)] sm:text-right">
+              {formatRupiah(grossTotal)} - {formatRupiah(deductionTotal)}
             </div>
           </div>
         </div>
-      )}
+
+        {/* Right Section: Live WhatsApp Monospace Text Preview & Copy Box (5 Columns) */}
+        <div className="lg:col-span-5">
+          <div className="sticky top-6 p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+              <div className="flex items-center gap-1.5">
+                <span className="text-emerald-500 font-bold">💬</span>
+                <h3 className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider">
+                  Hasil Slip WhatsApp
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCopyWhatsApp}
+                disabled={!selectedEmp}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-all ${
+                  copied
+                    ? "bg-emerald-600 text-white"
+                    : "bg-[var(--brand)] hover:opacity-90 text-white"
+                }`}
+              >
+                {copied ? (
+                  <>
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Tersalin!</span>
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                    </svg>
+                    <span>Salin Teks</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <p className="text-[11px] text-[var(--muted)]">
+              Teks ini otomatis terupdate saat Anda mengubah form. Klik tombol di atas untuk langsung menyalin ke WhatsApp.
+            </p>
+
+            {/* Monospace Code Display */}
+            <div className="relative">
+              <pre className="p-3.5 rounded-md bg-slate-900 text-emerald-400 font-mono text-[11px] leading-relaxed whitespace-pre overflow-x-auto selection:bg-emerald-900 selection:text-white border border-slate-800">
+                {waTextPreview}
+              </pre>
+            </div>
+
+            {copied && (
+              <div className="p-2 rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-300 font-medium text-center animate-fade-in">
+                ✅ Berhasil disalin! Anda tinggal tekan <strong>Ctrl + V</strong> di chat WhatsApp karyawan.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

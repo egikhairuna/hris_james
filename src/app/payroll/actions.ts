@@ -21,6 +21,7 @@ export interface PayrollEmployeeOption {
   name: string;
   departmentName: string;
   jobTitle: string | null;
+  bankAccount: string | null;
 }
 
 export interface PayrollAttendanceSummary {
@@ -60,10 +61,14 @@ export interface PayrollRecordItem {
   deductionAbsent: number;
   deductionBpjs: number;
   deductionLoan: number;
+  deductionSavings: number;
   otherDeductions: number;
+  remainingLoan: number;
+  totalSavings: number;
   grossTotal: number;
   deductionTotal: number;
   netTotal: number;
+  whatsappSlipText: string | null;
   notes: string | null;
   createdAt: string;
 }
@@ -126,6 +131,7 @@ export async function getPayrollData(params?: {
       name: e.name,
       departmentName: e.department?.name || "JAMES BOOGIE",
       jobTitle: e.jobTitle,
+      bankAccount: e.bankAccount || null,
     }));
 
     if (employees.length === 0) {
@@ -270,10 +276,14 @@ export async function getPayrollData(params?: {
           deductionAbsent: existingRecord.deductionAbsent,
           deductionBpjs: existingRecord.deductionBpjs,
           deductionLoan: existingRecord.deductionLoan,
+          deductionSavings: existingRecord.deductionSavings,
           otherDeductions: existingRecord.otherDeductions,
+          remainingLoan: existingRecord.remainingLoan,
+          totalSavings: existingRecord.totalSavings,
           grossTotal: existingRecord.grossTotal,
           deductionTotal: existingRecord.deductionTotal,
           netTotal: existingRecord.netTotal,
+          whatsappSlipText: existingRecord.whatsappSlipText,
           notes: existingRecord.notes,
           createdAt: existingRecord.createdAt.toISOString(),
         }
@@ -304,10 +314,14 @@ export async function getPayrollData(params?: {
       deductionAbsent: r.deductionAbsent,
       deductionBpjs: r.deductionBpjs,
       deductionLoan: r.deductionLoan,
+      deductionSavings: r.deductionSavings,
       otherDeductions: r.otherDeductions,
+      remainingLoan: r.remainingLoan,
+      totalSavings: r.totalSavings,
       grossTotal: r.grossTotal,
       deductionTotal: r.deductionTotal,
       netTotal: r.netTotal,
+      whatsappSlipText: r.whatsappSlipText,
       notes: r.notes,
       createdAt: r.createdAt.toISOString(),
     }));
@@ -351,10 +365,14 @@ export interface SavePayrollInput {
   deductionAbsent: number;
   deductionBpjs: number;
   deductionLoan: number;
+  deductionSavings: number;
   otherDeductions: number;
+  remainingLoan: number;
+  totalSavings: number;
   grossTotal: number;
   deductionTotal: number;
   netTotal: number;
+  whatsappSlipText?: string;
   notes?: string;
 }
 
@@ -393,10 +411,14 @@ export async function savePayrollRecord(
         deductionAbsent: input.deductionAbsent,
         deductionBpjs: input.deductionBpjs,
         deductionLoan: input.deductionLoan,
+        deductionSavings: input.deductionSavings,
         otherDeductions: input.otherDeductions,
+        remainingLoan: input.remainingLoan,
+        totalSavings: input.totalSavings,
         grossTotal: input.grossTotal,
         deductionTotal: input.deductionTotal,
         netTotal: input.netTotal,
+        whatsappSlipText: input.whatsappSlipText?.trim() || null,
         notes: input.notes?.trim() || null,
       },
       update: {
@@ -416,10 +438,14 @@ export async function savePayrollRecord(
         deductionAbsent: input.deductionAbsent,
         deductionBpjs: input.deductionBpjs,
         deductionLoan: input.deductionLoan,
+        deductionSavings: input.deductionSavings,
         otherDeductions: input.otherDeductions,
+        remainingLoan: input.remainingLoan,
+        totalSavings: input.totalSavings,
         grossTotal: input.grossTotal,
         deductionTotal: input.deductionTotal,
         netTotal: input.netTotal,
+        whatsappSlipText: input.whatsappSlipText?.trim() || null,
         notes: input.notes?.trim() || null,
       },
     });

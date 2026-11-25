@@ -606,6 +606,7 @@ export function EmployeeList({
             photoUpdatedAt: editEmployee.photoUpdatedAt,
             name: editEmployee.name,
             jobTitle: editEmployee.jobTitle,
+            bankAccount: editEmployee.bankAccount,
             departmentId: editEmployee.departmentId,
             departmentName: editEmployee.departmentName,
             status: editEmployee.status,

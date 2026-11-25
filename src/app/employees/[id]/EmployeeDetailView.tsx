@@ -851,6 +851,7 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
             photoUpdatedAt: employee.photoUpdatedAt,
             name: employee.name,
             jobTitle: employee.jobTitle,
+            bankAccount: employee.bankAccount,
             departmentId: employee.departmentId || null,
             departmentName: employee.departmentName,
             status: employee.status,
