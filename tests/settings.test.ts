@@ -6,6 +6,8 @@ import {
   createDepartment,
   updateDepartment,
   deleteDepartment,
+  createHoliday,
+  deleteHoliday,
 } from "@/app/settings/actions";
 import { prisma } from "@/lib/db";
 
@@ -29,6 +31,12 @@ vi.mock("@/lib/db", () => ({
       findFirst: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      delete: vi.fn(),
+    },
+    holiday: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findUnique: vi.fn(),
+      create: vi.fn(),
       delete: vi.fn(),
     },
     auditLog: {
@@ -247,5 +255,39 @@ describe("Settings Module & User Management", () => {
     const dupRes = await createDepartment({ name: "Graphic Design" });
     expect(dupRes.success).toBe(false);
     expect(dupRes.error).toContain("sudah ada");
+  });
+
+  it("creates and manages national holidays", async () => {
+    vi.mocked(prisma.holiday.create).mockResolvedValueOnce({
+      id: "hol_1",
+      date: new Date("2026-12-25T00:00:00.000Z"),
+      name: "Hari Raya Natal",
+      isNational: true,
+      createdAt: new Date(),
+    });
+
+    const res = await createHoliday({ dateStr: "2026-12-25", name: "Hari Raya Natal" });
+    expect(res.success).toBe(true);
+    expect(res.holiday?.name).toBe("Hari Raya Natal");
+    expect(res.holiday?.dateStr).toBe("2026-12-25");
+
+    vi.mocked(prisma.holiday.findUnique).mockResolvedValueOnce({
+      id: "hol_1",
+      date: new Date("2026-12-25T00:00:00.000Z"),
+      name: "Hari Raya Natal",
+      isNational: true,
+      createdAt: new Date(),
+    });
+
+    vi.mocked(prisma.holiday.delete).mockResolvedValueOnce({
+      id: "hol_1",
+      date: new Date("2026-12-25T00:00:00.000Z"),
+      name: "Hari Raya Natal",
+      isNational: true,
+      createdAt: new Date(),
+    });
+
+    const delRes = await deleteHoliday("hol_1");
+    expect(delRes.success).toBe(true);
   });
 });

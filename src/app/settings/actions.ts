@@ -40,11 +40,19 @@ export interface AuditItem {
   occurredAt: string;
 }
 
+export interface HolidayItem {
+  id: string;
+  dateStr: string;
+  name: string;
+  isNational: boolean;
+}
+
 export async function getSettingsData(): Promise<{
   settings: SystemSettingsState;
   users: UserItem[];
   departments: DepartmentItem[];
   auditLogs: AuditItem[];
+  holidays: HolidayItem[];
   error: string | null;
 }> {
   await requireRole(UserRole.ADMIN);
@@ -57,7 +65,7 @@ export async function getSettingsData(): Promise<{
   };
 
   try {
-    const [settingsRows, usersRaw, logsRaw, departmentsRaw] = await Promise.all([
+    const [settingsRows, usersRaw, logsRaw, departmentsRaw, holidaysRaw] = await Promise.all([
       prisma.setting.findMany(),
       prisma.user.findMany({
         select: {
@@ -88,6 +96,9 @@ export async function getSettingsData(): Promise<{
             select: { employees: true },
           },
         },
+      }),
+      prisma.holiday.findMany({
+        orderBy: { date: "asc" },
       }),
     ]);
 
@@ -129,7 +140,14 @@ export async function getSettingsData(): Promise<{
       occurredAt: l.occurredAt.toISOString(),
     }));
 
-    return { settings, users, departments, auditLogs, error: null };
+    const holidays: HolidayItem[] = (holidaysRaw || []).map((h: any) => ({
+      id: h.id,
+      dateStr: h.date.toISOString().slice(0, 10),
+      name: h.name,
+      isNational: h.isNational,
+    }));
+
+    return { settings, users, departments, auditLogs, holidays, error: null };
   } catch (err: unknown) {
     logger.error({ err }, "Failed to fetch settings data from database");
     return {
@@ -137,6 +155,7 @@ export async function getSettingsData(): Promise<{
       users: [],
       departments: [],
       auditLogs: [],
+      holidays: [],
       error: "Koneksi ke database gagal atau belum diinisialisasi. Menampilkan pengaturan default sistem.",
     };
   }
@@ -474,6 +493,89 @@ export async function deleteDepartment(id: string): Promise<{ success: boolean; 
     return { success: true };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Gagal menghapus departemen.";
+    return { success: false, error: msg };
+  }
+}
+
+export async function createHoliday(input: {
+  dateStr: string;
+  name: string;
+}): Promise<{ success: boolean; holiday?: HolidayItem; error?: string }> {
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+    const name = input.name.trim();
+    if (!name || name.length < 2) {
+      return { success: false, error: "Nama hari libur wajib diisi (minimal 2 karakter)." };
+    }
+    const dObj = new Date(`${input.dateStr}T00:00:00.000Z`);
+    if (isNaN(dObj.getTime())) {
+      return { success: false, error: "Format tanggal tidak valid." };
+    }
+
+    const created = await prisma.holiday.create({
+      data: {
+        date: dObj,
+        name,
+        isNational: true,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "CREATE_HOLIDAY",
+        entityType: "Holiday",
+        entityId: created.id,
+        details: { date: input.dateStr, name },
+      },
+    });
+
+    revalidatePath("/settings");
+    revalidatePath("/reports");
+    revalidatePath("/payroll");
+
+    return {
+      success: true,
+      holiday: {
+        id: created.id,
+        dateStr: created.date.toISOString().slice(0, 10),
+        name: created.name,
+        isNational: created.isNational,
+      },
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Gagal menambahkan hari libur.";
+    return { success: false, error: msg };
+  }
+}
+
+export async function deleteHoliday(id: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+    const existing = await prisma.holiday.findUnique({ where: { id } });
+    if (!existing) {
+      return { success: false, error: "Hari libur tidak ditemukan." };
+    }
+
+    await prisma.holiday.delete({ where: { id } });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "DELETE_HOLIDAY",
+        entityType: "Holiday",
+        entityId: id,
+        details: { name: existing.name, date: existing.date.toISOString().slice(0, 10) },
+      },
+    });
+
+    revalidatePath("/settings");
+    revalidatePath("/reports");
+    revalidatePath("/payroll");
+
+    return { success: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Gagal menghapus hari libur.";
     return { success: false, error: msg };
   }
 }

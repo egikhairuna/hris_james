@@ -14,6 +14,7 @@ async function SettingsContent() {
       initialUsers={data.users}
       initialDepartments={data.departments}
       initialAuditLogs={data.auditLogs}
+      initialHolidays={data.holidays}
       initialError={data.error}
     />
   );

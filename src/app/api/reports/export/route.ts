@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { fetchReportDataset } from "@/server/reports/data";
 import { buildExcelJsWorkbook } from "@/server/reports/exceljs-generator";
 import { buildSheetJsBiff8Buffer } from "@/server/reports/sheetjs-generator";
+import { buildHorizontalMonthlyReportWorkbook } from "@/server/reports/horizontal-sheet-generator";
 import { getCurrentSession } from "@/lib/auth-guard";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { UserRole } from "@prisma/client";
@@ -86,12 +87,23 @@ export async function GET(req: NextRequest) {
       employeeIds,
     });
 
-    const filename = `Laporan-Absensi_${startDate}_${endDate}.${format}`;
+    const layout = searchParams.get("layout");
+    const singleSheet = searchParams.get("singleSheet") === "true";
+    const isHorizontal = layout === "horizontal" || singleSheet;
+
+    const filename = isHorizontal
+      ? `Rekap-Presensi-Bulanan_${startDate}_${endDate}.xlsx`
+      : `Laporan-Absensi_${startDate}_${endDate}.${format}`;
 
     let fileBuffer: Buffer | Uint8Array;
     let contentType: string;
 
-    if (format === "xls") {
+    if (isHorizontal) {
+      const wb = await buildHorizontalMonthlyReportWorkbook(dataset);
+      const raw = await wb.xlsx.writeBuffer();
+      fileBuffer = Buffer.from(raw);
+      contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    } else if (format === "xls") {
       fileBuffer = buildSheetJsBiff8Buffer(dataset, includedSheets);
       contentType = "application/vnd.ms-excel";
     } else {

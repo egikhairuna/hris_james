@@ -7,11 +7,14 @@ import {
   type UserItem,
   type DepartmentItem,
   type AuditItem,
+  type HolidayItem,
   updateSystemSettings,
   createUserAccount,
   createDepartment,
   updateDepartment,
   deleteDepartment,
+  createHoliday,
+  deleteHoliday,
 } from "./actions";
 
 interface SettingsViewProps {
@@ -19,23 +22,32 @@ interface SettingsViewProps {
   initialUsers: UserItem[];
   initialDepartments?: DepartmentItem[];
   initialAuditLogs: AuditItem[];
+  initialHolidays?: HolidayItem[];
   initialError?: string | null;
 }
 
-type TabType = "general" | "users" | "departments";
+type TabType = "general" | "users" | "departments" | "holidays";
 
 export function SettingsView({
   initialSettings,
   initialUsers,
   initialDepartments = [],
   initialAuditLogs,
+  initialHolidays = [],
   initialError,
 }: SettingsViewProps) {
   const [activeTab, setActiveTab] = useState<TabType>("general");
   const [settings, setSettings] = useState<SystemSettingsState>(initialSettings);
   const [users, setUsers] = useState<UserItem[]>(initialUsers);
   const [departments, setDepartments] = useState<DepartmentItem[]>(initialDepartments);
+  const [holidays, setHolidays] = useState<HolidayItem[]>(initialHolidays);
   const [isPending, startTransition] = useTransition();
+
+  // Holiday modal state
+  const [holidayModalOpen, setHolidayModalOpen] = useState(false);
+  const [holidayDate, setHolidayDate] = useState("");
+  const [holidayName, setHolidayName] = useState("");
+  const [holidayMessage, setHolidayMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Status banners
   const [generalMessage, setGeneralMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -130,6 +142,47 @@ export function SettingsView({
         setGeneralMessage({ type: "success", text: `Departemen "${dept.name}" berhasil dihapus.` });
       } else {
         setGeneralMessage({ type: "error", text: res.error || "Gagal menghapus departemen" });
+      }
+    });
+  };
+
+  const handleOpenCreateHoliday = () => {
+    setHolidayDate("");
+    setHolidayName("");
+    setHolidayMessage(null);
+    setHolidayModalOpen(true);
+  };
+
+  const handleSaveHoliday = (e: React.FormEvent) => {
+    e.preventDefault();
+    setHolidayMessage(null);
+
+    startTransition(async () => {
+      const res = await createHoliday({
+        dateStr: holidayDate,
+        name: holidayName,
+      });
+
+      if (res.success && res.holiday) {
+        setHolidays((prev) => [...prev, res.holiday!].sort((a, b) => a.dateStr.localeCompare(b.dateStr)));
+        setHolidayModalOpen(false);
+        setGeneralMessage({ type: "success", text: `Hari libur "${res.holiday.name}" berhasil ditambahkan.` });
+      } else {
+        setHolidayMessage({ type: "error", text: res.error || "Gagal menambahkan hari libur" });
+      }
+    });
+  };
+
+  const handleDeleteHoliday = (holiday: HolidayItem) => {
+    if (!confirm(`Hapus hari libur "${holiday.name}" (${holiday.dateStr})?`)) return;
+
+    startTransition(async () => {
+      const res = await deleteHoliday(holiday.id);
+      if (res.success) {
+        setHolidays((prev) => prev.filter((h) => h.id !== holiday.id));
+        setGeneralMessage({ type: "success", text: `Hari libur "${holiday.name}" berhasil dihapus.` });
+      } else {
+        setGeneralMessage({ type: "error", text: res.error || "Gagal menghapus hari libur" });
       }
     });
   };
@@ -235,6 +288,17 @@ export function SettingsView({
           }`}
         >
           Departemen
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("holidays")}
+          className={`px-4 py-2 text-sm font-medium rounded-t-md transition-colors ${
+            activeTab === "holidays"
+              ? "border-b-2 border-[var(--brand)] text-[var(--foreground)] font-semibold bg-[var(--card-bg)]"
+              : "text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)]/50"
+          }`}
+        >
+          Hari Libur (Tanggal Merah)
         </button>
       </div>
 
@@ -452,6 +516,72 @@ export function SettingsView({
                             month: "short",
                             day: "2-digit",
                           })}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === "holidays" && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)]">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--foreground)]">
+                Hari Libur Nasional & Tanggal Merah
+              </h2>
+              <p className="text-xs text-[var(--muted)] mt-0.5">
+                Tanggal merah di hari kerja (Senin s/d Jumat) otomatis mengurangi kuota hari kerja bulanan menjadi 4 hari di minggu tersebut.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleOpenCreateHoliday}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-[var(--brand)] text-white hover:opacity-90 transition-opacity shrink-0"
+            >
+              + Tambah Tanggal Merah
+            </button>
+          </div>
+
+          <div className="border border-[var(--border)] rounded-md bg-[var(--card-bg)] overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-semibold">
+                    <th className="px-4 py-3">Tanggal</th>
+                    <th className="px-4 py-3">Nama Hari Libur</th>
+                    <th className="px-4 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {holidays.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="px-4 py-8 text-center text-xs text-[var(--muted)]">
+                        Belum ada tanggal merah yang didaftarkan.
+                      </td>
+                    </tr>
+                  ) : (
+                    holidays.map((h) => (
+                      <tr key={h.id} className="hover:bg-[var(--background)]/50 transition-colors">
+                        <td className="px-4 py-3 font-mono font-medium text-[var(--foreground)]">
+                          {h.dateStr}
+                        </td>
+                        <td className="px-4 py-3 text-[var(--foreground)] font-medium">
+                          {h.name}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleDeleteHoliday(h)}
+                            className="px-2.5 py-1 text-xs font-medium rounded border border-rose-300 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-40"
+                          >
+                            Hapus
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -758,6 +888,101 @@ export function SettingsView({
                   className="px-4 py-1.5 bg-[var(--brand)] text-white text-xs font-semibold rounded-md shadow-xs hover:bg-[var(--brand-hover)] transition-colors disabled:opacity-50"
                 >
                   {isPending ? "Menyimpan..." : editingDept ? "Perbarui" : "Simpan Departemen"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {holidayModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="holiday-modal-title"
+        >
+          <div className="w-full max-w-md bg-[var(--card-bg)] border border-[var(--border)] rounded-md shadow-lg p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
+              <h3 id="holiday-modal-title" className="text-base font-semibold text-[var(--foreground)]">
+                Tambah Tanggal Merah / Libur Nasional
+              </h3>
+              <button
+                type="button"
+                onClick={() => setHolidayModalOpen(false)}
+                className="text-[var(--muted)] hover:text-[var(--foreground)]"
+                aria-label="Tutup modal"
+              >
+                ✕
+              </button>
+            </div>
+
+            {holidayMessage && (
+              <div
+                role="alert"
+                className={`p-3 text-xs rounded-md border ${
+                  holidayMessage.type === "success"
+                    ? "bg-[var(--status-emerald-bg)] border-[var(--status-emerald)] text-[var(--status-emerald)]"
+                    : "bg-[var(--status-rose-bg)] border-[var(--status-rose)] text-[var(--status-rose)]"
+                }`}
+              >
+                {holidayMessage.text}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveHoliday} className="space-y-4">
+              <div className="space-y-1">
+                <label
+                  htmlFor="holiday-date"
+                  className="block text-xs font-semibold text-[var(--foreground)]"
+                >
+                  Tanggal Libur <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="holiday-date"
+                  type="date"
+                  required
+                  value={holidayDate}
+                  onChange={(e) => setHolidayDate(e.target.value)}
+                  className="w-full text-sm px-3 py-2 border border-[var(--border)] rounded-md bg-[var(--background)] text-[var(--foreground)] font-mono focus:outline-none focus:ring-1 focus:ring-[var(--brand)]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="holiday-name"
+                  className="block text-xs font-semibold text-[var(--foreground)]"
+                >
+                  Keterangan / Nama Hari Libur <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="holiday-name"
+                  type="text"
+                  required
+                  placeholder="Misal: Hari Kemerdekaan RI"
+                  value={holidayName}
+                  onChange={(e) => setHolidayName(e.target.value)}
+                  className="w-full text-sm px-3 py-2 border border-[var(--border)] rounded-md bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)]"
+                />
+                <p className="text-[11px] text-[var(--muted)]">
+                  Jika hari libur jatuh di hari kerja (Senin s/d Jumat), kewajiban kerja bulan tersebut otomatis berkurang 1 hari.
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-[var(--border)] flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHolidayModalOpen(false)}
+                  className="px-3 py-1.5 text-xs font-medium border border-[var(--border)] rounded-md hover:bg-[var(--background)] text-[var(--foreground)]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-4 py-1.5 bg-[var(--brand)] text-white text-xs font-semibold rounded-md shadow-xs hover:bg-[var(--brand-hover)] transition-colors disabled:opacity-50"
+                >
+                  {isPending ? "Menyimpan..." : "Simpan Tanggal Merah"}
                 </button>
               </div>
             </form>

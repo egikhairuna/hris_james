@@ -82,7 +82,7 @@ export function ReportsView({ initialData }: ReportsViewProps) {
     }
   };
 
-  const getDownloadUrl = () => {
+  const getDownloadUrl = (layoutMode: "horizontal" | "multi" = "horizontal") => {
     const activeSheets = Object.entries(sheets)
       .filter(([_, active]) => active)
       .map(([k]) => k)
@@ -92,8 +92,9 @@ export function ReportsView({ initialData }: ReportsViewProps) {
       startDate,
       endDate,
       departmentId,
-      format,
+      format: layoutMode === "horizontal" ? "xlsx" : format,
       sheets: activeSheets,
+      layout: layoutMode,
     });
 
     return `/api/reports/export?${params.toString()}`;
@@ -291,16 +292,27 @@ export function ReportsView({ initialData }: ReportsViewProps) {
           </button>
 
           {canExport ? (
-            <a
-              href={getDownloadUrl()}
-              download
-              className="min-h-[44px] px-5 py-2.5 text-xs font-semibold rounded-md bg-[var(--brand)] text-white hover:opacity-90 inline-flex items-center justify-center gap-2 transition-opacity focus-visible:outline-2"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              <span>Unduh Laporan Excel ({format.toUpperCase()})</span>
-            </a>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={getDownloadUrl("horizontal")}
+                download
+                className="min-h-[44px] px-5 py-2.5 text-xs font-semibold rounded-md bg-[var(--brand)] text-white hover:opacity-90 inline-flex items-center justify-center gap-2 transition-opacity focus-visible:outline-2"
+                title="Ekspor rekapitulasi presensi satu sheet layout horizontal sesuai format standar"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Unduh Rekap Bulanan (1 Sheet Sesuai Format)</span>
+              </a>
+              <a
+                href={getDownloadUrl("multi")}
+                download
+                className="min-h-[44px] px-4 py-2.5 text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] hover:bg-[var(--border)] inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-2"
+                title="Ekspor laporan lengkap 5 lembar"
+              >
+                <span>Unduh Multi-Lembar ({format.toUpperCase()})</span>
+              </a>
+            </div>
           ) : (
             <div className="text-xs text-[var(--muted)] flex items-center gap-1.5 p-2 bg-[var(--card-bg)] border border-[var(--border)] rounded">
               <span>Pengunduhan laporan dibatasi untuk Administrator dan HR.</span>
