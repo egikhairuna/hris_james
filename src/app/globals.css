@@ -64,8 +64,29 @@ select,
 label[for],
 input[type="checkbox"],
 input[type="radio"],
+input[type="date"],
 [role="button"] {
   cursor: pointer;
+}
+
+/* Date input calendar indicator styling for light/dark mode */
+input[type="date"] {
+  color-scheme: light;
+}
+.dark input[type="date"] {
+  color-scheme: dark;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  filter: invert(0.8);
+  opacity: 0.9;
+  transition: opacity 0.2s;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+.dark input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
 }
 
 button:disabled,
