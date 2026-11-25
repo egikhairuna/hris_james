@@ -30,38 +30,22 @@ export function PayrollView({ initialData }: PayrollViewProps) {
   const [year, setYear] = useState<number>(initialData.year);
   const [month, setMonth] = useState<number>(initialData.month);
 
-  // Komponen Pendapatan
-  const [baseSalary, setBaseSalary] = useState<number>(
-    initialData.savedRecord?.baseSalary || 0
-  );
-  const [overtimePay, setOvertimePay] = useState<number>(
-    initialData.savedRecord?.overtimePay || 0
-  );
+  // Komponen Pendapatan (selalu mulai dari nol / kosong)
+  const [baseSalary, setBaseSalary] = useState<number>(0);
+  const [overtimePay, setOvertimePay] = useState<number>(0);
 
   // Komponen Potongan
-  const [deductionAbsent, setDeductionAbsent] = useState<number>(
-    initialData.savedRecord?.deductionAbsent || 0
-  );
-  const [deductionLoan, setDeductionLoan] = useState<number>(
-    initialData.savedRecord?.deductionLoan || 0
-  );
-  const [deductionSavings, setDeductionSavings] = useState<number>(
-    initialData.savedRecord?.deductionSavings || 0
-  );
+  const [deductionAbsent, setDeductionAbsent] = useState<number>(0);
+  const [deductionLoan, setDeductionLoan] = useState<number>(0);
+  const [deductionSavings, setDeductionSavings] = useState<number>(0);
 
   // Status Keuangan Tambahan
-  const [remainingLoan, setRemainingLoan] = useState<number>(
-    initialData.savedRecord?.remainingLoan || 0
-  );
-  const [totalSavings, setTotalSavings] = useState<number>(
-    initialData.savedRecord?.totalSavings || 0
-  );
+  const [remainingLoan, setRemainingLoan] = useState<number>(0);
+  const [totalSavings, setTotalSavings] = useState<number>(0);
 
   // Lembur Jam & Catatan
-  const [overtimeHours, setOvertimeHours] = useState<number>(
-    initialData.savedRecord?.overtimeHours || 0
-  );
-  const [notes, setNotes] = useState<string>(initialData.savedRecord?.notes || "");
+  const [overtimeHours, setOvertimeHours] = useState<number>(0);
+  const [notes, setNotes] = useState<string>("");
 
   // Feedback State
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
@@ -186,12 +170,25 @@ export function PayrollView({ initialData }: PayrollViewProps) {
     ].join("\n");
   };
 
+  const resetForm = () => {
+    setBaseSalary(0);
+    setOvertimePay(0);
+    setDeductionAbsent(0);
+    setDeductionLoan(0);
+    setDeductionSavings(0);
+    setRemainingLoan(0);
+    setTotalSavings(0);
+    setOvertimeHours(0);
+    setNotes("");
+  };
+
   const handlePeriodOrEmpChange = (newEmpId: string, newYear: number, newMonth: number) => {
     setSelectedEmpId(newEmpId);
     setYear(newYear);
     setMonth(newMonth);
     setFeedback(null);
     setCopied(false);
+    resetForm();
 
     router.push(`/payroll?employeeId=${newEmpId}&year=${newYear}&month=${newMonth}`);
 
@@ -202,29 +199,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
         month: newMonth,
       });
       setData(refreshed);
-
-      if (refreshed.savedRecord) {
-        setBaseSalary(refreshed.savedRecord.baseSalary);
-        setOvertimePay(refreshed.savedRecord.overtimePay);
-        setDeductionAbsent(refreshed.savedRecord.deductionAbsent);
-        setDeductionLoan(refreshed.savedRecord.deductionLoan);
-        setDeductionSavings(refreshed.savedRecord.deductionSavings);
-        setRemainingLoan(refreshed.savedRecord.remainingLoan);
-        setTotalSavings(refreshed.savedRecord.totalSavings);
-        setOvertimeHours(refreshed.savedRecord.overtimeHours);
-        setNotes(refreshed.savedRecord.notes || "");
-      } else {
-        // Reset inputs
-        setBaseSalary(0);
-        setOvertimePay(0);
-        setDeductionAbsent(0);
-        setDeductionLoan(0);
-        setDeductionSavings(0);
-        setRemainingLoan(0);
-        setTotalSavings(0);
-        setOvertimeHours(0);
-        setNotes("");
-      }
+      resetForm();
     });
   };
 
@@ -299,6 +274,8 @@ export function PayrollView({ initialData }: PayrollViewProps) {
       setTimeout(() => setCopied(false), 3000);
       // Auto-save to database in background
       await handleSavePayroll(false);
+      // Reset form and slip to zero / blank so HR can input next record from scratch
+      resetForm();
     } catch {
       // Fallback copy using textarea
       const el = document.createElement("textarea");
@@ -310,6 +287,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
       setCopied(true);
       setTimeout(() => setCopied(false), 3000);
       await handleSavePayroll(false);
+      resetForm();
     }
   };
 
@@ -772,7 +750,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                     </svg>
-                    <span>Tersalin & Tersimpan!</span>
+                    <span>Copied</span>
                   </>
                 ) : (
                   <>
@@ -786,7 +764,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
             </div>
 
             <p className="text-[11px] text-[var(--muted)]">
-              Teks ini terkunci dan tidak dapat diseleksi manual. Klik tombol <strong>Salin Teks</strong> untuk menyalin ke WhatsApp sekaligus otomatis menyimpan data ke database VPS.
+              Klik tombol <strong>Salin Teks</strong> untuk menyalin ke WhatsApp.
             </p>
 
             {/* Monospace Code Display (Strictly unselectable) */}
@@ -803,7 +781,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                 onCopy={(e) => e.preventDefault()}
                 onCut={(e) => e.preventDefault()}
                 onContextMenu={(e) => e.preventDefault()}
-                title="Teks terkunci. Gunakan tombol Salin Teks di atas."
+                title="Salin Teks di atas."
               >
                 {waTextPreview}
               </pre>
@@ -814,7 +792,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                 <svg className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                 </svg>
-                <span>Format slip berhasil disalin & otomatis tersimpan ke database!</span>
+                <span>Format slip berhasil disalin</span>
               </div>
             )}
           </div>
