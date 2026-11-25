@@ -22,7 +22,7 @@ interface SettingsViewProps {
   initialError?: string | null;
 }
 
-type TabType = "general" | "users" | "departments" | "audit";
+type TabType = "general" | "users" | "departments";
 
 export function SettingsView({
   initialSettings,
@@ -235,17 +235,6 @@ export function SettingsView({
           }`}
         >
           Departemen
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("audit")}
-          className={`px-4 py-2 text-sm font-medium rounded-t-md transition-colors ${
-            activeTab === "audit"
-              ? "border-b-2 border-[var(--brand)] text-[var(--foreground)] font-semibold bg-[var(--card-bg)]"
-              : "text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--card-bg)]/50"
-          }`}
-        >
-          {id.settings.tabs.audit}
         </button>
       </div>
 
@@ -546,75 +535,6 @@ export function SettingsView({
                           >
                             Hapus
                           </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === "audit" && (
-        <div className="space-y-4">
-          <div className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)]">
-            <h2 className="text-base font-semibold text-[var(--foreground)]">
-              {id.settings.audit.title}
-            </h2>
-            <p className="text-xs text-[var(--muted)] mt-0.5">
-              {id.settings.audit.subtitle}
-            </p>
-          </div>
-
-          <div className="border border-[var(--border)] rounded-md bg-[var(--card-bg)] overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--muted)] font-semibold">
-                    <th className="px-4 py-3">{id.settings.audit.timestamp}</th>
-                    <th className="px-4 py-3">{id.settings.audit.action}</th>
-                    <th className="px-4 py-3">{id.settings.audit.entity}</th>
-                    <th className="px-4 py-3">{id.settings.audit.user}</th>
-                    <th className="px-4 py-3">{id.settings.audit.details}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {initialAuditLogs.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-8 text-center text-xs text-[var(--muted)]">
-                        {id.settings.audit.empty}
-                      </td>
-                    </tr>
-                  ) : (
-                    initialAuditLogs.map((log) => (
-                      <tr key={log.id} className="hover:bg-[var(--background)]/50 transition-colors">
-                        <td className="px-4 py-3 text-[var(--muted)] tabular-numbers whitespace-nowrap">
-                          {new Date(log.occurredAt).toLocaleString("id-ID", {
-                            timeZone: "Asia/Jakarta",
-                            year: "numeric",
-                            month: "2-digit",
-                            day: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            second: "2-digit",
-                          })}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
-                            {log.action}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-[var(--muted)]">
-                          {log.entityType}
-                          {log.entityId && ` (${log.entityId})`}
-                        </td>
-                        <td className="px-4 py-3 font-medium text-[var(--foreground)]">
-                          {log.userName || log.userEmail || id.settings.audit.systemActor}
-                        </td>
-                        <td className="px-4 py-3 text-[var(--muted)] font-mono text-[11px] max-w-xs truncate" title={log.details || ""}>
-                          {log.details || "-"}
                         </td>
                       </tr>
                     ))
