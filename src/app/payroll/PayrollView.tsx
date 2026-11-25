@@ -137,7 +137,8 @@ export function PayrollView({ initialData }: PayrollViewProps) {
     if (!selectedEmp) return "";
     const mStr = shortMonthNames[month - 1] || "Okt";
     const line1 = `${mStr} ${year}`;
-    const line2 = `${selectedEmp.employeeNo || selectedEmp.pin} - ${selectedEmp.name} - ${selectedEmp.bankAccount || "-"}`;
+    const bankPart = selectedEmp.bankAccount?.trim() ? ` - ${selectedEmp.bankAccount.trim()}` : "";
+    const line2 = `${selectedEmp.employeeNo || selectedEmp.pin} - ${selectedEmp.name}${bankPart}`;
 
     const lineGaji = `Gaji           : ${formatWaVal(baseSalary)}`;
     const lineLembur = `Lembur         : ${formatWaVal(overtimePay)}`;
@@ -317,50 +318,13 @@ export function PayrollView({ initialData }: PayrollViewProps) {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
-        <div>
-          <h1 className="text-xl font-bold text-[var(--foreground)] tracking-tight">
-            Penggajian & Slip Gaji (Payroll)
-          </h1>
-          <p className="text-xs text-[var(--muted)] mt-0.5">
-            Format teks siap salin untuk WhatsApp dan tersimpan aman di database VPS.
-          </p>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleCopyWhatsApp}
-            disabled={!selectedEmp}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-md transition-all shadow-xs focus-visible:outline-2 ${
-              copied
-                ? "bg-emerald-600 text-white ring-2 ring-emerald-400"
-                : "bg-emerald-600 hover:bg-emerald-700 text-white"
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              {copied ? (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-              ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
-              )}
-            </svg>
-            <span>{copied ? "Tersalin ke WhatsApp!" : "Salin Format WhatsApp"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSavePayroll(true)}
-            disabled={!selectedEmp || saveLoading || isPending}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors focus-visible:outline-2 disabled:opacity-50"
-          >
-            <svg className="w-4 h-4 text-[var(--brand)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
-            </svg>
-            <span>{saveLoading ? "Menyimpan..." : "Simpan ke Database (VPS)"}</span>
-          </button>
-        </div>
+      <div className="pb-4 border-b border-[var(--border)]">
+        <h1 className="text-xl font-bold text-[var(--foreground)] tracking-tight">
+          Penggajian & Slip Gaji (Payroll)
+        </h1>
+        <p className="text-xs text-[var(--muted)] mt-0.5">
+          Format teks siap salin untuk WhatsApp dan tersimpan otomatis ke database VPS saat disalin.
+        </p>
       </div>
 
       {feedback && (
@@ -788,17 +752,16 @@ export function PayrollView({ initialData }: PayrollViewProps) {
           <div className="sticky top-6 p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] shadow-sm space-y-3">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
               <div className="flex items-center gap-1.5">
-                <span className="text-emerald-500 font-bold">💬</span>
                 <h3 className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider">
-                  Hasil Slip WhatsApp
+                  Payroll Details
                 </h3>
               </div>
 
               <button
                 type="button"
                 onClick={handleCopyWhatsApp}
-                disabled={!selectedEmp}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-all ${
+                disabled={!selectedEmp || saveLoading || isPending}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-all focus-visible:outline-2 ${
                   copied
                     ? "bg-emerald-600 text-white"
                     : "bg-[var(--brand)] hover:opacity-90 text-white"
@@ -809,33 +772,49 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                     </svg>
-                    <span>Tersalin!</span>
+                    <span>Tersalin & Tersimpan!</span>
                   </>
                 ) : (
                   <>
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
                     </svg>
-                    <span>Salin Teks</span>
+                    <span>{saveLoading ? "Menyimpan..." : "Salin Teks"}</span>
                   </>
                 )}
               </button>
             </div>
 
             <p className="text-[11px] text-[var(--muted)]">
-              Teks ini otomatis terupdate saat Anda mengubah form. Klik tombol di atas untuk langsung menyalin ke WhatsApp.
+              Teks ini terkunci dan tidak dapat diseleksi manual. Klik tombol <strong>Salin Teks</strong> untuk menyalin ke WhatsApp sekaligus otomatis menyimpan data ke database VPS.
             </p>
 
-            {/* Monospace Code Display */}
+            {/* Monospace Code Display (Strictly unselectable) */}
             <div className="relative">
-              <pre className="p-3.5 rounded-md bg-slate-900 text-emerald-400 font-mono text-[11px] leading-relaxed whitespace-pre overflow-x-auto selection:bg-emerald-900 selection:text-white border border-slate-800">
+              <pre
+                className="p-3.5 rounded-md bg-slate-900 text-emerald-400 font-mono text-[11px] leading-relaxed whitespace-pre overflow-x-auto border border-slate-800 select-none cursor-default"
+                style={{
+                  userSelect: "none",
+                  WebkitUserSelect: "none",
+                  MozUserSelect: "none",
+                  msUserSelect: "none",
+                }}
+                onMouseDown={(e) => e.preventDefault()}
+                onCopy={(e) => e.preventDefault()}
+                onCut={(e) => e.preventDefault()}
+                onContextMenu={(e) => e.preventDefault()}
+                title="Teks terkunci. Gunakan tombol Salin Teks di atas."
+              >
                 {waTextPreview}
               </pre>
             </div>
 
             {copied && (
-              <div className="p-2 rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-300 font-medium text-center animate-fade-in">
-                ✅ Berhasil disalin! Anda tinggal tekan <strong>Ctrl + V</strong> di chat WhatsApp karyawan.
+              <div className="p-2.5 rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-300 font-medium text-center animate-fade-in flex items-center justify-center gap-1.5">
+                <svg className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                </svg>
+                <span>Format slip berhasil disalin & otomatis tersimpan ke database!</span>
               </div>
             )}
           </div>
