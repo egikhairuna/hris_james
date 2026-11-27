@@ -34,13 +34,13 @@ async function LoginContent({ searchParams }: LoginPageProps) {
 
 function LoginSkeleton() {
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--background)]">
-      <div className="w-full max-w-md p-8 rounded-xl border border-[var(--border)] bg-[var(--card-bg)] shadow-sm animate-pulse">
-        <div className="h-8 bg-zinc-700/30 rounded w-1/2 mb-4" />
-        <div className="h-4 bg-zinc-700/20 rounded w-3/4 mb-8" />
-        <div className="h-10 bg-zinc-700/20 rounded mb-4" />
-        <div className="h-10 bg-zinc-700/20 rounded mb-6" />
-        <div className="h-10 bg-zinc-700/40 rounded" />
+    <div className="min-h-screen flex items-center justify-center p-4 bg-[#16325B]">
+      <div className="w-full max-w-sm p-8 rounded-xl border border-white/15 bg-[#0E203B] shadow-2xl animate-pulse">
+        <div className="h-10 bg-white/10 rounded w-3/4 mx-auto mb-4" />
+        <div className="h-4 bg-white/10 rounded w-1/2 mx-auto mb-8" />
+        <div className="h-10 bg-white/10 rounded mb-4" />
+        <div className="h-10 bg-white/10 rounded mb-6" />
+        <div className="h-10 bg-sky-400/40 rounded" />
       </div>
     </div>
   );
