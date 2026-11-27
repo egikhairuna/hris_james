@@ -383,6 +383,7 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
               }`}
               role="status"
               aria-live="polite"
+              title="Koneksi stream browser ke server web aktif"
             >
               <span
                 className={`w-2 h-2 rounded-full ${
@@ -398,7 +399,7 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
               />
               <span>
                 {connectionStatus === "live"
-                  ? "Terhubung (Real-time)"
+                  ? "Sinkronisasi Layar Aktif"
                   : connectionStatus === "reconnecting"
                   ? "Menghubungkan ulang..."
                   : connectionStatus === "historical"
@@ -538,18 +539,28 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
                       className={`inline-flex items-center gap-1.5 font-medium ${
                         dev.isOnline
                           ? "text-emerald-700 dark:text-emerald-400"
-                          : "text-slate-500 dark:text-slate-400"
+                          : "text-slate-400"
                       }`}
                     >
                       <span
                         className={`w-2 h-2 rounded-full ${
-                          dev.isOnline ? "bg-emerald-500" : "bg-slate-400"
+                          dev.isOnline ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
                         }`}
                         aria-hidden="true"
                       />
                       <span>
                         {dev.name} ({dev.sn})
                       </span>
+                    </span>
+
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                        dev.isOnline
+                          ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
+                          : "bg-rose-500/15 border-rose-500/30 text-rose-400"
+                      }`}
+                    >
+                      {dev.isOnline ? "Mesin Terhubung" : "Mesin Mati / Terputus"}
                     </span>
 
                     {dev.hasClockDrift && (

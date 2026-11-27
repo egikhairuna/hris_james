@@ -76,10 +76,10 @@ export function Header({ onMenuToggle }: HeaderProps) {
       <div className="flex items-center gap-3">
         <div
           className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300"
-          title="Koneksi SSE Real-time"
+          title="Koneksi stream browser ke server web aktif"
         >
           <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
-          <span>Real-time Aktif</span>
+          <span>Server Web Aktif</span>
         </div>
 
         <div className="flex items-center gap-2 pl-2 border-l border-[var(--border)]">
