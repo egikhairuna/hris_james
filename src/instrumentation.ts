@@ -16,5 +16,18 @@ export async function register() {
       }
       console.error("Uncaught Exception:", err);
     });
+
+    process.on("unhandledRejection", (reason: unknown) => {
+      const error = reason as { code?: string; message?: string; name?: string };
+      if (
+        error?.code === "ECONNRESET" ||
+        error?.message === "aborted" ||
+        error?.name === "AbortError"
+      ) {
+        // Benign client socket termination
+        return;
+      }
+      console.error("Unhandled Rejection:", reason);
+    });
   }
 }
