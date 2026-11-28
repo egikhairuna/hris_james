@@ -18,70 +18,78 @@ export async function GET(req: NextRequest) {
   const lastEventId =
     req.headers.get("last-event-id") || req.nextUrl.searchParams.get("lastEventId");
 
-  const responseStream = new TransformStream();
-  const writer = responseStream.writable.getWriter();
-  const encoder = new TextEncoder();
-
   let isClosed = false;
+  let pingInterval: NodeJS.Timeout | null = null;
+  let unsubscribe: (() => void) | null = null;
 
-  const sendEvent = async (event: LiveEvent) => {
-    if (isClosed) return;
-    try {
-      const payload = `id: ${event.id}\nevent: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`;
-      await writer.write(encoder.encode(payload));
-    } catch {
+  const stream = new ReadableStream({
+    async start(controller) {
+      const encoder = new TextEncoder();
+
+      const sendEvent = (event: LiveEvent) => {
+        if (isClosed || req.signal.aborted) return;
+        try {
+          const payload = `id: ${event.id}\nevent: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`;
+          controller.enqueue(encoder.encode(payload));
+        } catch {
+          isClosed = true;
+        }
+      };
+
+      const sendComment = (comment: string) => {
+        if (isClosed || req.signal.aborted) return;
+        try {
+          controller.enqueue(encoder.encode(`: ${comment}\n\n`));
+        } catch {
+          isClosed = true;
+        }
+      };
+
+      // Replay buffered events if Last-Event-ID was supplied
+      if (lastEventId) {
+        const replayEvents = getBufferedEventsSince(lastEventId);
+        for (const evt of replayEvents) {
+          sendEvent(evt);
+        }
+      }
+
+      // Initial connection acknowledgement
+      sendEvent({
+        id: `conn_${Date.now()}`,
+        type: "PING",
+        data: { connected: true, serverTime: new Date().toISOString() },
+        timestamp: new Date().toISOString(),
+      });
+
+      // Subscribe to live events
+      unsubscribe = subscribeLiveEvents((event) => {
+        sendEvent(event);
+      });
+
+      // Keep-alive ping interval (20 seconds)
+      pingInterval = setInterval(() => {
+        if (isClosed || req.signal.aborted) {
+          if (pingInterval) clearInterval(pingInterval);
+          return;
+        }
+        sendComment("ping");
+      }, 20000);
+    },
+    cancel() {
       isClosed = true;
-    }
-  };
-
-  const sendComment = async (comment: string) => {
-    if (isClosed) return;
-    try {
-      await writer.write(encoder.encode(`: ${comment}\n\n`));
-    } catch {
-      isClosed = true;
-    }
-  };
-
-  // Replay buffered events if Last-Event-ID was supplied
-  if (lastEventId) {
-    const replayEvents = getBufferedEventsSince(lastEventId);
-    for (const evt of replayEvents) {
-      await sendEvent(evt);
-    }
-  }
-
-  // Initial connection acknowledgement
-  await sendEvent({
-    id: `conn_${Date.now()}`,
-    type: "PING",
-    data: { connected: true, serverTime: new Date().toISOString() },
-    timestamp: new Date().toISOString(),
+      if (pingInterval) clearInterval(pingInterval);
+      if (unsubscribe) unsubscribe();
+    },
   });
 
-  // Subscribe to live events
-  const unsubscribe = subscribeLiveEvents(async (event) => {
-    await sendEvent(event);
-  });
-
-  // Keep-alive ping interval (20 seconds)
-  const pingInterval = setInterval(async () => {
-    if (isClosed) {
-      clearInterval(pingInterval);
-      return;
-    }
-    await sendComment("ping");
-  }, 20000);
-
-  // Clean up on disconnect
+  // Clean up on client disconnect
   req.signal.addEventListener("abort", () => {
     isClosed = true;
-    clearInterval(pingInterval);
-    unsubscribe();
-    writer.close().catch(() => {});
+    if (pingInterval) clearInterval(pingInterval);
+    if (unsubscribe) unsubscribe();
   });
 
-  return new Response(responseStream.readable, {
+  return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
