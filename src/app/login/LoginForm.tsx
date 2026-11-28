@@ -72,7 +72,7 @@ export function LoginForm({ callbackUrl = "/", setupSuccess = false }: LoginForm
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-[#16325B]">
       <div className="w-full max-w-sm bg-[#0E203B]/95 backdrop-blur-md border border-white/15 rounded-xl shadow-2xl p-6 sm:p-8">
-        <div className="mb-6 flex flex-col items-center text-center">
+        <div className="mb-6 flex flex-col">
           <div className="flex items-center justify-center gap-2.5 mb-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -83,10 +83,7 @@ export function LoginForm({ callbackUrl = "/", setupSuccess = false }: LoginForm
             <div className="flex flex-col text-left">
               <div className="flex items-center gap-1.5">
                 <span className="font-bold text-lg text-white tracking-wide leading-none">
-                  HRIS
-                </span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full border border-white/30 text-white/90 font-mono font-medium leading-tight">
-                  v1.0.0
+                  James Boogie HRIS
                 </span>
               </div>
               <span className="text-[11px] text-blue-200/80 leading-tight mt-0.5 tracking-tight whitespace-nowrap">
@@ -95,10 +92,10 @@ export function LoginForm({ callbackUrl = "/", setupSuccess = false }: LoginForm
             </div>
           </div>
           <h1 className="text-base font-semibold text-white tracking-tight mt-2">
-            Masuk ke Sistem
+            Login
           </h1>
           <p className="text-xs text-blue-200/70 mt-0.5">
-            Gunakan akun administrator atau staf untuk melanjutkan.
+            Fill Username or Email to Continue
           </p>
         </div>
 
@@ -126,7 +123,7 @@ export function LoginForm({ callbackUrl = "/", setupSuccess = false }: LoginForm
               htmlFor="login-email"
               className="block text-xs font-medium text-blue-100 mb-1"
             >
-              Alamat Email
+              E-mail or Username
             </label>
             <input
               id="login-email"
@@ -135,7 +132,7 @@ export function LoginForm({ callbackUrl = "/", setupSuccess = false }: LoginForm
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@perusahaan.co.id"
+              placeholder="Enter your username or email"
               className="w-full px-3 py-2 text-sm bg-[#162A48] border border-white/15 rounded-md text-white placeholder-blue-200/40 focus:outline-none focus:ring-2 focus:ring-sky-400"
             />
           </div>
@@ -145,7 +142,7 @@ export function LoginForm({ callbackUrl = "/", setupSuccess = false }: LoginForm
               htmlFor="login-password"
               className="block text-xs font-medium text-blue-100 mb-1"
             >
-              Kata Sandi
+              Password
             </label>
             <input
               id="login-password"
@@ -154,7 +151,8 @@ export function LoginForm({ callbackUrl = "/", setupSuccess = false }: LoginForm
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-[#162A48] border border-white/15 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-sky-400"
+              placeholder="Enter your password"
+              className="w-full px-3 py-2 text-sm bg-[#162A48] border border-white/15 rounded-md text-white placeholder-blue-200/40 focus:outline-none focus:ring-2 focus:ring-sky-400"
             />
           </div>
 
@@ -163,7 +161,7 @@ export function LoginForm({ callbackUrl = "/", setupSuccess = false }: LoginForm
             disabled={isPending}
             className="w-full mt-2 py-2.5 px-4 bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#0A192F] text-sm font-bold rounded-md transition-colors shadow-md disabled:opacity-50 cursor-pointer"
           >
-            {isPending ? "Memeriksa kredensial..." : "Masuk"}
+            {isPending ? "Checking Credentials..." : "LOGIN"}
           </button>
         </form>
       </div>
