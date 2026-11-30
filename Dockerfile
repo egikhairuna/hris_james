@@ -24,12 +24,13 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 RUN npm run build
 
-# Stage 2b: One-shot Prisma migrator image (used by compose `migrate` service)
+# Stage 2b: One-shot Prisma migrator & admin CLI image (used by compose `migrate` service)
 FROM base AS migrator
 WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
+COPY --from=builder /app/node_modules ./node_modules
 COPY package.json prisma.config.ts ./
 COPY prisma ./prisma
+COPY scripts/create-admin.ts ./scripts/create-admin.ts
 CMD ["npx", "prisma", "migrate", "deploy"]
 
 # Stage 3: Production runner (minimal, non-root)

@@ -1,12 +1,16 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** P4 (Production Hardening: Code Quality Gates, CI, and Dependabot)
-* **Status:** COMPLETED (Gate delivery-gate-P4.md PASS; awaiting user "continue" for P5)
+* **Milestone:** P5 (Production Hardening: Go-Live Verification)
+* **Status:** COMPLETED (Gate delivery-gate-P5.md PASS; All Production Hardening Milestones P0 - P5 Complete, Ready for GitHub Push & VPS Deploy)
 
 ---
 
 ## Done Items
+0. **Milestone P5 Execution (Production Hardening: Go-Live Verification):**
+   - **Live Docker Stack Verification:** Executed full isolated production stack (`postgres`, `migrate`, `app`, `backup`) verifying fresh DB migrations, `HEALTHCHECK` healthy status, zero public host ports (`5432`/`3000`), `create-admin` CLI inside `migrate` container, minimal `/api/health`, full security headers + HSTS, ADMS handshake & ATTLOG (`200 OK` without redirect), direct `/api/auth/sign-in/email` lockout (`401 x5 -> 429`), and AES-256-CBC encrypted backup + restore drill (`RESTORE DRILL PASS`).
+   - **Caught & Fixed in P5:** Added `scripts/create-admin.ts` and generated Prisma client to `Dockerfile` `migrator` stage so `docker compose run --rm migrate sh -c "npm run create-admin"` works out of the box on VPS.
+   - **Deliverables:** `docs/go-live-checklist.md` and `docs/delivery-gate-P5.md` PASS.
 0. **Milestone P4 Execution (Production Hardening: Code Quality Gates, CI, and Dependabot):**
    - **ESLint Cleanliness:** Reduced ESLint errors from 81 to 0 with real TypeScript types and React 19 hook patterns (zero `eslint-disable`).
    - **CI & Dependabot:** Added `.github/workflows/ci.yml` (Postgres 16 service container, migrate, lint, tsc, full test suite, build, informational audit) and `.github/dependabot.yml`.
