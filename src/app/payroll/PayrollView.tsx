@@ -143,7 +143,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
     const lineSakit = `Sakit            : ${att.sickDays > 0 ? String(att.sickDays) : "-"}`;
     const lineLemburJam = `Lembur           : ${overtimeHours > 0 ? `${overtimeHours} jam` : "-"}`;
     const lineAbsen = `Absen            : ${att.absentDays > 0 ? String(att.absentDays) : "-"}`;
-    const lineKurangJam = `Kurang Jam/Telat : ${att.totalLateMin > 0 ? `${att.totalLateMin} mnt` : "-"}`;
+    const lineKurangJam = `Kurang Jam/Telat : ${att.lateDays > 0 ? `${att.lateDays} hari` : "-"}`;
 
     const lineCatatan = `Catatan          : ${notes.trim() || "-"}`;
 
@@ -491,10 +491,10 @@ export function PayrollView({ initialData }: PayrollViewProps) {
             </div>
             <div>
               <div className="text-2xl font-bold font-mono text-amber-700 dark:text-amber-400">
-                {att.totalLateMin}
-                <span className="text-xs font-sans font-medium text-[var(--muted)] ml-1">Mnt</span>
+                {att.lateDays}
+                <span className="text-xs font-sans font-medium text-[var(--muted)] ml-1">Hari</span>
               </div>
-              <div className="text-[11px] text-[var(--muted)] mt-1">Total terlambat</div>
+              <div className="text-[11px] text-[var(--muted)] mt-1">Total hari terlambat</div>
             </div>
           </div>
         </div>
