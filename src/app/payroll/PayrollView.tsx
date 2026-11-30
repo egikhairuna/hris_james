@@ -48,6 +48,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
   const [notes, setNotes] = useState<string>("");
 
   // Override Kehadiran Manual (misal untuk dinas luar / lapangan)
+  const [enableAttendanceOverride, setEnableAttendanceOverride] = useState<boolean>(false);
   const [overridePresentDays, setOverridePresentDays] = useState<number | null>(null);
   const [overrideSickDays, setOverrideSickDays] = useState<number | null>(null);
   const [overridePermissionDays, setOverridePermissionDays] = useState<number | null>(null);
@@ -121,15 +122,16 @@ export function PayrollView({ initialData }: PayrollViewProps) {
   const selectedEmp = data.selectedEmployee;
   const att = data.attendanceSummary;
 
-  const effectivePresentDays = overridePresentDays ?? att.presentDays;
-  const effectiveSickDays = overrideSickDays ?? att.sickDays;
-  const effectivePermissionDays = overridePermissionDays ?? att.permissionDays;
-  const effectiveAbsentDays = overrideAbsentDays ?? att.absentDays;
+  const effectivePresentDays = enableAttendanceOverride ? (overridePresentDays ?? att.presentDays) : att.presentDays;
+  const effectiveSickDays = enableAttendanceOverride ? (overrideSickDays ?? att.sickDays) : att.sickDays;
+  const effectivePermissionDays = enableAttendanceOverride ? (overridePermissionDays ?? att.permissionDays) : att.permissionDays;
+  const effectiveAbsentDays = enableAttendanceOverride ? (overrideAbsentDays ?? att.absentDays) : att.absentDays;
   const hasAttendanceOverride =
-    overridePresentDays !== null ||
-    overrideSickDays !== null ||
-    overridePermissionDays !== null ||
-    overrideAbsentDays !== null;
+    enableAttendanceOverride &&
+    (overridePresentDays !== null ||
+      overrideSickDays !== null ||
+      overridePermissionDays !== null ||
+      overrideAbsentDays !== null);
 
   const formatWaVal = (val: number): string => {
     if (!val || val <= 0) return "-".padStart(10);
@@ -199,6 +201,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
     setTotalSavings(0);
     setOvertimeHours(0);
     setNotes("");
+    setEnableAttendanceOverride(false);
     setOverridePresentDays(null);
     setOverrideSickDays(null);
     setOverridePermissionDays(null);
@@ -696,125 +699,151 @@ export function PayrollView({ initialData }: PayrollViewProps) {
             aria-label="Override Kehadiran Manual"
             className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-3 text-xs"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
-              <div className="flex items-center gap-2">
-                <h2 className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider">
+            <div className={`flex flex-wrap items-center justify-between gap-2 ${enableAttendanceOverride ? "border-b border-[var(--border)] pb-2.5" : ""}`}>
+              <label
+                htmlFor="toggle-attendance-override"
+                className="inline-flex items-center gap-2.5 cursor-pointer select-none"
+              >
+                <input
+                  id="toggle-attendance-override"
+                  type="checkbox"
+                  checked={enableAttendanceOverride}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setEnableAttendanceOverride(checked);
+                    if (!checked) {
+                      setOverridePresentDays(null);
+                      setOverrideSickDays(null);
+                      setOverridePermissionDays(null);
+                      setOverrideAbsentDays(null);
+                    }
+                  }}
+                  className="w-4 h-4 rounded border-[var(--border)] text-[var(--brand)] focus:ring-[var(--brand)]"
+                />
+                <span className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider">
                   Override Kehadiran Manual (Dinas / Lapangan)
-                </h2>
+                </span>
                 {hasAttendanceOverride && (
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                     Override Aktif
                   </span>
                 )}
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOverridePresentDays(workingDaysCount);
-                    setOverrideSickDays(0);
-                    setOverridePermissionDays(0);
-                    setOverrideAbsentDays(0);
-                    setDeductionAbsent(0);
-                  }}
-                  className="px-2.5 py-1 rounded text-[11px] font-semibold border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950 transition-colors"
-                >
-                  Hadir Penuh ({workingDaysCount} Hari)
-                </button>
-                {hasAttendanceOverride && (
+              </label>
+
+              {enableAttendanceOverride && (
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
-                      setOverridePresentDays(null);
-                      setOverrideSickDays(null);
-                      setOverridePermissionDays(null);
-                      setOverrideAbsentDays(null);
+                      setOverridePresentDays(workingDaysCount);
+                      setOverrideSickDays(0);
+                      setOverridePermissionDays(0);
+                      setOverrideAbsentDays(0);
+                      setDeductionAbsent(0);
                     }}
-                    className="px-2.5 py-1 rounded text-[11px] font-semibold border border-[var(--border)] text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--border)]/40 transition-colors"
+                    className="px-2.5 py-1 rounded text-[11px] font-semibold border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950 transition-colors"
                   >
-                    Reset Otomatis
+                    Hadir Penuh ({workingDaysCount} Hari)
                   </button>
-                )}
-              </div>
+                  {hasAttendanceOverride && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOverridePresentDays(null);
+                        setOverrideSickDays(null);
+                        setOverridePermissionDays(null);
+                        setOverrideAbsentDays(null);
+                      }}
+                      className="px-2.5 py-1 rounded text-[11px] font-semibold border border-[var(--border)] text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--border)]/40 transition-colors"
+                    >
+                      Reset Otomatis
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label htmlFor="override-present" className="block font-semibold text-emerald-700 dark:text-emerald-400 mb-1">
-                  Hadir (Hari) :
-                </label>
-                <input
-                  id="override-present"
-                  type="number"
-                  min={0}
-                  max={31}
-                  value={effectivePresentDays}
-                  onChange={(e) => {
-                    const val = e.target.value === "" ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0);
-                    setOverridePresentDays(val);
-                  }}
-                  className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-                />
-              </div>
+            {enableAttendanceOverride && (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label htmlFor="override-present" className="block font-semibold text-emerald-700 dark:text-emerald-400 mb-1">
+                      Hadir (Hari) :
+                    </label>
+                    <input
+                      id="override-present"
+                      type="number"
+                      min={0}
+                      max={31}
+                      value={effectivePresentDays}
+                      onChange={(e) => {
+                        const val = e.target.value === "" ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0);
+                        setOverridePresentDays(val);
+                      }}
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
+                    />
+                  </div>
 
-              <div>
-                <label htmlFor="override-sick" className="block font-semibold text-purple-700 dark:text-purple-400 mb-1">
-                  Sakit (Hari) :
-                </label>
-                <input
-                  id="override-sick"
-                  type="number"
-                  min={0}
-                  max={31}
-                  value={effectiveSickDays}
-                  onChange={(e) => {
-                    const val = e.target.value === "" ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0);
-                    setOverrideSickDays(val);
-                  }}
-                  className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-                />
-              </div>
+                  <div>
+                    <label htmlFor="override-sick" className="block font-semibold text-purple-700 dark:text-purple-400 mb-1">
+                      Sakit (Hari) :
+                    </label>
+                    <input
+                      id="override-sick"
+                      type="number"
+                      min={0}
+                      max={31}
+                      value={effectiveSickDays}
+                      onChange={(e) => {
+                        const val = e.target.value === "" ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0);
+                        setOverrideSickDays(val);
+                      }}
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
+                    />
+                  </div>
 
-              <div>
-                <label htmlFor="override-permission" className="block font-semibold text-sky-700 dark:text-sky-400 mb-1">
-                  Izin (Hari) :
-                </label>
-                <input
-                  id="override-permission"
-                  type="number"
-                  min={0}
-                  max={31}
-                  value={effectivePermissionDays}
-                  onChange={(e) => {
-                    const val = e.target.value === "" ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0);
-                    setOverridePermissionDays(val);
-                  }}
-                  className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-                />
-              </div>
+                  <div>
+                    <label htmlFor="override-permission" className="block font-semibold text-sky-700 dark:text-sky-400 mb-1">
+                      Izin (Hari) :
+                    </label>
+                    <input
+                      id="override-permission"
+                      type="number"
+                      min={0}
+                      max={31}
+                      value={effectivePermissionDays}
+                      onChange={(e) => {
+                        const val = e.target.value === "" ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0);
+                        setOverridePermissionDays(val);
+                      }}
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
+                    />
+                  </div>
 
-              <div>
-                <label htmlFor="override-absent" className="block font-semibold text-rose-700 dark:text-rose-400 mb-1">
-                  Absen (Hari) :
-                </label>
-                <input
-                  id="override-absent"
-                  type="number"
-                  min={0}
-                  max={31}
-                  value={effectiveAbsentDays}
-                  onChange={(e) => {
-                    const val = e.target.value === "" ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0);
-                    setOverrideAbsentDays(val);
-                  }}
-                  className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
-                />
-              </div>
-            </div>
+                  <div>
+                    <label htmlFor="override-absent" className="block font-semibold text-rose-700 dark:text-rose-400 mb-1">
+                      Absen (Hari) :
+                    </label>
+                    <input
+                      id="override-absent"
+                      type="number"
+                      min={0}
+                      max={31}
+                      value={effectiveAbsentDays}
+                      onChange={(e) => {
+                        const val = e.target.value === "" ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0);
+                        setOverrideAbsentDays(val);
+                      }}
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
+                    />
+                  </div>
+                </div>
 
-            <p className="text-[10px] text-[var(--muted)]">
-              Ubah angka di atas jika karyawan sedang dinas luar / lapangan agar slip gaji dan potongan absen langsung menyesuaikan.
-            </p>
+                <p className="text-[10px] text-[var(--muted)]">
+                  Ubah angka di atas jika karyawan sedang dinas luar / lapangan agar slip gaji dan potongan absen langsung menyesuaikan.
+                </p>
+              </>
+            )}
           </section>
 
           {/* Status Keuangan Karyawan & Catatan */}
