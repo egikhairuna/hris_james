@@ -1,15 +1,18 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
+import { requirePageSession } from "@/lib/auth-guard";
 import { getDailyStatisticsData } from "./actions";
 import { StatisticsView, StatisticsSkeleton } from "./StatisticsView";
 
-// Page rendered with Next.js 16 Partial Prerendering (PPR)
-// Governing Rule: R-02 (no em dashes)
+export const dynamic = "force-dynamic";
 
 interface StatisticsPageProps {
   searchParams: Promise<{ date?: string }>;
 }
 
 async function StatisticsContent({ searchParams }: StatisticsPageProps) {
+  await connection();
+  await requirePageSession();
   const resolvedParams = await searchParams;
   const data = await getDailyStatisticsData(resolvedParams?.date);
   return <StatisticsView initialData={data} />;

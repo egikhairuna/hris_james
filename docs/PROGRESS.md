@@ -1,12 +1,17 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** F6 (Reports & Exports: Excel 100% Fidelity, Preview, Print CSS)
-* **Status:** COMPLETED (Gate delivery-gate-F6.md PASS; Fix Pack Milestones F0 - F6 Fully Completed)
+* **Milestone:** P0 (Production Hardening: The Build Must Pass)
+* **Status:** COMPLETED (Gate delivery-gate-P0.md PASS; awaiting user "continue" for P1)
 
 ---
 
 ## Done Items
+0. **Milestone P0 Execution (Production Hardening: Build and Dynamic Auth Guards):**
+   - **Dynamic Bailout Preservation:** Added `unstable_rethrow(err)` in `src/lib/auth-guard.ts` (`getCurrentSession`) and `src/app/setup/page.tsx` so Next.js internal dynamic-usage and redirect signals are never swallowed.
+   - **Explicit Dynamic Protected Routes:** Added `export const dynamic = "force-dynamic"`, `await connection()`, and `await requirePageSession()` across all 11 protected pages (`/`, `/attendance`, `/devices`, `/employees`, `/employees/[id]`, `/employees/pending`, `/payroll`, `/reports`, `/schedules`, `/settings`, `/statistics`), plus `force-dynamic` on `/login` and `/setup`.
+   - **Real Build Evidence:** `npm run build` (`next build --webpack`) exited 0 across all 22 routes (21 dynamic + `/_not-found`); `docker build -t absensi-p0-verify .` exited 0; `tests/auth-guard.test.ts` and `tests/antislop.test.ts` passed 9/9.
+   - **Gate Doc:** Documented in `docs/delivery-gate-P0.md`. Updated stale "Cache Components enabled" lines in older gate docs.
 1. **Milestone F6 Execution (Fix Pack: Reports & Exports, Excel 100% Fidelity, Preview, Print CSS):**
    - **On-Screen Sheet Preview & Pagination:** Default view set to Daily Attendance ("lapLogAbsen"). Renders HTML table matching Sheet 3 Excel layout with day numbers, day abbreviations, and multi-line formatted timestamps (`d.allPunches.join("\n")`). Built-in pagination controls (10, 20, 50, all) keep large datasets responsive.
    - **Excel Export Fidelity (100% Match):** Generates all 11 sheets in both XLSX and legacy BIFF8 XLS (4 fixed sheets plus 7 employee timesheet card sheets). Automated golden export test validates exact cell-by-cell equivalence against `golden_reference.json` across normal work, real work, late counts, late minutes, early leave counts, early leave minutes, present days, and absent days for all 20 employees.

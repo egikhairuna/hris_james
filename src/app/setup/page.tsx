@@ -3,9 +3,11 @@
 
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { SetupForm } from "./SetupForm";
+
+export const dynamic = "force-dynamic";
 
 async function SetupContent() {
   await connection();
@@ -14,7 +16,8 @@ async function SetupContent() {
     if (userCount > 0) {
       redirect("/login");
     }
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     // If DB is unreachable, allow rendering setup form to report error on submit
   }
 

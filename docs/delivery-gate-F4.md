@@ -54,7 +54,7 @@ Duration    3.40s
 ```text
 ▲ Next.js 16.4.6 (webpack)
 ✓ Running next.config.ts took 48ms
-- Cache Components enabled
+- Cache Components disabled (superseded in P0; previously enabled at F4 time)
 - Partial Prefetching enabled
 ✓ Compiled successfully in 7.9s
   Running TypeScript ...

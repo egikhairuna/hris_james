@@ -2,7 +2,7 @@
 // Governing Rule: R-02 (no em dashes)
 
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { UserRole } from "@prisma/client";
 
@@ -50,7 +50,8 @@ export async function getCurrentSession(): Promise<AuthenticatedSession | null> 
         token: sessionData.session.token,
       },
     };
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return null;
   }
 }

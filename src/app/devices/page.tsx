@@ -1,9 +1,13 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
+import { requirePageSession } from "@/lib/auth-guard";
 import { id } from "@/lib/i18n/id";
 import { getDevicesData, getRawRequests, getIngestErrors } from "./actions";
 import { DeviceList } from "./DeviceList";
 import { RawRequestViewer } from "./RawRequestViewer";
 import { IngestErrorViewer } from "./IngestErrorViewer";
+
+export const dynamic = "force-dynamic";
 
 function DevicesLoadingSkeleton() {
   return (
@@ -16,6 +20,8 @@ function DevicesLoadingSkeleton() {
 }
 
 async function DevicesContent() {
+  await connection();
+  await requirePageSession();
   const [
     { devices, pendingCount, error: devicesError },
     { rawRequests, error: rawError },

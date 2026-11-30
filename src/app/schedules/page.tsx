@@ -1,8 +1,12 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
+import { requirePageSession } from "@/lib/auth-guard";
 import { id } from "@/lib/i18n/id";
 import { getSchedulesData } from "./actions";
 import { ShiftManager } from "./ShiftManager";
 import { ScheduleGrid } from "./ScheduleGrid";
+
+export const dynamic = "force-dynamic";
 
 function SchedulesLoadingSkeleton() {
   return (
@@ -15,6 +19,8 @@ function SchedulesLoadingSkeleton() {
 }
 
 async function SchedulesContent() {
+  await connection();
+  await requirePageSession();
   const { shifts, employees, assignments, holidays, year, month, daysInMonth, error } =
     await getSchedulesData(2026, 9);
 

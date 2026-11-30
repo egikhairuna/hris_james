@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { requirePageSession } from "@/lib/auth-guard";
 import { getEmployeesData } from "./actions";
 import { EmployeeList, EmployeeListSkeleton } from "./EmployeeList";
 
-// Page rendered with Next.js 16 Partial Prerendering (PPR)
-// Governing Rule: R-02 (no em dashes)
+export const dynamic = "force-dynamic";
 
 interface EmployeesPageProps {
   searchParams: Promise<{
@@ -21,6 +21,7 @@ interface EmployeesPageProps {
 
 async function EmployeesContent({ searchParams }: EmployeesPageProps) {
   await connection();
+  await requirePageSession();
   const resolvedParams = await searchParams;
   const q = resolvedParams?.q || resolvedParams?.search || "";
   const dept = resolvedParams?.dept || resolvedParams?.departmentId || "ALL";

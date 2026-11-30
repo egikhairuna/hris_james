@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { requirePageSession } from "@/lib/auth-guard";
 import { getPayrollData } from "./actions";
 import { PayrollView, PayrollSkeleton } from "./PayrollView";
 import { getCurrentWibMonth } from "@/lib/employee-utils";
 
-// Page rendered with Next.js 16 Partial Prerendering (PPR)
-// Governing Rule: R-02 (no em dashes)
+export const dynamic = "force-dynamic";
 
 interface PayrollPageProps {
   searchParams: Promise<{
@@ -17,6 +17,7 @@ interface PayrollPageProps {
 
 async function PayrollContent({ searchParams }: PayrollPageProps) {
   await connection();
+  await requirePageSession();
   const resolved = await searchParams;
 
   const currentWib = getCurrentWibMonth();

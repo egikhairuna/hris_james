@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { LoginForm } from "./LoginForm";
 
+export const dynamic = "force-dynamic";
+
 interface LoginPageProps {
   searchParams: Promise<{
     callbackUrl?: string;

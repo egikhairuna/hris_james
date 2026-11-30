@@ -1,7 +1,11 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
+import { requirePageSession } from "@/lib/auth-guard";
 import { id } from "@/lib/i18n/id";
 import { getPendingEmployeesData } from "./actions";
 import { PendingList } from "./PendingList";
+
+export const dynamic = "force-dynamic";
 
 function PendingLoadingSkeleton() {
   return (
@@ -13,6 +17,8 @@ function PendingLoadingSkeleton() {
 }
 
 async function PendingContent() {
+  await connection();
+  await requirePageSession();
   const { pendingEmployees, ignoredEmployees, departments, activeEmployees, error } =
     await getPendingEmployeesData();
 

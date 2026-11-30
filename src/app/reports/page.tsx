@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
+import { requirePageSession } from "@/lib/auth-guard";
 import { getReportsData } from "./actions";
 import { ReportsView, ReportsSkeleton } from "./ReportsView";
 
-// Page rendered with Next.js 16 Partial Prerendering (PPR)
-// Governing Rule: R-02 (no em dashes)
+export const dynamic = "force-dynamic";
 
 interface ReportsPageProps {
   searchParams: Promise<{
@@ -14,6 +15,8 @@ interface ReportsPageProps {
 }
 
 async function ReportsContent({ searchParams }: ReportsPageProps) {
+  await connection();
+  await requirePageSession();
   const resolved = await searchParams;
   const initialData = await getReportsData({
     startDate: resolved?.startDate,

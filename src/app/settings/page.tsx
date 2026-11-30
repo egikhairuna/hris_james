@@ -1,11 +1,15 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { requirePageSession } from "@/lib/auth-guard";
 import { getSettingsData } from "./actions";
 import { SettingsView } from "./SettingsView";
 import { SettingsSkeleton } from "./SettingsSkeleton";
 
+export const dynamic = "force-dynamic";
+
 async function SettingsContent() {
   await connection();
+  await requirePageSession();
   const data = await getSettingsData();
 
   return (

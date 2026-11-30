@@ -1,15 +1,18 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
+import { requirePageSession } from "@/lib/auth-guard";
 import { getLiveBoardData } from "./actions/live";
 import { LiveBoard, LiveBoardSkeleton } from "./LiveBoard";
 
-// Page rendered with Next.js 16 Partial Prerendering (PPR)
-// Governing Rule: R-02 (no em dashes)
+export const dynamic = "force-dynamic";
 
 interface HomePageProps {
   searchParams: Promise<{ d?: string }>;
 }
 
 async function LiveBoardContainer({ searchParams }: HomePageProps) {
+  await connection();
+  await requirePageSession();
   const resolvedParams = await searchParams;
   const data = await getLiveBoardData(resolvedParams?.d);
   return <LiveBoard initialData={data} />;
