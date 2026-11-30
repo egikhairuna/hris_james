@@ -145,7 +145,7 @@ export async function getPayrollData(params?: {
     const startDate = new Date(Date.UTC(effectiveYear, effectiveMonth - 1, 1));
     const endDate = new Date(Date.UTC(effectiveYear, effectiveMonth - 1, daysInMonth, 23, 59, 59, 999));
 
-    const [attendanceDays, adjustments, existingRecord, allMonthRecords] = await Promise.all([
+    const [attendanceDays, adjustments, holidays, existingRecord, allMonthRecords] = await Promise.all([
       prisma.attendanceDay.findMany({
         where: {
           employeeId: selectedEmp.id,
@@ -155,6 +155,11 @@ export async function getPayrollData(params?: {
       prisma.adjustment.findMany({
         where: {
           employeeId: selectedEmp.id,
+          date: { gte: startDate, lte: endDate },
+        },
+      }),
+      prisma.holiday.findMany({
+        where: {
           date: { gte: startDate, lte: endDate },
         },
       }),
@@ -184,6 +189,15 @@ export async function getPayrollData(params?: {
     const attMap = new Map(
       attendanceDays.map((ad) => [ad.date.toISOString().slice(0, 10), ad])
     );
+    const holidayDateSet = new Set(
+      holidays.map((h) => h.date.toISOString().slice(0, 10))
+    );
+    const todayWibStr = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
 
     let workingDays = 0;
     let presentDays = 0;
@@ -199,7 +213,8 @@ export async function getPayrollData(params?: {
       const dObj = new Date(Date.UTC(effectiveYear, effectiveMonth - 1, d));
       const dateStr = dObj.toISOString().slice(0, 10);
       const dayOfWeek = dObj.getUTCDay();
-      const isWorkday = dayOfWeek !== 0 && dayOfWeek !== 6;
+      const isHoliday = holidayDateSet.has(dateStr);
+      const isWorkday = dayOfWeek !== 0 && dayOfWeek !== 6 && !isHoliday;
 
       if (isWorkday) {
         workingDays++;
@@ -228,7 +243,12 @@ export async function getPayrollData(params?: {
       } else if (att?.status === "LATE" || att?.status === "LATE_AND_EARLY") {
         presentDays++;
         lateDays++;
-      } else if (att?.status === "ABSENT" && isWorkday) {
+      } else if (att?.status === "EARLY_LEAVE") {
+        presentDays++;
+      } else if (att?.status === "INCOMPLETE" || att?.status === "HOLIDAY" || att?.status === "LEAVE") {
+        // 1-tap pending review, holiday, or approved leave is not counted as unexcused absence
+      } else if (isWorkday && dateStr <= todayWibStr) {
+        // No attendance record or ABSENT on a past/current workday without Sakit/Izin -> auto Mangkir
         absentDays++;
       }
 
