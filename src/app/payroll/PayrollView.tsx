@@ -58,6 +58,9 @@ export function PayrollView({ initialData }: PayrollViewProps) {
   const grossTotal = baseSalary + overtimePay;
   const deductionTotal = deductionAbsent + deductionLoan + deductionSavings;
   const netTotal = Math.max(0, grossTotal - deductionTotal);
+  const workingDaysCount = data.attendanceSummary.workingDays;
+  const exactDailySalary = workingDaysCount > 0 ? baseSalary / workingDaysCount : 0;
+  const dailySalary = Math.floor(exactDailySalary);
 
   const monthNames = [
     "Januari",
@@ -532,6 +535,24 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                   />
                 </div>
 
+                {/* Display Gaji Harian Otomatis */}
+                <div className="p-2.5 rounded-md border border-[var(--border)] bg-[var(--background)]/70 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-semibold text-[var(--foreground)]">
+                      Gaji Harian
+                    </div>
+                    <div className="text-[10px] text-[var(--muted)]">
+                      Otomatis dibagi {workingDaysCount} hari kerja
+                    </div>
+                  </div>
+                  <div className="text-right font-mono">
+                    <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                      {formatRupiah(dailySalary)}
+                    </span>
+                    <span className="text-[10px] text-[var(--muted)] ml-1">/ hari</span>
+                  </div>
+                </div>
+
                 <div>
                   <label htmlFor="earning-overtime" className="block font-semibold text-[var(--foreground)] mb-1">
                     Lembur :
@@ -545,6 +566,17 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                     placeholder="0"
                     className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
                   />
+                  {dailySalary > 0 && (
+                    <div className="mt-1">
+                      <button
+                        type="button"
+                        onClick={() => setOvertimePay((prev) => prev + dailySalary)}
+                        className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--brand)] hover:underline"
+                      >
+                        <span>+ Tambah 1 hari lembur ({formatRupiah(dailySalary)})</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </section>
@@ -584,18 +616,17 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                     placeholder="0"
                     className="w-full min-h-[38px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono text-xs focus:border-[var(--brand)] outline-hidden"
                   />
-                  {att.absentDays > 0 && baseSalary > 0 && att.workingDays > 0 && (
+                  {att.absentDays > 0 && baseSalary > 0 && workingDaysCount > 0 && (
                     <div className="mt-1">
                       <button
                         type="button"
                         onClick={() => {
-                          const perDay = baseSalary / att.workingDays;
-                          const calculated = Math.round(perDay * att.absentDays);
+                          const calculated = Math.round(exactDailySalary * att.absentDays);
                           setDeductionAbsent(calculated);
                         }}
                         className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--brand)] hover:underline"
                       >
-                        <span>💡 Hitung proporsional: {formatRupiah(Math.round((baseSalary / att.workingDays) * att.absentDays))}</span>
+                        <span>Hitung proporsional ({att.absentDays} hari): {formatRupiah(Math.round(exactDailySalary * att.absentDays))}</span>
                       </button>
                     </div>
                   )}
