@@ -9,9 +9,17 @@ import { useState, useEffect, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { id } from "@/lib/i18n/id";
-import { EmployeesDataResult, EmployeeListItem, getEmployeesData } from "./actions";
+import {
+  EmployeesDataResult,
+  EmployeeListItem,
+  getEmployeesData,
+  archiveEmployee,
+  restoreEmployeeToActive,
+  deleteEmployeePermanently,
+} from "./actions";
 import { EmployeeAvatar } from "@/components/EmployeeAvatar";
 import { EmployeeEditModal } from "@/components/EmployeeEditModal";
+import { useCurrentUser } from "@/lib/auth-client";
 
 interface EmployeeListProps {
   initialData: EmployeesDataResult;
@@ -20,6 +28,7 @@ interface EmployeeListProps {
     q?: string;
     dept?: string;
     status?: string;
+    tab?: "active" | "archived";
     page?: number;
   };
 }
@@ -29,8 +38,12 @@ export function EmployeeList({
   initialView = "grid",
   initialQuery,
 }: EmployeeListProps) {
+  const { canMutate } = useCurrentUser();
   const [data, setData] = useState<EmployeesDataResult>(initialData);
   const [view, setView] = useState<"grid" | "list">(initialView);
+  const [activeTab, setActiveTab] = useState<"active" | "archived">(
+    initialQuery?.tab === "archived" ? "archived" : "active"
+  );
   const [search, setSearch] = useState(initialQuery?.q || "");
   const [selectedDept, setSelectedDept] = useState(initialQuery?.dept || "ALL");
   const [selectedStatus, setSelectedStatus] = useState(initialQuery?.status || "ALL");
@@ -38,6 +51,9 @@ export function EmployeeList({
 
   const [isPending, startTransition] = useTransition();
   const [editEmployee, setEditEmployee] = useState<EmployeeListItem | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<EmployeeListItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<EmployeeListItem | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const router = useRouter();
 
@@ -69,20 +85,23 @@ export function EmployeeList({
     nextSearch?: string;
     nextDept?: string;
     nextStatus?: string;
+    nextTab?: "active" | "archived";
     nextPage?: number;
     nextView?: "grid" | "list";
   }) => {
     const qVal = params?.nextSearch !== undefined ? params.nextSearch : search;
     const deptVal = params?.nextDept !== undefined ? params.nextDept : selectedDept;
     const statusVal = params?.nextStatus !== undefined ? params.nextStatus : selectedStatus;
+    const tabVal = params?.nextTab !== undefined ? params.nextTab : activeTab;
     const pageVal = params?.nextPage !== undefined ? params.nextPage : currentPage;
     const viewVal = params?.nextView !== undefined ? params.nextView : view;
 
     const urlParams = new URLSearchParams();
+    if (tabVal === "archived") urlParams.set("tab", "archived");
     if (viewVal && viewVal !== "grid") urlParams.set("view", viewVal);
     if (qVal && qVal.trim()) urlParams.set("q", qVal.trim());
     if (deptVal && deptVal !== "ALL") urlParams.set("dept", deptVal);
-    if (statusVal && statusVal !== "ALL") urlParams.set("status", statusVal);
+    if (tabVal === "active" && statusVal && statusVal !== "ALL") urlParams.set("status", statusVal);
     if (pageVal && pageVal > 1) urlParams.set("page", pageVal.toString());
 
     const queryString = urlParams.toString();
@@ -94,25 +113,29 @@ export function EmployeeList({
     search?: string;
     departmentId?: string;
     status?: string;
+    tab?: "active" | "archived";
     page?: number;
   }) => {
     const nextSearch = params.search !== undefined ? params.search : search;
     const nextDept = params.departmentId !== undefined ? params.departmentId : selectedDept;
     const nextStatus = params.status !== undefined ? params.status : selectedStatus;
+    const nextTab = params.tab !== undefined ? params.tab : activeTab;
     const nextPage = params.page !== undefined ? params.page : 1;
 
     setSearch(nextSearch);
     setSelectedDept(nextDept);
     setSelectedStatus(nextStatus);
+    setActiveTab(nextTab);
     setCurrentPage(nextPage);
 
-    syncUrl({ nextSearch, nextDept, nextStatus, nextPage });
+    syncUrl({ nextSearch, nextDept, nextStatus, nextTab, nextPage });
 
     startTransition(async () => {
       const result = await getEmployeesData({
         search: nextSearch,
         departmentId: nextDept,
         status: nextStatus,
+        tab: nextTab,
         page: nextPage,
         pageSize: data.pageSize,
       });
@@ -130,10 +153,86 @@ export function EmployeeList({
         search,
         departmentId: selectedDept,
         status: selectedStatus,
+        tab: activeTab,
         page: currentPage,
         pageSize: data.pageSize,
       });
       setData(result);
+    });
+  };
+
+  const handleConfirmArchive = () => {
+    if (!archiveTarget) return;
+    const target = archiveTarget;
+    startTransition(async () => {
+      const res = await archiveEmployee(target.id);
+      setArchiveTarget(null);
+      if (res.success) {
+        setActionFeedback({
+          type: "success",
+          text: `${target.name} berhasil dipindahkan ke Arsip (Mantan Pegawai).`,
+        });
+        const refreshed = await getEmployeesData({
+          search,
+          departmentId: selectedDept,
+          status: selectedStatus,
+          tab: activeTab,
+          page: currentPage,
+          pageSize: data.pageSize,
+        });
+        setData(refreshed);
+      } else {
+        setActionFeedback({ type: "error", text: res.error || "Gagal mengarsipkan karyawan." });
+      }
+    });
+  };
+
+  const handleRestoreActive = (emp: EmployeeListItem) => {
+    startTransition(async () => {
+      const res = await restoreEmployeeToActive(emp.id);
+      if (res.success) {
+        setActionFeedback({
+          type: "success",
+          text: `${emp.name} berhasil diaktifkan kembali ke Pegawai Aktif.`,
+        });
+        const refreshed = await getEmployeesData({
+          search,
+          departmentId: selectedDept,
+          status: selectedStatus,
+          tab: activeTab,
+          page: currentPage,
+          pageSize: data.pageSize,
+        });
+        setData(refreshed);
+      } else {
+        setActionFeedback({ type: "error", text: res.error || "Gagal mengaktifkan kembali karyawan." });
+      }
+    });
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    startTransition(async () => {
+      const res = await deleteEmployeePermanently(target.id);
+      setDeleteTarget(null);
+      if (res.success) {
+        setActionFeedback({
+          type: "success",
+          text: `Data ${target.name} berhasil dihapus permanen.`,
+        });
+        const refreshed = await getEmployeesData({
+          search,
+          departmentId: selectedDept,
+          status: selectedStatus,
+          tab: activeTab,
+          page: currentPage,
+          pageSize: data.pageSize,
+        });
+        setData(refreshed);
+      } else {
+        setActionFeedback({ type: "error", text: res.error || "Gagal menghapus karyawan." });
+      }
     });
   };
 
@@ -153,8 +252,8 @@ export function EmployeeList({
         );
       case "INACTIVE":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300">
-            Nonaktif
+          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300">
+            Resign / Arsip
           </span>
         );
       default:
@@ -249,9 +348,62 @@ export function EmployeeList({
         </div>
       </div>
 
+      {/* Directory Tabs: Pegawai Aktif vs Mantan Pegawai (Arsip) */}
+      <div className="flex items-center gap-2 border-b border-[var(--border)]">
+        <button
+          type="button"
+          onClick={() => {
+            setActionFeedback(null);
+            handleFilterChange({ tab: "active", status: "ALL", page: 1 });
+          }}
+          className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
+            activeTab === "active"
+              ? "border-[var(--brand)] text-[var(--foreground)]"
+              : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
+          }`}
+        >
+          Pegawai Aktif ({data.activeCount})
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActionFeedback(null);
+            handleFilterChange({ tab: "archived", status: "ALL", page: 1 });
+          }}
+          className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
+            activeTab === "archived"
+              ? "border-rose-500 text-[var(--foreground)]"
+              : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
+          }`}
+        >
+          Mantan Pegawai / Arsip ({data.archivedCount})
+        </button>
+      </div>
+
+      {actionFeedback && (
+        <div
+          role="status"
+          className={`p-3 rounded-md border text-xs font-medium flex items-center justify-between ${
+            actionFeedback.type === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-900 dark:text-emerald-200"
+              : "bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-200"
+          }`}
+        >
+          <span>{actionFeedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setActionFeedback(null)}
+            className="text-xs opacity-70 hover:opacity-100 font-bold ml-2"
+            aria-label="Tutup notifikasi"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* Filters Toolbar */}
       <div className="p-4 rounded-md border border-[var(--border)] bg-[var(--card-bg)] space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className={`grid grid-cols-1 ${activeTab === "active" ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-3`}>
           <div>
             <label htmlFor="emp-search" className="sr-only">
               {id.employees.searchPlaceholder}
@@ -285,22 +437,23 @@ export function EmployeeList({
             </select>
           </div>
 
-          <div>
-            <label htmlFor="status-filter" className="sr-only">
-              {id.employees.allStatuses}
-            </label>
-            <select
-              id="status-filter"
-              value={selectedStatus}
-              onChange={(e) => handleFilterChange({ status: e.target.value, page: 1 })}
-              className="w-full min-h-[44px] px-3 py-2 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:ring-2 focus:ring-[var(--brand)] focus:outline-hidden"
-            >
-              <option value="ALL">{id.employees.allStatuses}</option>
-              <option value="ACTIVE">Aktif</option>
-              <option value="PENDING">Menunggu ACC</option>
-              <option value="INACTIVE">Nonaktif</option>
-            </select>
-          </div>
+          {activeTab === "active" && (
+            <div>
+              <label htmlFor="status-filter" className="sr-only">
+                {id.employees.allStatuses}
+              </label>
+              <select
+                id="status-filter"
+                value={selectedStatus}
+                onChange={(e) => handleFilterChange({ status: e.target.value, page: 1 })}
+                className="w-full min-h-[44px] px-3 py-2 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:ring-2 focus:ring-[var(--brand)] focus:outline-hidden"
+              >
+                <option value="ALL">Pegawai Aktif</option>
+                <option value="ACTIVE">Aktif</option>
+                <option value="PENDING">Menunggu ACC</option>
+              </select>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-between text-xs text-[var(--muted)] pt-1">
@@ -355,11 +508,17 @@ export function EmployeeList({
             </svg>
           </div>
           <h3 className="text-sm font-semibold text-[var(--foreground)] mt-3">
-            {isFiltered ? "Tidak Ada Hasil Pencarian" : id.employees.noEmployees}
+            {isFiltered
+              ? "Tidak Ada Hasil Pencarian"
+              : activeTab === "archived"
+              ? "Belum Ada Mantan Pegawai di Arsip"
+              : id.employees.noEmployees}
           </h3>
           <p className="text-xs text-[var(--muted)] max-w-sm mx-auto mt-1">
             {isFiltered
               ? "Tidak ada karyawan yang cocok dengan kriteria filter saat ini."
+              : activeTab === "archived"
+              ? "Karyawan yang sudah resign atau diarsipkan dari daftar Pegawai Aktif akan tersimpan di sini."
               : "Pastikan mesin terhubung dan perangkat sudah disetujui untuk mendaftarkan karyawan baru."}
           </p>
           {isFiltered && (
@@ -392,25 +551,52 @@ export function EmployeeList({
               {/* Floating Status & Attendance Badges (Top-Left) */}
               <div className="absolute top-3 left-3 z-20 flex flex-col gap-1 items-start pointer-events-none">
                 <span className="shadow-xs backdrop-blur-xs">{getStatusBadge(emp.status)}</span>
-                <span className="shadow-xs backdrop-blur-xs">{renderAttendanceChip(emp.todayAttendance)}</span>
+                {activeTab === "archived" ? (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700 shadow-xs backdrop-blur-xs">
+                    Keluar {emp.leftAt ? emp.leftAt.slice(0, 10) : "-"}
+                  </span>
+                ) : (
+                  <span className="shadow-xs backdrop-blur-xs">{renderAttendanceChip(emp.todayAttendance)}</span>
+                )}
               </div>
 
-              {/* Edit Button for Admin / HR (Top-Right) */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setEditEmployee(emp);
-                }}
-                title={`Ubah data ${emp.name}`}
-                aria-label={`Ubah data ${emp.name}`}
-                className="absolute top-3 right-3 z-20 p-2 rounded-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-xs text-[var(--foreground)] hover:bg-white dark:hover:bg-slate-900 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity focus:opacity-100 focus-visible:outline-2"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                </svg>
-              </button>
+              {/* Action Buttons for Admin / HR (Top-Right) */}
+              {canMutate && (
+                <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity focus-within:opacity-100">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setEditEmployee(emp);
+                    }}
+                    title={`Ubah data ${emp.name}`}
+                    aria-label={`Ubah data ${emp.name}`}
+                    className="p-2 rounded-full bg-white/85 dark:bg-slate-900/85 backdrop-blur-xs text-[var(--foreground)] hover:bg-white dark:hover:bg-slate-900 shadow-sm focus-visible:outline-2"
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                  </button>
+                  {activeTab === "active" && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setArchiveTarget(emp);
+                      }}
+                      title={`Arsipkan (Resign) ${emp.name}`}
+                      aria-label={`Arsipkan (Resign) ${emp.name}`}
+                      className="p-2 rounded-full bg-white/85 dark:bg-slate-900/85 backdrop-blur-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950 shadow-sm focus-visible:outline-2"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              )}
 
               <Link
                 href={`/employees/${emp.id}`}
@@ -460,6 +646,27 @@ export function EmployeeList({
                   </div>
                 </div>
               </Link>
+
+              {activeTab === "archived" && canMutate && (
+                <div className="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--background)]/50 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleRestoreActive(emp)}
+                    className="flex-1 min-h-[32px] px-2.5 py-1 text-[11px] font-semibold rounded border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors disabled:opacity-50"
+                  >
+                    Aktifkan Lagi
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => setDeleteTarget(emp)}
+                    className="flex-1 min-h-[32px] px-2.5 py-1 text-[11px] font-semibold rounded border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950 transition-colors disabled:opacity-50"
+                  >
+                    Hapus Permanen
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </section>
@@ -533,23 +740,77 @@ export function EmployeeList({
                       {emp.joinedAt ? emp.joinedAt.slice(0, 10) : "-"}
                       <span className="ml-1 text-[var(--foreground)] font-medium">({emp.tenureFormatted})</span>
                     </td>
-                    <td className="px-3 py-2">{renderAttendanceChip(emp.todayAttendance)}</td>
+                    <td className="px-3 py-2">
+                      {activeTab === "archived" ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          Keluar {emp.leftAt ? emp.leftAt.slice(0, 10) : "-"}
+                        </span>
+                      ) : (
+                        renderAttendanceChip(emp.todayAttendance)
+                      )}
+                    </td>
                     <td className="px-3 py-2 text-right">
                       <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setEditEmployee(emp)}
-                          title={`Ubah data ${emp.name}`}
-                          className="min-h-[32px] px-2.5 py-1 text-xs font-semibold rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors focus-visible:outline-2"
-                        >
-                          Ubah
-                        </button>
-                        <Link
-                          href={`/employees/${emp.id}`}
-                          className="inline-flex items-center justify-center min-h-[32px] px-2.5 py-1 text-xs font-semibold rounded bg-[var(--brand)] text-white hover:opacity-90 transition-opacity focus-visible:outline-2"
-                        >
-                          Detail
-                        </Link>
+                        {activeTab === "archived" ? (
+                          <>
+                            {canMutate && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => handleRestoreActive(emp)}
+                                  className="min-h-[32px] px-2.5 py-1 text-xs font-semibold rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors focus-visible:outline-2"
+                                >
+                                  Aktifkan
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => setDeleteTarget(emp)}
+                                  className="min-h-[32px] px-2.5 py-1 text-xs font-semibold rounded border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors focus-visible:outline-2"
+                                >
+                                  Hapus
+                                </button>
+                              </>
+                            )}
+                            <Link
+                              href={`/employees/${emp.id}`}
+                              className="inline-flex items-center justify-center min-h-[32px] px-2.5 py-1 text-xs font-semibold rounded bg-[var(--brand)] text-white hover:opacity-90 transition-opacity focus-visible:outline-2"
+                            >
+                              Detail
+                            </Link>
+                          </>
+                        ) : (
+                          <>
+                            {canMutate && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditEmployee(emp)}
+                                  title={`Ubah data ${emp.name}`}
+                                  className="min-h-[32px] px-2.5 py-1 text-xs font-semibold rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors focus-visible:outline-2"
+                                >
+                                  Ubah
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => setArchiveTarget(emp)}
+                                  title={`Arsipkan (Resign) ${emp.name}`}
+                                  className="min-h-[32px] px-2.5 py-1 text-xs font-semibold rounded border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors focus-visible:outline-2"
+                                >
+                                  Arsipkan
+                                </button>
+                              </>
+                            )}
+                            <Link
+                              href={`/employees/${emp.id}`}
+                              className="inline-flex items-center justify-center min-h-[32px] px-2.5 py-1 text-xs font-semibold rounded bg-[var(--brand)] text-white hover:opacity-90 transition-opacity focus-visible:outline-2"
+                            >
+                              Detail
+                            </Link>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -614,6 +875,83 @@ export function EmployeeList({
           }}
           departments={data.departments}
         />
+      )}
+      {/* Confirm Archive (Resign) Modal */}
+      {archiveTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="archive-emp-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md p-6 bg-[var(--card-bg)] border border-[var(--border)] rounded-lg shadow-xl space-y-4 text-xs">
+            <h3 id="archive-emp-title" className="text-base font-bold text-[var(--foreground)]">
+              Arsipkan Karyawan (Resign)?
+            </h3>
+            <p className="text-[var(--muted)] leading-relaxed">
+              <strong className="text-[var(--foreground)]">{archiveTarget.name}</strong> (NIK:{" "}
+              <span className="font-mono">{archiveTarget.employeeNo || archiveTarget.pin}</span>) akan dipindahkan ke tab{" "}
+              <strong className="text-[var(--foreground)]">Mantan Pegawai / Arsip</strong> dan tidak lagi muncul di daftar aktif, absensi harian, maupun payroll. Riwayat lama tetap aman dan dapat diaktifkan kembali kapan saja.
+            </p>
+            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setArchiveTarget(null)}
+                className="min-h-[38px] px-4 py-2 rounded-md border border-[var(--border)] text-[var(--foreground)] font-semibold hover:bg-[var(--border)]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleConfirmArchive}
+                className="min-h-[38px] px-4 py-2 rounded-md bg-rose-600 text-white font-semibold hover:bg-rose-700 disabled:opacity-50"
+              >
+                {isPending ? "Memproses..." : "Ya, Pindahkan ke Arsip"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Permanent Delete Modal */}
+      {deleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-emp-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md p-6 bg-[var(--card-bg)] border border-rose-300 dark:border-rose-900 rounded-lg shadow-xl space-y-4 text-xs">
+            <h3 id="delete-emp-title" className="text-base font-bold text-rose-700 dark:text-rose-400">
+              Hapus Permanen Karyawan?
+            </h3>
+            <p className="text-[var(--muted)] leading-relaxed">
+              Tindakan ini tidak dapat dibatalkan. Data profil{" "}
+              <strong className="text-[var(--foreground)]">{deleteTarget.name}</strong> (NIK:{" "}
+              <span className="font-mono">{deleteTarget.employeeNo || deleteTarget.pin}</span>), foto, jadwal, rekap kehadiran, dan riwayat payroll miliknya akan dihapus total dari database.
+            </p>
+            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setDeleteTarget(null)}
+                className="min-h-[38px] px-4 py-2 rounded-md border border-[var(--border)] text-[var(--foreground)] font-semibold hover:bg-[var(--border)]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleConfirmDelete}
+                className="min-h-[38px] px-4 py-2 rounded-md bg-rose-600 text-white font-semibold hover:bg-rose-700 disabled:opacity-50"
+              >
+                {isPending ? "Menghapus..." : "Hapus Permanen"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

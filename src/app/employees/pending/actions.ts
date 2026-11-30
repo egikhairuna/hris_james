@@ -34,7 +34,7 @@ export async function getPendingEmployeesData() {
         },
       }),
       prisma.employee.findMany({
-        where: { status: EmployeeStatus.INACTIVE },
+        where: { status: EmployeeStatus.INACTIVE, leftAt: null },
         orderBy: { updatedAt: "desc" },
         include: {
           department: true,
@@ -365,6 +365,41 @@ export async function restorePendingEmployee(employeeId: string) {
     const isAuthErr = err instanceof Error && (err.message.startsWith("UNAUTHORIZED") || err.message.startsWith("FORBIDDEN"));
     logger.error({ err, employeeId }, "Failed to restore employee");
     return { success: false, error: isAuthErr ? (err as Error).message : "Gagal memulihkan karyawan." };
+  }
+}
+
+export async function deleteIgnoredEmployee(employeeId: string) {
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+    const existing = await prisma.employee.findUnique({ where: { id: employeeId } });
+    if (!existing) {
+      return { success: false, error: "Data pengguna tidak ditemukan." };
+    }
+    if (existing.status !== EmployeeStatus.INACTIVE) {
+      return { success: false, error: "Hanya pengguna di daftar Diabaikan yang dapat dihapus di sini." };
+    }
+
+    await prisma.employee.delete({ where: { id: employeeId } });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "DELETE_IGNORED_EMPLOYEE",
+        entityType: "Employee",
+        entityId: existing.id,
+        details: { name: existing.name, pin: existing.pin },
+      },
+    });
+
+    logger.info({ employeeId, pin: existing.pin, name: existing.name }, "Permanently deleted ignored employee");
+
+    revalidatePath("/employees/pending");
+    revalidatePath("/employees");
+    return { success: true, error: null };
+  } catch (err: unknown) {
+    const isAuthErr = err instanceof Error && (err.message.startsWith("UNAUTHORIZED") || err.message.startsWith("FORBIDDEN"));
+    logger.error({ err, employeeId }, "Failed to delete ignored employee");
+    return { success: false, error: isAuthErr ? (err as Error).message : "Gagal menghapus pengguna secara permanen." };
   }
 }
 

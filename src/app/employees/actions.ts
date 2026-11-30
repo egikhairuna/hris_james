@@ -34,6 +34,7 @@ export interface EmployeeListItem {
   departmentId: string | null;
   status: EmployeeStatus;
   joinedAt: string | null;
+  leftAt: string | null;
   tenureFormatted: string;
   todayAttendance: TodayAttendanceChip;
   punchCount: number;
@@ -42,6 +43,8 @@ export interface EmployeeListItem {
 export interface EmployeesDataResult {
   employees: EmployeeListItem[];
   total: number;
+  activeCount: number;
+  archivedCount: number;
   page: number;
   pageSize: number;
   totalPages: number;
@@ -121,6 +124,7 @@ export async function getEmployeesData(params?: {
   search?: string;
   departmentId?: string;
   status?: string;
+  tab?: "active" | "archived";
   page?: number;
   pageSize?: number;
 }): Promise<EmployeesDataResult> {
@@ -130,10 +134,13 @@ export async function getEmployeesData(params?: {
   const page = Math.max(1, params?.page || 1);
   const pageSize = Math.min(60, Math.max(5, params?.pageSize || 24));
   const skip = (page - 1) * pageSize;
+  const tab = params?.tab === "archived" ? "archived" : "active";
 
   const fallback: EmployeesDataResult = {
     employees: [],
     total: 0,
+    activeCount: 0,
+    archivedCount: 0,
     page,
     pageSize,
     totalPages: 0,
@@ -144,8 +151,13 @@ export async function getEmployeesData(params?: {
   try {
     const where: any = {};
 
-    if (params?.status && params.status !== "ALL") {
+    if (tab === "archived") {
+      where.status = EmployeeStatus.INACTIVE;
+      where.leftAt = { not: null };
+    } else if (params?.status && params.status !== "ALL") {
       where.status = params.status as EmployeeStatus;
+    } else {
+      where.status = EmployeeStatus.ACTIVE;
     }
 
     if (params?.departmentId && params.departmentId !== "ALL") {
@@ -161,13 +173,17 @@ export async function getEmployeesData(params?: {
       ];
     }
 
-    const [total, emps, departments] = await Promise.all([
+    const [total, activeCount, archivedCount, emps, departments] = await Promise.all([
       prisma.employee.count({ where }),
+      prisma.employee.count({ where: { status: EmployeeStatus.ACTIVE } }),
+      prisma.employee.count({
+        where: { status: EmployeeStatus.INACTIVE, leftAt: { not: null } },
+      }),
       prisma.employee.findMany({
         where,
         skip,
         take: pageSize,
-        orderBy: [{ status: "asc" }, { pin: "asc" }],
+        orderBy: tab === "archived" ? [{ leftAt: "desc" }, { name: "asc" }] : [{ status: "asc" }, { pin: "asc" }],
         include: {
           department: true,
           pinAliases: true,
@@ -286,6 +302,7 @@ export async function getEmployeesData(params?: {
         departmentId: e.departmentId,
         status: e.status,
         joinedAt: e.joinedAt ? e.joinedAt.toISOString() : null,
+        leftAt: e.leftAt ? e.leftAt.toISOString() : null,
         tenureFormatted: tenure,
         todayAttendance: chip,
         punchCount: totalPunches,
@@ -295,6 +312,8 @@ export async function getEmployeesData(params?: {
     return {
       employees,
       total,
+      activeCount,
+      archivedCount,
       page,
       pageSize,
       totalPages,
@@ -728,6 +747,12 @@ export async function updateEmployeeProfile(
       },
     });
 
+    revalidatePath("/employees");
+    revalidatePath("/employees/pending");
+    revalidatePath("/");
+    revalidatePath("/reports");
+    revalidatePath("/payroll");
+
     return { success: true };
   } catch (err: any) {
     logger.error({ err, employeeId: input.id }, "Failed to update employee profile");
@@ -735,6 +760,139 @@ export async function updateEmployeeProfile(
       success: false,
       error: err?.message || "Gagal memperbarui data karyawan.",
     };
+  }
+}
+
+/**
+ * Moves an active employee into Archived / Former Employee status (Resign).
+ */
+export async function archiveEmployee(
+  employeeId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+    const existing = await prisma.employee.findUnique({ where: { id: employeeId } });
+    if (!existing) {
+      return { success: false, error: "Karyawan tidak ditemukan." };
+    }
+
+    await prisma.employee.update({
+      where: { id: employeeId },
+      data: {
+        status: EmployeeStatus.INACTIVE,
+        leftAt: existing.leftAt ?? new Date(),
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "ARCHIVE_EMPLOYEE",
+        entityType: "Employee",
+        entityId: existing.id,
+        details: { name: existing.name, pin: existing.pin, employeeNo: existing.employeeNo },
+      },
+    });
+
+    revalidatePath("/employees");
+    revalidatePath("/");
+    revalidatePath("/reports");
+    revalidatePath("/payroll");
+
+    return { success: true };
+  } catch (err: any) {
+    logger.error({ err, employeeId }, "Failed to archive employee");
+    return { success: false, error: err?.message || "Gagal mengarsipkan karyawan." };
+  }
+}
+
+/**
+ * Restores an archived / former employee back to ACTIVE status.
+ */
+export async function restoreEmployeeToActive(
+  employeeId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+    const existing = await prisma.employee.findUnique({ where: { id: employeeId } });
+    if (!existing) {
+      return { success: false, error: "Karyawan tidak ditemukan." };
+    }
+
+    await prisma.employee.update({
+      where: { id: employeeId },
+      data: {
+        status: EmployeeStatus.ACTIVE,
+        leftAt: null,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "RESTORE_ACTIVE_EMPLOYEE",
+        entityType: "Employee",
+        entityId: existing.id,
+        details: { name: existing.name, pin: existing.pin, employeeNo: existing.employeeNo },
+      },
+    });
+
+    revalidatePath("/employees");
+    revalidatePath("/");
+    revalidatePath("/reports");
+    revalidatePath("/payroll");
+
+    return { success: true };
+  } catch (err: any) {
+    logger.error({ err, employeeId }, "Failed to restore employee to active");
+    return { success: false, error: err?.message || "Gagal mengaktifkan kembali karyawan." };
+  }
+}
+
+/**
+ * Permanently deletes an employee record, uploaded photo, and cascaded attendance/payroll history.
+ */
+export async function deleteEmployeePermanently(
+  employeeId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+    const existing = await prisma.employee.findUnique({ where: { id: employeeId } });
+    if (!existing) {
+      return { success: false, error: "Karyawan tidak ditemukan." };
+    }
+
+    if (existing.photoPath) {
+      await deletePhotoFiles(existing.photoPath);
+    }
+
+    await prisma.employee.delete({ where: { id: employeeId } });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "DELETE_EMPLOYEE_PERMANENT",
+        entityType: "Employee",
+        entityId: existing.id,
+        details: {
+          name: existing.name,
+          pin: existing.pin,
+          employeeNo: existing.employeeNo,
+          status: existing.status,
+        },
+      },
+    });
+
+    revalidatePath("/employees");
+    revalidatePath("/employees/pending");
+    revalidatePath("/");
+    revalidatePath("/reports");
+    revalidatePath("/payroll");
+
+    return { success: true };
+  } catch (err: any) {
+    logger.error({ err, employeeId }, "Failed to permanently delete employee");
+    return { success: false, error: err?.message || "Gagal menghapus data karyawan secara permanen." };
   }
 }
 

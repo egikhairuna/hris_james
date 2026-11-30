@@ -11,6 +11,7 @@ import {
   mergePendingEmployee,
   ignorePendingEmployee,
   restorePendingEmployee,
+  deleteIgnoredEmployee,
   bulkApprovePendingEmployees,
   BulkApproveInputItem,
   syncUsersFromDevice,
@@ -630,6 +631,7 @@ export function PendingList({
   const [approvingItem, setApprovingItem] = useState<PendingEmployeeItem | null>(null);
   const [mergingItem, setMergingItem] = useState<PendingEmployeeItem | null>(null);
   const [confirmingIgnoreItem, setConfirmingIgnoreItem] = useState<PendingEmployeeItem | null>(null);
+  const [confirmingDeleteItem, setConfirmingDeleteItem] = useState<PendingEmployeeItem | null>(null);
   const [bulkApproveOpen, setBulkApproveOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -670,6 +672,20 @@ export function PendingList({
       const res = await restorePendingEmployee(employee.id);
       if (res.success) {
         setFeedback(`Karyawan PIN ${employee.pin} berhasil dipulihkan ke antrean persetujuan.`);
+      }
+    });
+  }
+
+  function handleDeleteIgnoredConfirm() {
+    if (!confirmingDeleteItem) return;
+    const target = confirmingDeleteItem;
+    startTransition(async () => {
+      const res = await deleteIgnoredEmployee(target.id);
+      setConfirmingDeleteItem(null);
+      if (res.success) {
+        setFeedback(`Pengguna ${target.name} (PIN ${target.pin}) berhasil dihapus permanen.`);
+      } else {
+        setFeedback(res.error || "Gagal menghapus pengguna.");
       }
     });
   }
@@ -888,13 +904,24 @@ export function PendingList({
                             </button>
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleRestore(emp)}
-                            className="px-3 py-1 font-semibold rounded bg-[var(--brand)] text-white hover:opacity-90"
-                          >
-                            Pulihkan
-                          </button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => handleRestore(emp)}
+                              className="px-3 py-1 font-semibold rounded bg-[var(--brand)] text-white hover:opacity-90 disabled:opacity-50"
+                            >
+                              Pulihkan
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => setConfirmingDeleteItem(emp)}
+                              className="px-2.5 py-1 font-semibold rounded border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50"
+                            >
+                              Hapus Permanen
+                            </button>
+                          </div>
                         )}
                       </td>
                     )}
@@ -930,6 +957,43 @@ export function PendingList({
           onConfirm={handleIgnoreConfirm}
           isPending={isPending}
         />
+      )}
+
+      {confirmingDeleteItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-ignored-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-md bg-[var(--card-bg)] border border-rose-300 dark:border-rose-900 rounded-md p-6 space-y-4 shadow-lg text-xs">
+            <h3 id="delete-ignored-title" className="text-base font-bold text-rose-700 dark:text-rose-400">
+              Hapus Pengguna Secara Permanen?
+            </h3>
+            <p className="text-[var(--muted)] leading-relaxed">
+              Pengguna <strong className="text-[var(--foreground)]">{confirmingDeleteItem.name}</strong> (PIN:{" "}
+              <span className="font-mono">{confirmingDeleteItem.pin}</span>) akan dihapus permanen dari daftar Diabaikan dan tidak dapat dikembalikan.
+            </p>
+            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setConfirmingDeleteItem(null)}
+                className="px-4 py-2 text-xs font-semibold rounded-md border border-[var(--border)] text-[var(--muted)] hover:text-[var(--foreground)]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleDeleteIgnoredConfirm}
+                className="px-4 py-2 text-xs font-semibold rounded-md bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                {isPending ? "Menghapus..." : "Hapus Permanen"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {bulkApproveOpen && (
