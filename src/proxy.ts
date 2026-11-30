@@ -1,5 +1,7 @@
-// Edge/Proxy routing protection for Absensi
-// Redirects unauthenticated requests to /login
+// Edge/Proxy routing convenience redirect for Absensi
+// Redirects unauthenticated browser requests to /login.
+// NOTE: Real authentication and role authorization are enforced server-side in
+// requirePageSession(), requireSession(), and requireRole().
 // Governing Rule: R-02 (no em dashes)
 
 import { NextResponse } from "next/server";
@@ -13,15 +15,18 @@ export const PUBLIC_PATHS = [
   "/api/health",
 ];
 
+const PUBLIC_STATIC_ASSETS = new Set([
+  "/favicon.ico",
+  "/logo-james.png",
+  "/icon-james.svg",
+  "/robots.txt",
+]);
+
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  // Bypass public endpoints and internal Next.js assets
-  if (
-    pathname.startsWith("/_next") ||
-    pathname.startsWith("/favicon.ico") ||
-    pathname.match(/\.(png|jpg|jpeg|gif|webp|svg|ico|css|js)$/)
-  ) {
+  // Bypass only Next.js internal build assets and explicitly listed public files
+  if (pathname.startsWith("/_next/") || PUBLIC_STATIC_ASSETS.has(pathname)) {
     return NextResponse.next();
   }
 

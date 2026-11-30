@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
+import { UserRole } from "@prisma/client";
 import { requirePageSession } from "@/lib/auth-guard";
 import { getPayrollData } from "./actions";
 import { PayrollView, PayrollSkeleton } from "./PayrollView";
@@ -17,7 +19,10 @@ interface PayrollPageProps {
 
 async function PayrollContent({ searchParams }: PayrollPageProps) {
   await connection();
-  await requirePageSession();
+  const session = await requirePageSession();
+  if (session.user.role !== UserRole.ADMIN && session.user.role !== UserRole.HR) {
+    redirect("/");
+  }
   const resolved = await searchParams;
 
   const currentWib = getCurrentWibMonth();

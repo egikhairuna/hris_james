@@ -1,12 +1,17 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** P0 (Production Hardening: The Build Must Pass)
-* **Status:** COMPLETED (Gate delivery-gate-P0.md PASS; awaiting user "continue" for P1)
+* **Milestone:** P1 (Production Hardening: Security, Access Control, and Secrets)
+* **Status:** COMPLETED (Gate delivery-gate-P1.md PASS; awaiting user "continue" for P2)
 
 ---
 
 ## Done Items
+0. **Milestone P1 Execution (Production Hardening: Security, Access Control, and Secrets):**
+   - **Payroll & Least-Privilege RBAC:** Restricted `getPayrollData()` and `/payroll` to `ADMIN` + `HR`, hid `/payroll` nav from `VIEWER`, removed unused `sendPayslipEmail()`, stripped `bankAccount` for `VIEWER` in employee queries, restricted `getRawRequests()` and `getIngestErrors()` to `ADMIN`, and guarded `getPendingDeviceBannerStatus()` with `ADMIN`/`HR`. Preserved `PayrollView.tsx` UI and WhatsApp save workflow untouched per user request.
+   - **Auth, Setup, and Credentials Hardening:** Removed default credentials from `scripts/create-admin.ts`, enforced 12-char password policy (`src/lib/password-policy.ts`), gated `/setup` behind `SETUP_TOKEN` + `pg_advisory_xact_lock` + 404 once initialized, disabled Better Auth `cookieCache`, hardened cookie flags & argon2id params, and enforced server-side per-IP + per-email lockout (HTTP 429) on `/api/auth/sign-in/email`.
+   - **Proxy, Instrumentation, Headers, Health:** Tightened `src/proxy.ts` static bypass, restricted `src/instrumentation.ts` to dev-only benign aborts, added CSP & security headers in `next.config.ts`, and minimized public `/api/health` to `{ status: "ok" }`.
+   - **Docs & Tests:** Authored `docs/authz-matrix.md`, `tests/p1-security.test.ts`, and `docs/delivery-gate-P1.md` (25/25 security tests passed, live headers verified).
 0. **Milestone P0 Execution (Production Hardening: Build and Dynamic Auth Guards):**
    - **Dynamic Bailout Preservation:** Added `unstable_rethrow(err)` in `src/lib/auth-guard.ts` (`getCurrentSession`) and `src/app/setup/page.tsx` so Next.js internal dynamic-usage and redirect signals are never swallowed.
    - **Explicit Dynamic Protected Routes:** Added `export const dynamic = "force-dynamic"`, `await connection()`, and `await requirePageSession()` across all 11 protected pages (`/`, `/attendance`, `/devices`, `/employees`, `/employees/[id]`, `/employees/pending`, `/payroll`, `/reports`, `/schedules`, `/settings`, `/statistics`), plus `force-dynamic` on `/login` and `/setup`.

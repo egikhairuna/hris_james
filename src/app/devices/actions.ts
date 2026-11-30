@@ -34,7 +34,7 @@ export async function getDevicesData() {
 }
 
 export async function getRawRequests(limit = 50, snFilter?: string) {
-  await requireSession();
+  await requireRole(UserRole.ADMIN);
   try {
     const whereClause: { sn?: string } = {};
     if (snFilter && snFilter !== "ALL") {
@@ -59,6 +59,7 @@ export async function getPendingDeviceBannerStatus(): Promise<{
   pendingDevice: { id: string; sn: string; name: string } | null;
 }> {
   try {
+    await requireRole(UserRole.ADMIN, UserRole.HR);
     const pendingDevice = await prisma.device.findFirst({
       where: { status: DeviceStatus.PENDING },
       orderBy: { createdAt: "desc" },
@@ -143,7 +144,7 @@ export async function requestUserListFromDevice(deviceId: string) {
 }
 
 export async function getIngestErrors(limit = 50, snFilter?: string) {
-  await requireSession();
+  await requireRole(UserRole.ADMIN);
   try {
     const whereClause: { sn?: string } = {};
     if (snFilter && snFilter !== "ALL") {

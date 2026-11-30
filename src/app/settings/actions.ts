@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { hash } from "@node-rs/argon2";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth-guard";
+import { validatePasswordStrength } from "@/lib/password-policy";
 import { UserRole } from "@prisma/client";
 
 export interface SystemSettingsState {
@@ -226,8 +227,9 @@ export async function createUserAccount(data: {
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
       return { success: false, error: "Format email tidak valid" };
     }
-    if (!data.password || data.password.length < 8) {
-      return { success: false, error: "Kata sandi minimal 8 karakter" };
+    const pwCheck = validatePasswordStrength(data.password);
+    if (!pwCheck.valid) {
+      return { success: false, error: pwCheck.error || "Kata sandi tidak memenuhi syarat keamanan." };
     }
 
     const existing = await prisma.user.findUnique({

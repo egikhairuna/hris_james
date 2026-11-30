@@ -34,28 +34,43 @@ async function main() {
 
   let email = process.env.ADMIN_EMAIL;
   let password = process.env.ADMIN_PASSWORD;
-  let name = process.env.ADMIN_NAME || "Administrator HR";
+  const name = process.env.ADMIN_NAME || "Administrator HR";
 
   if (!email) {
     if (process.stdin.isTTY) {
-      email = await askQuestion("Masukkan email administrator (default: admin@hris.local): ");
+      email = await askQuestion("Masukkan email administrator: ");
     }
-    if (!email) {
-      email = "admin@hris.local";
+    if (!email || !email.trim().includes("@")) {
+      console.error("Gagal: ADMIN_EMAIL wajib diisi (format email valid). Tidak ada kredensial bawaan.");
+      process.exit(1);
     }
   }
 
   if (!password) {
     if (process.stdin.isTTY) {
-      password = await askQuestion("Masukkan kata sandi (minimal 8 karakter): ");
+      password = await askQuestion("Masukkan kata sandi (minimal 12 karakter): ");
     }
     if (!password) {
-      password = "admin_password_123";
+      console.error("Gagal: ADMIN_PASSWORD wajib diisi. Tidak ada kata sandi bawaan.");
+      process.exit(1);
     }
   }
 
-  if (password.length < 8) {
-    console.error("Gagal: Kata sandi minimal 8 karakter.");
+  if (password.length < 12) {
+    console.error("Gagal: Kata sandi minimal 12 karakter.");
+    process.exit(1);
+  }
+
+  const weakPasswords = new Set([
+    "123456789012",
+    "password1234",
+    "admin1234567",
+    "admin_password_123",
+    "qwertyuiop12",
+    "jamesboogie123",
+  ]);
+  if (weakPasswords.has(password.trim().toLowerCase())) {
+    console.error("Gagal: Kata sandi terlalu umum. Gunakan kata sandi yang lebih kuat.");
     process.exit(1);
   }
 
@@ -95,7 +110,12 @@ async function main() {
       data: { role: UserRole.ADMIN },
     });
 
-    console.log(`Akun admin (${normalizedEmail}) berhasil diperbarui dengan peran ADMIN dan kata sandi baru.`);
+    // Revoke all existing sessions after password/role update
+    await prisma.session.deleteMany({
+      where: { userId: existingUser.id },
+    });
+
+    console.log(`Akun admin (${normalizedEmail}) berhasil diperbarui dengan peran ADMIN, kata sandi baru, dan sesi lama dicabut.`);
     process.exit(0);
   }
 

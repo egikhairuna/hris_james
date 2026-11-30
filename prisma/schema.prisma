@@ -211,7 +211,7 @@ model Employee {
   photoUpdatedAt      DateTime?            @db.Timestamptz(6)
   name                String
   jobTitle            String?              // Specific job title / role, e.g. "Head Quality Control", "QC Staff"
-  bankAccount         String?              // Bank & No. Rekening, e.g. "BCA 1370366906"
+  bankAccount         String?              // Bank & No. Rekening, e.g. "BCA 0000000000"
   departmentId        String?
   department          Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   status              EmployeeStatus       @default(PENDING)

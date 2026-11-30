@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { UserRole } from "@prisma/client";
 import { requirePageSession } from "@/lib/auth-guard";
 import { id } from "@/lib/i18n/id";
 import { getDevicesData, getRawRequests, getIngestErrors } from "./actions";
@@ -21,15 +22,16 @@ function DevicesLoadingSkeleton() {
 
 async function DevicesContent() {
   await connection();
-  await requirePageSession();
+  const session = await requirePageSession();
+  const isAdmin = session.user.role === UserRole.ADMIN;
   const [
     { devices, pendingCount, error: devicesError },
     { rawRequests, error: rawError },
     { ingestErrors, error: ingestError },
   ] = await Promise.all([
     getDevicesData(),
-    getRawRequests(50),
-    getIngestErrors(50),
+    isAdmin ? getRawRequests(50) : Promise.resolve({ rawRequests: [], error: null }),
+    isAdmin ? getIngestErrors(50) : Promise.resolve({ ingestErrors: [], error: null }),
   ]);
 
   const serializedDevices = devices.map((d) => ({
@@ -104,22 +106,26 @@ async function DevicesContent() {
         />
       </section>
 
-      <section
-        aria-labelledby="telemetry-heading"
-        className="pt-4 border-t border-[var(--border)]"
-      >
-        <RawRequestViewer
-          requests={serializedRawRequests}
-          availableSns={availableSns}
-        />
-      </section>
+      {isAdmin && (
+        <>
+          <section
+            aria-labelledby="telemetry-heading"
+            className="pt-4 border-t border-[var(--border)]"
+          >
+            <RawRequestViewer
+              requests={serializedRawRequests}
+              availableSns={availableSns}
+            />
+          </section>
 
-      <section
-        aria-labelledby="errors-heading"
-        className="pt-4 border-t border-[var(--border)]"
-      >
-        <IngestErrorViewer errors={serializedIngestErrors} />
-      </section>
+          <section
+            aria-labelledby="errors-heading"
+            className="pt-4 border-t border-[var(--border)]"
+          >
+            <IngestErrorViewer errors={serializedIngestErrors} />
+          </section>
+        </>
+      )}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
-import { redirect, unstable_rethrow } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { SetupForm } from "./SetupForm";
 
@@ -11,17 +11,22 @@ export const dynamic = "force-dynamic";
 
 async function SetupContent() {
   await connection();
+  if (process.env.NODE_ENV === "production" && !process.env.SETUP_TOKEN?.trim()) {
+    notFound();
+  }
+
   try {
     const userCount = await prisma.user.count();
     if (userCount > 0) {
-      redirect("/login");
+      notFound();
     }
   } catch (err) {
     unstable_rethrow(err);
     // If DB is unreachable, allow rendering setup form to report error on submit
   }
 
-  return <SetupForm />;
+  const requiresToken = Boolean(process.env.SETUP_TOKEN?.trim()) || process.env.NODE_ENV === "production";
+  return <SetupForm requiresToken={requiresToken} />;
 }
 
 function SetupSkeleton() {

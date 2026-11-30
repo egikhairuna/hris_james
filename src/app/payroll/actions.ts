@@ -10,9 +10,8 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { UserRole } from "@prisma/client";
-import { requireRole, requireSession } from "@/lib/auth-guard";
+import { requireRole } from "@/lib/auth-guard";
 import { getCurrentWibMonth } from "@/lib/employee-utils";
-import nodemailer from "nodemailer";
 
 export interface PayrollEmployeeOption {
   id: string;
@@ -90,7 +89,7 @@ export async function getPayrollData(params?: {
   employeeId?: string;
 }): Promise<PayrollDataResult> {
   await connection();
-  await requireSession();
+  await requireRole(UserRole.ADMIN, UserRole.HR);
 
   const wib = getCurrentWibMonth();
   const effectiveYear = params?.year && params.year > 1970 ? params.year : wib.year;
@@ -492,68 +491,6 @@ export async function savePayrollRecord(
     return {
       success: false,
       error: err?.message || "Gagal menyimpan data slip gaji.",
-    };
-  }
-}
-
-export async function sendPayslipEmail(input: {
-  employeeName: string;
-  recipientEmail: string;
-  periodStr: string;
-  netTotal: number;
-  payslipHtml: string;
-}): Promise<{ success: boolean; message: string; error?: string }> {
-  await connection();
-  try {
-    await requireRole(UserRole.ADMIN, UserRole.HR);
-
-    const email = input.recipientEmail.trim().toLowerCase();
-    if (!email || !email.includes("@")) {
-      return {
-        success: false,
-        message: "Alamat email penerima tidak valid.",
-        error: "INVALID_EMAIL",
-      };
-    }
-
-    const host = process.env.SMTP_HOST;
-    const port = parseInt(process.env.SMTP_PORT || "587", 10);
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const from = process.env.SMTP_FROM || '"HRIS James Boogie" <noreply@jamesboogie.com>';
-
-    if (!host || !user || !pass) {
-      // SMTP not configured yet in environment: return clear simulation success
-      return {
-        success: true,
-        message: `Simulasi terkirim ke ${email}. (Untuk pengiriman real otomatis via internet, silakan lengkapi variabel SMTP_HOST, SMTP_USER, dan SMTP_PASS di berkas .env).`,
-      };
-    }
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      auth: { user, pass },
-    });
-
-    await transporter.sendMail({
-      from,
-      to: email,
-      subject: `Slip Gaji ${input.periodStr} - ${input.employeeName}`,
-      html: input.payslipHtml,
-    });
-
-    return {
-      success: true,
-      message: `Slip gaji berhasil dikirimkan ke ${email}.`,
-    };
-  } catch (err: any) {
-    logger.error({ err, recipientEmail: input.recipientEmail }, "Failed to send payslip email");
-    return {
-      success: false,
-      message: err?.message || "Gagal mengirim email slip gaji.",
-      error: err?.message,
     };
   }
 }

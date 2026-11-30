@@ -113,6 +113,9 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     if (item.href === "/settings") {
       return userRole === "ADMIN";
     }
+    if (item.href === "/payroll") {
+      return userRole === "ADMIN" || userRole === "HR";
+    }
     return true;
   });
 

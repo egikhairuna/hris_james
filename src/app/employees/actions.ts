@@ -129,7 +129,8 @@ export async function getEmployeesData(params?: {
   pageSize?: number;
 }): Promise<EmployeesDataResult> {
   await connection();
-  await requireSession();
+  const session = await requireSession();
+  const canViewBankAccount = session.user.role === UserRole.ADMIN || session.user.role === UserRole.HR;
 
   const page = Math.max(1, params?.page || 1);
   const pageSize = Math.min(60, Math.max(5, params?.pageSize || 24));
@@ -297,7 +298,7 @@ export async function getEmployeesData(params?: {
         photoUpdatedAt: e.photoUpdatedAt ? e.photoUpdatedAt.toISOString() : null,
         name: e.name,
         jobTitle: e.jobTitle,
-        bankAccount: e.bankAccount || null,
+        bankAccount: canViewBankAccount ? (e.bankAccount || null) : null,
         departmentName: e.department?.name || "JAMES BOOGIE",
         departmentId: e.departmentId,
         status: e.status,
@@ -339,7 +340,8 @@ export async function getEmployeeDetail(
   month?: number
 ): Promise<EmployeeDetailResult> {
   await connection();
-  await requireSession();
+  const session = await requireSession();
+  const canViewBankAccount = session.user.role === UserRole.ADMIN || session.user.role === UserRole.HR;
 
   const wibCurrent = getCurrentWibMonth();
   const effectiveYear = year && year > 1900 ? year : wibCurrent.year;
@@ -551,7 +553,7 @@ export async function getEmployeeDetail(
         photoUpdatedAt: employee.photoUpdatedAt ? employee.photoUpdatedAt.toISOString() : null,
         name: employee.name,
         jobTitle: employee.jobTitle,
-        bankAccount: employee.bankAccount,
+        bankAccount: canViewBankAccount ? employee.bankAccount : null,
         departmentName: employee.department?.name || "JAMES BOOGIE",
         departmentId: employee.departmentId,
         status: employee.status,

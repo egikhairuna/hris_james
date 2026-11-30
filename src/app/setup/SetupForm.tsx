@@ -7,12 +7,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setupInitialAdmin } from "./actions";
 
-export function SetupForm() {
+export function SetupForm({ requiresToken = false }: { requiresToken?: boolean }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [setupToken, setSetupToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -25,8 +26,8 @@ export function SetupForm() {
       return;
     }
 
-    if (password.length < 8) {
-      setError("Kata sandi minimal 8 karakter.");
+    if (password.length < 12) {
+      setError("Kata sandi minimal 12 karakter.");
       return;
     }
 
@@ -35,6 +36,7 @@ export function SetupForm() {
         name,
         email,
         password,
+        setupToken: requiresToken ? setupToken : undefined,
       });
 
       if (res.success) {
@@ -106,18 +108,38 @@ export function SetupForm() {
             />
           </div>
 
+          {requiresToken && (
+            <div>
+              <label
+                htmlFor="setup-token"
+                className="block text-xs font-medium text-[var(--foreground)] mb-1"
+              >
+                Token Inisialisasi (SETUP_TOKEN)
+              </label>
+              <input
+                id="setup-token"
+                type="password"
+                required
+                value={setupToken}
+                onChange={(e) => setSetupToken(e.target.value)}
+                placeholder="Masukkan token dari konfigurasi server"
+                className="w-full px-3 py-2 text-sm bg-[var(--input-bg)] border border-[var(--border)] rounded text-[var(--foreground)] placeholder-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)] font-mono"
+              />
+            </div>
+          )}
+
           <div>
             <label
               htmlFor="admin-password"
               className="block text-xs font-medium text-[var(--foreground)] mb-1"
             >
-              Kata Sandi (Minimal 8 karakter)
+              Kata Sandi (Minimal 12 karakter)
             </label>
             <input
               id="admin-password"
               type="password"
               required
-              minLength={8}
+              minLength={12}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-3 py-2 text-sm bg-[var(--input-bg)] border border-[var(--border)] rounded text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]"
@@ -135,7 +157,7 @@ export function SetupForm() {
               id="confirm-password"
               type="password"
               required
-              minLength={8}
+              minLength={12}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               className="w-full px-3 py-2 text-sm bg-[var(--input-bg)] border border-[var(--border)] rounded text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]"
