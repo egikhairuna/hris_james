@@ -139,3 +139,52 @@ docker compose cp /path/ke/absensi_2026-11-20_020000.sql.gz absensi-postgres:/tm
 # 2. Jalankan perintah restore
 docker compose exec postgres sh -c "/scripts/restore.sh /tmp/backup.sql.gz"
 ```
+
+---
+
+## 7. Panduan Deploy Produksi (VPS dengan Nginx `reverse_proxy` & `proxy_net`)
+
+### A. Persiapan DNS & Firewall
+1. Tambahkan 2 DNS **A Record** (DNS Only, tanpa Cloudflare proxy untuk ADMS) ke IP VPS:
+   - `hris.jamesboogie.com` -> IP VPS (HTTPS penuh untuk browser HR/Admin)
+   - `adms.jamesboogie.com` -> IP VPS (HTTP port 80 khusus mesin fingerprint, tanpa redirect HTTPS)
+2. Pastikan firewall VPS hanya membuka port **80**, **443**, dan SSH. Port `3000` dan `5432` tidak pernah dipublish ke publik.
+
+### B. First Deploy di VPS (`/srv/hris`)
+```bash
+# 1. Clone repo ke /srv/hris
+cd /srv
+git clone <url-repo-github> hris
+cd /srv/hris
+
+# 2. Buat .env produksi dari .env.example dan isi secret acak
+cp .env.example .env
+openssl rand -base64 32   # pakai untuk POSTGRES_PASSWORD
+openssl rand -base64 48   # pakai untuk BETTER_AUTH_SECRET
+openssl rand -base64 32   # pakai untuk BACKUP_ENCRYPTION_PASSPHRASE
+nano .env
+
+# 3. Build & jalankan stack (migrate berjalan otomatis sebelum app start)
+docker compose up -d --build
+docker compose ps
+
+# 4. Buat akun ADMIN pertama lewat CLI (tanpa kredensial default)
+docker compose run --rm migrate sh -c "ADMIN_EMAIL=admin@jamesboogie.com ADMIN_PASSWORD='GantiPasswordKuatMin12!' npm run create-admin"
+```
+
+### C. Pasang Konfigurasi Nginx di `/srv/reverse-proxy`
+1. Salin `deploy/nginx/hris.jamesboogie.com.conf` ke folder config `/srv/reverse-proxy`.
+2. Terbitkan sertifikat SSL Let's Encrypt untuk `hris.jamesboogie.com` (sesuai alur Certbot yang sudah dipakai di VPS).
+3. Uji dan reload Nginx:
+```bash
+docker exec reverse_proxy nginx -t && docker exec reverse_proxy nginx -s reload
+```
+
+### D. Update, Rollback, & Restore Drill
+- **Update:** `git pull origin master && docker compose up -d --build` (migrasi berjalan otomatis sebelum container `app` baru naik).
+- **Rollback:** `git checkout <commit-sebelumnya> && docker compose up -d --build`.
+- **Backup Off-site:** Salin isi volume `absensi_backups` (`*.enc`) ke penyimpanan luar VPS (misal `rclone copy` ke Google Drive / S3) dan simpan `BACKUP_ENCRYPTION_PASSPHRASE` di luar server.
+- **Restore Drill Bulanan:**
+```bash
+docker compose exec backup sh /scripts/restore-drill.sh
+```

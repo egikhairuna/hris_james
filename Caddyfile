@@ -1,22 +1,51 @@
-# Caddyfile for Absensi Real-time Attendance
-# Handles HTTPS termination and routes traffic to the Next.js app container
+# Caddyfile for Standalone Deployment (optional profile `standalone-caddy`)
+# Splits HTTP-only ADMS device host from HTTPS main web application host.
 
-{$DOMAIN:localhost} {
-    encode gzip zstd
-
-    # Dedicated logging
+http://{$ADMS_DOMAIN:adms.jamesboogie.com} {
     log {
         output stdout
         format console
     }
 
-    # Proxy all traffic (including /iclock/* ADMS protocol endpoints) to the app container
-    reverse_proxy app:3000 {
-        header_up X-Real-IP {remote_host}
-        header_up X-Forwarded-For {remote_host}
-        header_up X-Forwarded-Proto {scheme}
+    request_body {
+        max_size 1MB
+    }
 
-        # Enable streaming support for Server-Sent Events (/api/live/stream)
-        flush_interval -1
+    handle /iclock/* {
+        reverse_proxy app:3000 {
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto http
+        }
+    }
+
+    handle {
+        respond 404
+    }
+}
+
+{$DOMAIN:hris.jamesboogie.com} {
+    encode gzip zstd
+
+    log {
+        output stdout
+        format console
+    }
+
+    request_body {
+        max_size 12MB
+    }
+
+    handle /iclock/* {
+        respond 404
+    }
+
+    handle {
+        reverse_proxy app:3000 {
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto https
+            flush_interval -1
+        }
     }
 }

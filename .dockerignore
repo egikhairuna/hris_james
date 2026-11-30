@@ -1,0 +1,18 @@
+# Exclude local build artifacts, secrets, VCS, tests, and real employee data from Docker context
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+reference/
+data/
+docs/
+tests/
+coverage/
+*.xls
+*.xlsx
+*.log
+*.md
+!README.md

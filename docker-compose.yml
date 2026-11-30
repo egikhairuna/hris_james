@@ -1,63 +1,103 @@
+# Production Docker Compose for Absensi HRIS
+# Designed to run behind the existing VPS Nginx reverse_proxy on external network `proxy_net`.
+# No host ports (5432 or 3000) are published publicly.
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:16-alpine
     container_name: absensi-postgres
-    restart: always
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-absensi_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-absensi_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: ${POSTGRES_DB:-absensi_db}
-    ports:
-      - "5432:5432"
+    expose:
+      - "5432"
     volumes:
       - absensi_pgdata:/var/lib/postgresql/data
+    networks:
+      - hris_internal_net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-absensi_user} -d ${POSTGRES_DB:-absensi_db}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging: *default-logging
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrator
+    container_name: absensi-migrate
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-absensi_user}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-absensi_db}?schema=public
+    networks:
+      - hris_internal_net
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
 
   app:
     build:
       context: .
       dockerfile: Dockerfile
+      target: runner
     container_name: absensi-app
-    restart: always
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-absensi_user}:${POSTGRES_PASSWORD:-absensi_password}@postgres:5432/${POSTGRES_DB:-absensi_db}?schema=public
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-supersecret-better-auth-key-change-in-production}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
-      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-absensi_user}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-absensi_db}?schema=public
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?BETTER_AUTH_URL is required}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://hris.jamesboogie.com}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Jakarta}
+      ADMS_TIMEZONE: ${ADMS_TIMEZONE:-Asia/Jakarta}
+      ADMS_RAW_RETENTION_DAYS: ${ADMS_RAW_RETENTION_DAYS:-14}
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-true}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+      HEALTH_CHECK_TOKEN: ${HEALTH_CHECK_TOKEN:-}
       UPLOADS_DIR: /data/uploads
+    expose:
+      - "3000"
     volumes:
       - absensi_uploads:/data/uploads
-    ports:
-      - "3000:3000"
-
-  caddy:
-    image: caddy:2-alpine
-    container_name: absensi-caddy
-    restart: always
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      DOMAIN: ${DOMAIN:-localhost}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - app
+    networks:
+      - hris_internal_net
+      - proxy_net
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+    logging: *default-logging
 
   backup:
     image: postgres:16-alpine
     container_name: absensi-backup
-    restart: always
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
@@ -65,19 +105,57 @@ services:
       PGHOST: postgres
       PGPORT: 5432
       PGUSER: ${POSTGRES_USER:-absensi_user}
-      PGPASSWORD: ${POSTGRES_PASSWORD:-absensi_password}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       PGDATABASE: ${POSTGRES_DB:-absensi_db}
-      BACKUP_KEEP_DAYS: 30
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+      BACKUP_ENCRYPTION_PASSPHRASE: ${BACKUP_ENCRYPTION_PASSPHRASE:-}
     volumes:
       - absensi_backups:/backups
       - absensi_uploads:/data/uploads:ro
+      - ./scripts:/scripts:ro
       - ./scripts/backup.sh:/backup.sh:ro
+    networks:
+      - hris_internal_net
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        echo "0 2 * * * /backup.sh >> /var/log/backup.log 2>&1" > /etc/crontabs/root
+        apk add --no-cache openssl >/dev/null 2>&1 || true
+        printenv | grep -E '^(PG|BACKUP_|UPLOADS_)' > /etc/backup.env
+        echo "0 2 * * * . /etc/backup.env && sh /backup.sh >> /var/log/backup.log 2>&1" > /etc/crontabs/root
         echo "Cron backup configured: runs nightly at 02:00"
         crond -f -l 2
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  # Optional standalone Caddy (disabled by default; enable only if VPS has no existing reverse_proxy)
+  caddy:
+    profiles: ["standalone-caddy"]
+    image: caddy:2-alpine
+    container_name: absensi-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-hris.jamesboogie.com}
+      ADMS_DOMAIN: ${ADMS_DOMAIN:-adms.jamesboogie.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - proxy_net
+    logging: *default-logging
+
+networks:
+  hris_internal_net:
+    driver: bridge
+  proxy_net:
+    external: true
 
 volumes:
   absensi_pgdata:

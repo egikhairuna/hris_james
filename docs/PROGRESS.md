@@ -1,12 +1,17 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** P2 (Production Hardening: ADMS Endpoint Hardening & SSE Broker)
-* **Status:** COMPLETED (Gate delivery-gate-P2.md PASS; awaiting user "continue" for P3)
+* **Milestone:** P3 (Production Hardening: Deployment, Docker, Nginx `proxy_net`, Backups)
+* **Status:** COMPLETED (Gate delivery-gate-P3.md PASS; awaiting user "continue" for P4)
 
 ---
 
 ## Done Items
+0. **Milestone P3 Execution (Production Hardening: Deployment, Docker, Nginx `proxy_net`, Backups):**
+   - **Docker & `.dockerignore`:** Added `.dockerignore` (build context reduced from ~1 GB to 907 KB), added `migrator` stage, pre-created `/data/uploads` owned by `nextjs:nodejs` (verified writable inside container), and added `HEALTHCHECK`.
+   - **Compose & Reverse Proxy:** Hardened `docker-compose.yml` (no public 5432/3000 ports, required secrets, `migrate` dependency, `hris_internal_net` + external `proxy_net`, log rotation, resource limits, `no-new-privileges`). Added `deploy/nginx/hris.jamesboogie.com.conf` and updated `Caddyfile` splitting HTTP `adms.jamesboogie.com` (`/iclock/*`) from HTTPS `hris.jamesboogie.com`.
+   - **Env, Deps, Backups, Docs:** Rejected placeholder secrets and localhost URLs in production (`src/lib/env.ts`, `src/lib/db.ts`), pinned `sharp@0.35.5` and `xlsx@0.20.3`, upgraded `scripts/backup.sh` & `restore.sh` to OpenSSL AES-256-CBC PBKDF2 encryption, added `scripts/restore-drill.sh`, and documented VPS deploy runbook in `README.md`.
+   - **Gate Doc:** `docs/delivery-gate-P3.md` PASS.
 0. **Milestone P2 Execution (Production Hardening: ADMS Endpoint Hardening & SSE Broker):**
    - **HTTP Guards (`src/server/adms/http-guard.ts`):** Added per-IP (120/min) & per-SN (60/min) rate limits, streaming 1 MB body cap (HTTP 413 before buffering), SN format validation (HTTP 400), sensitive header stripping, and `TRUSTED_PROXY`-gated last-hop `x-forwarded-for` extraction across `/iclock/cdata`, `/iclock/getrequest`, and `/iclock/devicecmd`.
    - **Capture Caps & Pruning (`src/server/adms/capture.ts`):** Capped `PENDING` devices at 20, capped raw logs at 120/device/hour, stopped storing empty `getrequest` polls, and scheduled daily advisory-locked pruning (`ADMS_RAW_RETENTION_DAYS`, default 14).
