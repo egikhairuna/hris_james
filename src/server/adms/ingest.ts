@@ -200,7 +200,7 @@ export class AdmsIngestService {
           }),
         ]);
 
-        const pinToEmp = new Map<string, any>();
+        const pinToEmp = new Map<string, (typeof existingEmployees)[number]>();
         for (const emp of existingEmployees) {
           pinToEmp.set(emp.pin, emp);
         }
@@ -227,7 +227,7 @@ export class AdmsIngestService {
           } else if (emp.status === EmployeeStatus.ACTIVE) {
             // Active employee: collect affected business dates for AttendanceDay recomputation
             const empPunches = punchesToInsert.filter((p) => {
-              return p.pin === emp.pin || emp.pinAliases?.some((a: any) => a.pin === p.pin);
+              return p.pin === emp.pin || emp.pinAliases?.some((a) => a.pin === p.pin);
             });
             for (const p of empPunches) {
               const dStr = getBusinessDateStr(p.punchTime, deviceTz);

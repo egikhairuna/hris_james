@@ -282,9 +282,9 @@ export function PayrollView({ initialData }: PayrollViewProps) {
           });
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (showFeedback) {
-        setFeedback({ type: "error", text: err?.message || "Terjadi kesalahan saat menyimpan." });
+        setFeedback({ type: "error", text: err instanceof Error ? err.message : "Terjadi kesalahan saat menyimpan." });
       }
     } finally {
       setSaveLoading(false);
@@ -721,7 +721,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                   className="w-4 h-4 rounded border-[var(--border)] text-[var(--brand)] focus:ring-[var(--brand)]"
                 />
                 <span className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider">
-                  Override Kehadiran Manual (Dinas / Lapangan)
+                  Override Kehadiran Manual
                 </span>
                 {hasAttendanceOverride && (
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">

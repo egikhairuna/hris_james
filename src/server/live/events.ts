@@ -8,7 +8,7 @@ import { EventEmitter } from "events";
 export interface LiveEvent {
   id: string;
   type: "TAP" | "DEVICE_STATUS" | "COUNT_UPDATE" | "PING";
-  data: any;
+  data: unknown;
   timestamp: string;
 }
 
@@ -40,7 +40,7 @@ function getBroker(): LiveBrokerState {
 /**
  * Publishes an event to all connected SSE clients and stores it in the replay buffer.
  */
-export function publishLiveEvent(type: LiveEvent["type"], data: any): LiveEvent {
+export function publishLiveEvent(type: LiveEvent["type"], data: unknown): LiveEvent {
   const broker = getBroker();
   broker.seq++;
   const event: LiveEvent = {

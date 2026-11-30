@@ -102,7 +102,7 @@ describe("Settings Module & User Management", () => {
         ipAddress: null,
         occurredAt: new Date("2026-09-01T09:00:00Z"),
         user: { name: "Admin Utama", email: "admin@perusahaan.co.id" },
-      } as any,
+      } as never,
     ]);
 
     const data = await getSettingsData();
@@ -135,8 +135,8 @@ describe("Settings Module & User Management", () => {
   });
 
   it("updates system settings and creates an audit record", async () => {
-    vi.mocked(prisma.setting.upsert).mockResolvedValue({} as any);
-    vi.mocked(prisma.auditLog.create).mockResolvedValue({} as any);
+    vi.mocked(prisma.setting.upsert).mockResolvedValue({} as never);
+    vi.mocked(prisma.auditLog.create).mockResolvedValue({} as never);
 
     const updateResult = await updateSystemSettings({
       timezone: "Asia/Jakarta",
@@ -186,7 +186,7 @@ describe("Settings Module & User Management", () => {
       password: "short",
     });
     expect(res3.success).toBe(false);
-    expect(res3.error).toContain("8 karakter");
+    expect(res3.error).toContain("12 karakter");
   });
 
   it("creates user successfully when parameters are valid", async () => {
@@ -201,8 +201,8 @@ describe("Settings Module & User Management", () => {
       emailVerified: false,
       image: null,
     });
-    vi.mocked(prisma.auditLog.create).mockResolvedValueOnce({} as any);
-    vi.mocked(prisma.account.create).mockResolvedValueOnce({} as any);
+    vi.mocked(prisma.auditLog.create).mockResolvedValueOnce({} as never);
+    vi.mocked(prisma.account.create).mockResolvedValueOnce({} as never);
 
     const res = await createUserAccount({
       name: "Budi Santoso",
@@ -233,7 +233,7 @@ describe("Settings Module & User Management", () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-    vi.mocked(prisma.auditLog.create).mockResolvedValueOnce({} as any);
+    vi.mocked(prisma.auditLog.create).mockResolvedValueOnce({} as never);
 
     const res = await createDepartment({ name: "Graphic Design", code: "GD" });
     expect(res.success).toBe(true);

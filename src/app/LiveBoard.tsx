@@ -22,7 +22,9 @@ type ConnectionStatus = "live" | "reconnecting" | "polling" | "historical";
 
 function playChime() {
   try {
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
@@ -67,7 +69,14 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
   const [newTapIds, setNewTapIds] = useState<Set<string>>(new Set());
 
   // Preferences: audio chime (default false) and visual pulse (default true)
-  const [audioChimeEnabled, setAudioChimeEnabled] = useState(false);
+  const [audioChimeEnabled, setAudioChimeEnabled] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem("absensi_audio_chime") === "true";
+    } catch {
+      return false;
+    }
+  });
   const [visualPulseEnabled] = useState(true);
 
   const [isPending, startTransition] = useTransition();
@@ -77,18 +86,6 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
   const reconnectAttemptsRef = useRef(0);
   const pollingTimerRef = useRef<NodeJS.Timeout | null>(null);
   const lastEventIdRef = useRef<string | null>(null);
-
-  // Load chime preference from localStorage
-  useEffect(() => {
-    try {
-      const savedChime = localStorage.getItem("absensi_audio_chime");
-      if (savedChime === "true") {
-        setAudioChimeEnabled(true);
-      }
-    } catch {
-      // Ignore localStorage access failures
-    }
-  }, []);
 
   const toggleAudioChime = () => {
     const nextVal = !audioChimeEnabled;
@@ -131,7 +128,6 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
   // SSE Stream Connection with Exponential Backoff and Last-Event-ID Replay
   useEffect(() => {
     if (data.isHistorical) {
-      setConnectionStatus("historical");
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
         eventSourceRef.current = null;

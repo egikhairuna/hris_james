@@ -19,7 +19,7 @@ describe("Live Event Broker (SSE)", () => {
     const last = received[received.length - 1];
     expect(last.id).toBe(published.id);
     expect(last.type).toBe("TAP");
-    expect(last.data.pin).toBe("22090011");
+    expect((last.data as { pin: string }).pin).toBe("22090011");
 
     unsubscribe();
 

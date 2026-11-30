@@ -1,6 +1,7 @@
 // Shift and Schedule Service
 // Governing Rule: R-02 (no em dashes)
 
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { computeAttendanceDay } from "./engine";
@@ -151,7 +152,7 @@ export class AttendanceScheduleService {
         create: {
           employeeId,
           date: dateUtcZero,
-          shiftSnapshot: computed.shiftSnapshot as any,
+          shiftSnapshot: computed.shiftSnapshot as unknown as Prisma.InputJsonValue,
           firstIn: computed.firstIn,
           lastOut: computed.lastOut,
           lateMin: computed.lateMin,
@@ -164,7 +165,7 @@ export class AttendanceScheduleService {
           rawPunchCount: dayPunches.length,
         },
         update: {
-          shiftSnapshot: computed.shiftSnapshot as any,
+          shiftSnapshot: computed.shiftSnapshot as unknown as Prisma.InputJsonValue,
           firstIn: computed.firstIn,
           lastOut: computed.lastOut,
           lateMin: computed.lateMin,

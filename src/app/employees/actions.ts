@@ -9,7 +9,7 @@ import { connection } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { AttendanceStatus, EmployeeStatus, UserRole } from "@prisma/client";
+import { AttendanceStatus, EmployeeStatus, Prisma, UserRole } from "@prisma/client";
 import { requireRole, requireSession } from "@/lib/auth-guard";
 import { deletePhotoFiles, processAndSavePhoto, validatePhotoBuffer } from "@/lib/photo-storage";
 import { calculateTenure, getCurrentWibMonth } from "@/lib/employee-utils";
@@ -150,7 +150,7 @@ export async function getEmployeesData(params?: {
   };
 
   try {
-    const where: any = {};
+    const where: Prisma.EmployeeWhereInput = {};
 
     if (tab === "archived") {
       where.status = EmployeeStatus.INACTIVE;
@@ -756,11 +756,11 @@ export async function updateEmployeeProfile(
     revalidatePath("/payroll");
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, employeeId: input.id }, "Failed to update employee profile");
     return {
       success: false,
-      error: err?.message || "Gagal memperbarui data karyawan.",
+      error: err instanceof Error ? err.message : "Gagal memperbarui data karyawan.",
     };
   }
 }
@@ -802,9 +802,9 @@ export async function archiveEmployee(
     revalidatePath("/payroll");
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, employeeId }, "Failed to archive employee");
-    return { success: false, error: err?.message || "Gagal mengarsipkan karyawan." };
+    return { success: false, error: err instanceof Error ? err.message : "Gagal mengarsipkan karyawan." };
   }
 }
 
@@ -845,9 +845,9 @@ export async function restoreEmployeeToActive(
     revalidatePath("/payroll");
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, employeeId }, "Failed to restore employee to active");
-    return { success: false, error: err?.message || "Gagal mengaktifkan kembali karyawan." };
+    return { success: false, error: err instanceof Error ? err.message : "Gagal mengaktifkan kembali karyawan." };
   }
 }
 
@@ -892,9 +892,9 @@ export async function deleteEmployeePermanently(
     revalidatePath("/payroll");
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, employeeId }, "Failed to permanently delete employee");
-    return { success: false, error: err?.message || "Gagal menghapus data karyawan secara permanen." };
+    return { success: false, error: err instanceof Error ? err.message : "Gagal menghapus data karyawan secara permanen." };
   }
 }
 
@@ -939,11 +939,11 @@ export async function removeEmployeePhoto(
     });
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, employeeId }, "Failed to remove employee photo");
     return {
       success: false,
-      error: err?.message || "Gagal menghapus foto karyawan.",
+      error: err instanceof Error ? err.message : "Gagal menghapus foto karyawan.",
     };
   }
 }
@@ -1066,11 +1066,11 @@ export async function adjustEmployeeDayStatus(input: {
     revalidatePath("/reports");
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, input }, "Failed to adjust employee day status");
     return {
       success: false,
-      error: err?.message || "Gagal menyesuaikan status kehadiran.",
+      error: err instanceof Error ? err.message : "Gagal menyesuaikan status kehadiran.",
     };
   }
 }

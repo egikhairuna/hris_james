@@ -13,7 +13,7 @@ vi.mock("@/server/attendance/schedule", () => ({
 
 // Mock prisma client
 vi.mock("@/lib/db", () => {
-  const p: any = {
+  const p: Record<string, unknown> = {
     device: {
       findUnique: vi.fn(),
     },
@@ -50,7 +50,7 @@ vi.mock("@/lib/db", () => {
       create: vi.fn(),
     },
   };
-  p.$transaction = vi.fn(async (cb: (tx: any) => Promise<any>) => cb(p));
+  p.$transaction = vi.fn(async (cb: (tx: Record<string, unknown>) => Promise<unknown>) => cb(p));
   return { prisma: p };
 });
 
@@ -66,7 +66,7 @@ describe("AdmsIngestService", () => {
         sn: "SN_123",
         status: DeviceStatus.ACTIVE,
         timezone: "Asia/Jakarta",
-      } as any);
+      } as never);
 
       // Simulate punch already exists in database within 1-minute window
       vi.mocked(prisma.punch.findMany).mockResolvedValue([
@@ -75,7 +75,7 @@ describe("AdmsIngestService", () => {
           punchTime: new Date("2026-09-01T02:59:12.000Z"),
           deviceId: "dev_1",
         },
-      ] as any);
+      ] as never);
 
       const payload = "22090011\t2026-09-01 09:59:12\t0\t1\t0\n";
       const result = await AdmsIngestService.ingestAttlog("SN_123", payload);
@@ -91,15 +91,15 @@ describe("AdmsIngestService", () => {
         sn: "SN_123",
         status: DeviceStatus.ACTIVE,
         timezone: "Asia/Jakarta",
-      } as any);
+      } as never);
 
       vi.mocked(prisma.punch.findMany).mockResolvedValue([]);
-      vi.mocked(prisma.punch.createMany).mockResolvedValue({ count: 1 } as any);
+      vi.mocked(prisma.punch.createMany).mockResolvedValue({ count: 1 } as never);
 
       // Simulate employee does not exist yet
       vi.mocked(prisma.employee.findMany).mockResolvedValue([]);
       vi.mocked(prisma.employeePinAlias.findMany).mockResolvedValue([]);
-      vi.mocked(prisma.employee.create).mockResolvedValue({ id: "emp_new", pin: "22090011" } as any);
+      vi.mocked(prisma.employee.create).mockResolvedValue({ id: "emp_new", pin: "22090011" } as never);
 
       const payload = "22090011\t2026-09-01 09:59:12\t0\t1\t0\n";
       const result = await AdmsIngestService.ingestAttlog("SN_123", payload);
@@ -124,11 +124,11 @@ describe("AdmsIngestService", () => {
         sn: "SN_123",
         status: DeviceStatus.ACTIVE,
         timezone: "Asia/Jakarta",
-      } as any);
+      } as never);
 
       vi.mocked(prisma.punch.findMany).mockResolvedValue([]);
-      vi.mocked(prisma.punch.createMany).mockResolvedValue({ count: 1 } as any);
-      vi.mocked(prisma.employee.findMany).mockResolvedValue([{ id: "emp_1", pin: "22090011", status: EmployeeStatus.ACTIVE }] as any);
+      vi.mocked(prisma.punch.createMany).mockResolvedValue({ count: 1 } as never);
+      vi.mocked(prisma.employee.findMany).mockResolvedValue([{ id: "emp_1", pin: "22090011", status: EmployeeStatus.ACTIVE }] as never);
       vi.mocked(prisma.employeePinAlias.findMany).mockResolvedValue([]);
 
       // 2 taps by 22090011 within 28 seconds
@@ -149,11 +149,11 @@ describe("AdmsIngestService", () => {
         sn: "SN_123",
         status: DeviceStatus.ACTIVE,
         timezone: "Asia/Jakarta",
-      } as any);
+      } as never);
 
       vi.mocked(prisma.punch.findMany).mockResolvedValue([]);
-      vi.mocked(prisma.punch.createMany).mockResolvedValue({ count: 1 } as any);
-      vi.mocked(prisma.employee.findMany).mockResolvedValue([{ id: "emp_1", pin: "22090011", status: EmployeeStatus.ACTIVE }] as any);
+      vi.mocked(prisma.punch.createMany).mockResolvedValue({ count: 1 } as never);
+      vi.mocked(prisma.employee.findMany).mockResolvedValue([{ id: "emp_1", pin: "22090011", status: EmployeeStatus.ACTIVE }] as never);
       vi.mocked(prisma.employeePinAlias.findMany).mockResolvedValue([]);
 
       // Punch time 08:00 WIB, receivedAt 10:00 WIB (2 hours drift)
@@ -172,7 +172,7 @@ describe("AdmsIngestService", () => {
         id: "emp_1",
         pin: "22090011",
         pinAliases: [],
-      } as any);
+      } as never);
 
       // Simulate 2 punches on 2026-09-01 (09:59 WIB and 18:02 WIB)
       vi.mocked(prisma.punch.findMany).mockResolvedValue([
@@ -186,7 +186,7 @@ describe("AdmsIngestService", () => {
           pin: "22090011",
           punchTime: new Date("2026-09-01T11:02:45.000Z"), // 18:02:45 WIB
         },
-      ] as any);
+      ] as never);
 
       const daysCount = await AdmsIngestService.backfillEmployeeAttendance("emp_1", "Asia/Jakarta");
 

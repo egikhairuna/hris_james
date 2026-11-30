@@ -119,8 +119,8 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
       } else {
         setStatusError(res.error || "Gagal menyimpan status kehadiran.");
       }
-    } catch (err: any) {
-      setStatusError(err?.message || "Terjadi kesalahan.");
+    } catch (err: unknown) {
+      setStatusError(err instanceof Error ? err.message : "Terjadi kesalahan.");
     } finally {
       setStatusLoading(false);
     }
@@ -143,8 +143,8 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
       } else {
         setStatusError(res.error || "Gagal mereset status kehadiran.");
       }
-    } catch (err: any) {
-      setStatusError(err?.message || "Terjadi kesalahan.");
+    } catch (err: unknown) {
+      setStatusError(err instanceof Error ? err.message : "Terjadi kesalahan.");
     } finally {
       setStatusLoading(false);
     }

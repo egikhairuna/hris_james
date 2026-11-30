@@ -7,7 +7,7 @@ import { convertDeviceTimeToUtc, getBusinessDateStr } from "@/server/adms/date-u
 import { computeAttendanceDay } from "@/server/attendance/engine";
 import { ShiftConfig } from "@/server/attendance/types";
 import { EmployeeReportRecord, ReportDataset, ReportDayData, ReportFilterOptions } from "./types";
-import { AttendanceStatus } from "@prisma/client";
+import { AttendanceStatus, Prisma } from "@prisma/client";
 
 const defaultShift: ShiftConfig = {
   code: "1",
@@ -50,7 +50,7 @@ export async function fetchReportDataset(options: {
   }
 
   // 2. Query Employees
-  const empWhere: any = {
+  const empWhere: Prisma.EmployeeWhereInput = {
     status: { in: ["ACTIVE", "PENDING"] },
   };
 

@@ -1,12 +1,17 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** P3 (Production Hardening: Deployment, Docker, Nginx `proxy_net`, Backups)
-* **Status:** COMPLETED (Gate delivery-gate-P3.md PASS; awaiting user "continue" for P4)
+* **Milestone:** P4 (Production Hardening: Code Quality Gates, CI, and Dependabot)
+* **Status:** COMPLETED (Gate delivery-gate-P4.md PASS; awaiting user "continue" for P5)
 
 ---
 
 ## Done Items
+0. **Milestone P4 Execution (Production Hardening: Code Quality Gates, CI, and Dependabot):**
+   - **ESLint Cleanliness:** Reduced ESLint errors from 81 to 0 with real TypeScript types and React 19 hook patterns (zero `eslint-disable`).
+   - **CI & Dependabot:** Added `.github/workflows/ci.yml` (Postgres 16 service container, migrate, lint, tsc, full test suite, build, informational audit) and `.github/dependabot.yml`.
+   - **Public Assets:** Removed unused Next.js starter SVGs from `public/`.
+   - **Verification:** `npm run lint` (0 errors), `npx tsc --noEmit` (0 errors), `npm test` (24/24 files, 128/128 tests passed). Documented in `docs/delivery-gate-P4.md`.
 0. **Milestone P3 Execution (Production Hardening: Deployment, Docker, Nginx `proxy_net`, Backups):**
    - **Docker & `.dockerignore`:** Added `.dockerignore` (build context reduced from ~1 GB to 907 KB), added `migrator` stage, pre-created `/data/uploads` owned by `nextjs:nodejs` (verified writable inside container), and added `HEALTHCHECK`.
    - **Compose & Reverse Proxy:** Hardened `docker-compose.yml` (no public 5432/3000 ports, required secrets, `migrate` dependency, `hris_internal_net` + external `proxy_net`, log rotation, resource limits, `no-new-privileges`). Added `deploy/nginx/hris.jamesboogie.com.conf` and updated `Caddyfile` splitting HTTP `adms.jamesboogie.com` (`/iclock/*`) from HTTPS `hris.jamesboogie.com`.

@@ -165,7 +165,7 @@ describe("Excel Export Generators (XLSX and XLS BIFF8)", () => {
 
     // Re-read workbook to inspect sheets
     const readWb = new ExcelJS.Workbook();
-    await readWb.xlsx.load(buffer as any);
+    await readWb.xlsx.load(buffer as unknown as ArrayBuffer);
 
     const sheetNames = readWb.worksheets.map((s) => s.name);
     // 4 standard sheets + 7 kartu laporan sheets (20 employees / 3 per sheet) = 11 sheets
@@ -213,7 +213,7 @@ describe("Excel Export Generators (XLSX and XLS BIFF8)", () => {
     expect(readWb.SheetNames[3]).toBe("Exception Stat.");
 
     const statSheet = readWb.Sheets["Stat. Absen"];
-    const jsonRows = XLSX.utils.sheet_to_json(statSheet, { header: 1 }) as any[][];
+    const jsonRows = XLSX.utils.sheet_to_json(statSheet, { header: 1 }) as unknown[][];
 
     const goldenFixturePath = path.resolve(__dirname, "fixtures/adms/golden_reference.json");
     const goldenData: GoldenEmployee[] = JSON.parse(fs.readFileSync(goldenFixturePath, "utf-8"));

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { ThemeToggle } from "./ThemeToggle";
 import { id } from "@/lib/i18n/id";
@@ -10,26 +10,31 @@ interface HeaderProps {
   onMenuToggle: () => void;
 }
 
+const emptySubscribe = () => () => {};
+
+function getFormattedWibDate(): string {
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "Asia/Jakarta",
+    }).format(new Date());
+  } catch {
+    return new Date().toLocaleDateString("id-ID");
+  }
+}
+
 export function Header({ onMenuToggle }: HeaderProps) {
   const router = useRouter();
   const { user, role: userRole } = useCurrentUser();
-  const [todayFormatted, setTodayFormatted] = useState("Memuat tanggal...");
+  const todayFormatted = useSyncExternalStore(
+    emptySubscribe,
+    getFormattedWibDate,
+    () => "Memuat tanggal..."
+  );
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-
-  useEffect(() => {
-    try {
-      const formatted = new Intl.DateTimeFormat("id-ID", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        timeZone: "Asia/Jakarta",
-      }).format(new Date());
-      setTodayFormatted(formatted);
-    } catch {
-      setTodayFormatted(new Date().toLocaleDateString("id-ID"));
-    }
-  }, []);
 
   const handleLogout = async () => {
     try {

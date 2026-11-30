@@ -17,7 +17,7 @@ describe("Milestone F2: Device to ACC Flow End-to-End", () => {
   describe("1. Pure Engine Equivalence on 30-Day Fixture Backfill", () => {
     it("verifies that approval backfill of a pending employee with 30 days of punches matches the golden reference exactly", () => {
       // Pick target employee Marwan Sevanta (22090011)
-      const goldenMarwan = goldenEmployees.find((e: any) => e.meta.pin === "22090011");
+      const goldenMarwan = goldenEmployees.find((e: { meta: { pin: string } }) => e.meta.pin === "22090011");
       expect(goldenMarwan).toBeDefined();
 
       const shift1: ShiftConfig = {

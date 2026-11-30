@@ -145,7 +145,7 @@ export async function GET(req: NextRequest) {
     headers.set("Content-Disposition", `attachment; filename="${filename}"`);
     headers.set("Content-Length", String(fileBuffer.length));
 
-    return new Response(fileBuffer as any, {
+    return new Response(new Uint8Array(fileBuffer), {
       status: 200,
       headers,
     });

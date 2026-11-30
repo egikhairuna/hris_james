@@ -141,7 +141,7 @@ export async function getSettingsData(): Promise<{
       occurredAt: l.occurredAt.toISOString(),
     }));
 
-    const holidays: HolidayItem[] = (holidaysRaw || []).map((h: any) => ({
+    const holidays: HolidayItem[] = (holidaysRaw || []).map((h) => ({
       id: h.id,
       dateStr: h.date.toISOString().slice(0, 10),
       name: h.name,

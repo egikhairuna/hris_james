@@ -3,7 +3,7 @@ import { approvePendingEmployee, mergePendingEmployee } from "@/app/employees/pe
 import { auth } from "@/lib/auth";
 
 const { mockPrisma } = vi.hoisted(() => {
-  const p: any = {
+  const base = {
     employee: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
@@ -25,7 +25,10 @@ const { mockPrisma } = vi.hoisted(() => {
       create: vi.fn(),
     },
   };
-  p.$transaction = vi.fn(async (cb: (tx: any) => Promise<any>) => cb(p));
+  const p = {
+    ...base,
+    $transaction: vi.fn(async (cb: (tx: typeof base) => Promise<unknown>) => cb(base)),
+  };
   return { mockPrisma: p };
 });
 
@@ -65,7 +68,7 @@ describe("Milestone F1: Merge without Punch Rewriting and Unique Collision Preve
     vi.mocked(auth.api.getSession).mockResolvedValue({
       user: { id: "user_admin", role: "ADMIN", name: "Admin HR", email: "admin@hris.local" },
       session: { id: "sess_1", userId: "user_admin", expiresAt: new Date(Date.now() + 86400000) },
-    } as any);
+    } as never);
   });
 
   it("mergePendingEmployee does NOT rewrite Punch.pin and creates EmployeePinAlias instead", async () => {
@@ -84,8 +87,8 @@ describe("Milestone F1: Merge without Punch Rewriting and Unique Collision Preve
     };
 
     mockPrisma.employee.findUnique
-      .mockResolvedValueOnce(pendingEmployee as any)
-      .mockResolvedValueOnce(targetEmployee as any);
+      .mockResolvedValueOnce(pendingEmployee as never)
+      .mockResolvedValueOnce(targetEmployee as never);
 
     const result = await mergePendingEmployee("emp_pending_1", "emp_target_1");
 
@@ -135,8 +138,8 @@ describe("Milestone F1: Merge without Punch Rewriting and Unique Collision Preve
     };
 
     mockPrisma.employee.findUnique
-      .mockResolvedValueOnce(pendingEmployee as any)
-      .mockResolvedValueOnce(targetEmployee as any);
+      .mockResolvedValueOnce(pendingEmployee as never)
+      .mockResolvedValueOnce(targetEmployee as never);
 
     const result = await mergePendingEmployee("emp_pending_2", "emp_target_1");
 
@@ -155,13 +158,13 @@ describe("Milestone F1: Merge without Punch Rewriting and Unique Collision Preve
       employeeNo: null,
     };
 
-    mockPrisma.employee.findUnique.mockResolvedValue(pending as any);
+    mockPrisma.employee.findUnique.mockResolvedValue(pending as never);
     mockPrisma.employee.findFirst.mockResolvedValue(null);
     mockPrisma.employee.update.mockResolvedValue({
       ...pending,
       employeeNo: "22090012",
       status: "ACTIVE",
-    } as any);
+    } as never);
 
     // Omit employeeNo in form data: should default to pin
     const res = await approvePendingEmployee("emp_pending_3", {
@@ -195,8 +198,8 @@ describe("Milestone F1: Merge without Punch Rewriting and Unique Collision Preve
       name: "Marwan Sevanta",
     };
 
-    mockPrisma.employee.findUnique.mockResolvedValue(pending as any);
-    mockPrisma.employee.findFirst.mockResolvedValue(existingAnotherEmployee as any);
+    mockPrisma.employee.findUnique.mockResolvedValue(pending as never);
+    mockPrisma.employee.findFirst.mockResolvedValue(existingAnotherEmployee as never);
 
     const res = await approvePendingEmployee("emp_pending_4", {
       name: "New Recruit",

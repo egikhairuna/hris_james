@@ -23,13 +23,13 @@ describe("Authentication & Role Authorization Guards", () => {
 
   describe("Session Validation", () => {
     it("returns null when no active session exists", async () => {
-      vi.mocked(auth.api.getSession).mockResolvedValueOnce(null as any);
+      vi.mocked(auth.api.getSession).mockResolvedValueOnce(null as never);
       const session = await getCurrentSession();
       expect(session).toBeNull();
     });
 
     it("throws UNAUTHORIZED when requireSession is called without active session", async () => {
-      vi.mocked(auth.api.getSession).mockResolvedValueOnce(null as any);
+      vi.mocked(auth.api.getSession).mockResolvedValueOnce(null as never);
       await expect(requireSession()).rejects.toThrow("UNAUTHORIZED");
     });
 
@@ -48,7 +48,7 @@ describe("Authentication & Role Authorization Guards", () => {
           expiresAt: new Date(Date.now() + 3600000),
           token: "tok_123",
         },
-      } as any);
+      } as never);
 
       const session = await requireSession();
       expect(session.user.id).toBe("usr_hr_1");
@@ -72,7 +72,7 @@ describe("Authentication & Role Authorization Guards", () => {
           expiresAt: new Date(Date.now() + 3600000),
           token: "tok_viewer",
         },
-      } as any);
+      } as never);
 
       // VIEWER trying to access HR/ADMIN action
       await expect(requireRole(UserRole.ADMIN, UserRole.HR)).rejects.toThrow("FORBIDDEN");
@@ -96,7 +96,7 @@ describe("Authentication & Role Authorization Guards", () => {
           expiresAt: new Date(Date.now() + 3600000),
           token: "tok_hr",
         },
-      } as any);
+      } as never);
 
       // HR accessing HR/ADMIN allowed action
       const session = await requireRole(UserRole.ADMIN, UserRole.HR);
@@ -121,7 +121,7 @@ describe("Authentication & Role Authorization Guards", () => {
           expiresAt: new Date(Date.now() + 3600000),
           token: "tok_admin",
         },
-      } as any);
+      } as never);
 
       const adminSession = await requireRole(UserRole.ADMIN);
       expect(adminSession.user.role).toBe(UserRole.ADMIN);

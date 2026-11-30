@@ -11,7 +11,7 @@ import { logger } from "@/lib/logger";
 import { convertDeviceTimeToUtc, getBusinessDateStr } from "@/server/adms/date-utils";
 import { computeAttendanceDay, formatMinutesToDuration } from "@/server/attendance/engine";
 import { ShiftConfig } from "@/server/attendance/types";
-import { AttendanceStatus, UserRole } from "@prisma/client";
+import { AttendanceStatus, Prisma, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireSession, requireRole, getCurrentSession } from "@/lib/auth-guard";
 
@@ -151,7 +151,8 @@ export async function getAttendanceRecordsData(params?: {
     const fromDateObj = new Date(`${from}T00:00:00.000Z`);
     const toDateObj = new Date(`${to}T23:59:59.999Z`);
 
-    const where: any = {
+    const employeeWhere: Prisma.EmployeeWhereInput = {};
+    const where: Prisma.AttendanceDayWhereInput = {
       date: {
         gte: fromDateObj,
         lte: toDateObj,
@@ -163,22 +164,18 @@ export async function getAttendanceRecordsData(params?: {
     }
 
     if (params?.departmentId && params.departmentId !== "ALL") {
-      where.employee = {
-        ...where.employee,
-        departmentId: params.departmentId,
-      };
+      employeeWhere.departmentId = params.departmentId;
+      where.employee = employeeWhere;
     }
 
     if (params?.search && params.search.trim().length > 0) {
       const q = params.search.trim();
-      where.employee = {
-        ...where.employee,
-        OR: [
-          { pin: { contains: q, mode: "insensitive" } },
-          { name: { contains: q, mode: "insensitive" } },
-          { employeeNo: { contains: q, mode: "insensitive" } },
-        ],
-      };
+      employeeWhere.OR = [
+        { pin: { contains: q, mode: "insensitive" } },
+        { name: { contains: q, mode: "insensitive" } },
+        { employeeNo: { contains: q, mode: "insensitive" } },
+      ];
+      where.employee = employeeWhere;
     }
 
     const [total, records, departments, shifts, rawAdjustments] = await Promise.all([
@@ -259,7 +256,7 @@ export async function getAttendanceRecordsData(params?: {
       let shiftName = "Shift 1 (09:00 - 18:00)";
       let shiftCode = "1";
       if (r.shiftSnapshot && typeof r.shiftSnapshot === "object") {
-        const snap = r.shiftSnapshot as any;
+        const snap = r.shiftSnapshot as { name?: string; code?: string | number };
         shiftName = snap.name || shiftName;
         shiftCode = String(snap.code || "1");
       }
@@ -555,7 +552,7 @@ export async function createManualAdjustment(
         overtimeMin: computed.overtimeMin,
         status: finalStatus,
         flags,
-        shiftSnapshot: targetShift as any,
+        shiftSnapshot: targetShift as unknown as Prisma.InputJsonValue,
       },
     });
 
@@ -603,11 +600,11 @@ export async function createManualAdjustment(
     revalidatePath(`/employees/${params.employeeId}`);
 
     return { success: true, error: null };
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, params }, "Failed to apply manual adjustment");
     return {
       success: false,
-      error: err?.message || "Gagal menyimpan penyesuaian manual.",
+      error: err instanceof Error ? err.message : "Gagal menyimpan penyesuaian manual.",
     };
   }
 }

@@ -40,7 +40,19 @@ export function EmployeeList({
 }: EmployeeListProps) {
   const { canMutate } = useCurrentUser();
   const [data, setData] = useState<EmployeesDataResult>(initialData);
-  const [view, setView] = useState<"grid" | "list">(initialView);
+  const [view, setView] = useState<"grid" | "list">(() => {
+    if (typeof window !== "undefined" && !initialQuery?.q && !initialQuery?.dept && initialView === "grid") {
+      try {
+        const savedView = localStorage.getItem("absensi_employees_view");
+        if (savedView === "list" || savedView === "grid") {
+          return savedView;
+        }
+      } catch {
+        // Ignore localStorage access failures
+      }
+    }
+    return initialView;
+  });
   const [activeTab, setActiveTab] = useState<"active" | "archived">(
     initialQuery?.tab === "archived" ? "archived" : "active"
   );
@@ -56,20 +68,6 @@ export function EmployeeList({
   const [actionFeedback, setActionFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const router = useRouter();
-
-  // Remember view in localStorage (wrapped in try/catch)
-  useEffect(() => {
-    try {
-      const savedView = localStorage.getItem("absensi_employees_view");
-      if (savedView === "list" || savedView === "grid") {
-        if (!initialQuery?.q && !initialQuery?.dept && initialView === "grid") {
-          setView(savedView);
-        }
-      }
-    } catch {
-      // Ignore localStorage access failures
-    }
-  }, [initialView, initialQuery]);
 
   const updateView = (nextView: "grid" | "list") => {
     setView(nextView);

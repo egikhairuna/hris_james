@@ -226,7 +226,7 @@ export function computeAttendanceDay(input: ComputeDayInput): ComputedDayResult 
       firstInTimeStr = firstInInfo.timeStr;
       lastOutTimeStr = lastOutInfo.timeStr;
 
-      let inMin = firstInInfo.minutes;
+      const inMin = firstInInfo.minutes;
       let outMin = lastOutInfo.minutes;
 
       if (effectiveShift.crossesMidnight && outMin < inMin) {

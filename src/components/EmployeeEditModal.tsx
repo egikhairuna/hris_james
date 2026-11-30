@@ -66,20 +66,6 @@ export function EmployeeEditModal({
   useEffect(() => {
     if (isOpen) {
       triggerRef.current = document.activeElement as HTMLElement;
-      setName(employee.name);
-      setJobTitle(employee.jobTitle || "");
-      setBankAccount(employee.bankAccount || "");
-      setEmployeeNo(employee.employeeNo || employee.pin);
-      setDepartmentId(employee.departmentId || (departments[0]?.id || ""));
-      setStatus(employee.status);
-      setJoinedAt(
-        employee.joinedAt ? employee.joinedAt.slice(0, 10) : new Date().toISOString().slice(0, 10)
-      );
-      setPhotoPreview(null);
-      setPhotoBase64(null);
-      setRemovePhoto(false);
-      setError(null);
-
       // Focus modal container
       setTimeout(() => {
         const firstInput = modalRef.current?.querySelector("input") as HTMLElement | null;
@@ -88,7 +74,7 @@ export function EmployeeEditModal({
     } else {
       triggerRef.current?.focus();
     }
-  }, [isOpen, employee, departments]);
+  }, [isOpen]);
 
   // Focus trap & Escape listener
   useEffect(() => {
@@ -231,8 +217,8 @@ export function EmployeeEditModal({
 
       onSuccess();
       onClose();
-    } catch (err: any) {
-      setError(err?.message || "Terjadi kesalahan saat menyimpan data.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Terjadi kesalahan saat menyimpan data.");
     } finally {
       setLoading(false);
     }

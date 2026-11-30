@@ -47,7 +47,7 @@ describe("Server Actions Security & Role Guards", () => {
 
   describe("Unauthenticated Access Rejection", () => {
     beforeEach(() => {
-      vi.mocked(auth.api.getSession).mockResolvedValue(null as any);
+      vi.mocked(auth.api.getSession).mockResolvedValue(null as never);
     });
 
     it("rejects approveDevice when unauthenticated", async () => {
@@ -126,7 +126,7 @@ describe("Server Actions Security & Role Guards", () => {
           expiresAt: new Date(Date.now() + 3600000),
           token: "tok_v",
         },
-      } as any);
+      } as never);
     });
 
     it("blocks approveDevice for VIEWER", async () => {

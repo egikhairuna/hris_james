@@ -294,7 +294,7 @@ export async function buildHorizontalMonthlyReportWorkbook(
     // Rebalancing calculations per User's Monthly Target Rule:
     let finalM = 0;
     let finalA = 0;
-    let finalS = sickDaysCount;
+    const finalS = sickDaysCount;
     let finalL = 0;
     const finalKT = ktDaysCount;
 

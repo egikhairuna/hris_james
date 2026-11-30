@@ -141,9 +141,9 @@ describe("Horizontal Single-Sheet Monthly Report Generator", () => {
 
     // Row 4 (Day 2): 7h 30m, under 8h orange fill
     expect(sheet?.getCell(4, 4).value).toBe("7:30");
-    const totalCellFill = sheet?.getCell(4, 4).fill as any;
+    const totalCellFill = sheet?.getCell(4, 4).fill as { fgColor?: { argb?: string } } | undefined;
     expect(totalCellFill).toBeDefined();
-    expect(totalCellFill.fgColor.argb).toBe("FFFDBA74"); // Orange 300
+    expect(totalCellFill?.fgColor?.argb).toBe("FFFDBA74"); // Orange 300
 
     // Row 5 (Day 3): Sakit
     expect(sheet?.getCell(5, 2).value).toBe("Sakit");

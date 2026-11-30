@@ -355,11 +355,11 @@ export async function getPayrollData(params?: {
       monthRecords: formattedMonthRecords,
       error: null,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err }, "Failed to fetch payroll data");
     return {
       ...fallback,
-      error: err?.message || "Gagal memuat data payroll dan kehadiran.",
+      error: err instanceof Error ? err.message : "Gagal memuat data payroll dan kehadiran.",
     };
   }
 }
@@ -486,11 +486,11 @@ export async function savePayrollRecord(
 
     revalidatePath("/payroll");
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     logger.error({ err, input }, "Failed to save payroll record");
     return {
       success: false,
-      error: err?.message || "Gagal menyimpan data slip gaji.",
+      error: err instanceof Error ? err.message : "Gagal menyimpan data slip gaji.",
     };
   }
 }
