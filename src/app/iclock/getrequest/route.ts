@@ -6,6 +6,12 @@ import { AdmsCaptureService } from "@/server/adms/capture";
 import { AdmsCommandService } from "@/server/adms/command";
 import { AdmsResponder } from "@/server/adms/responder";
 import { RawDeviceRequest } from "@/server/adms/types";
+import {
+  checkAdmsRateLimit,
+  extractTrustedClientIp,
+  stripSensitiveHeaders,
+  validateDeviceSn,
+} from "@/server/adms/http-guard";
 
 export async function GET(req: NextRequest) {
   const query: Record<string, string> = {};
@@ -13,27 +19,32 @@ export async function GET(req: NextRequest) {
     query[key] = val;
   });
 
-  const headers: Record<string, string> = {};
-  req.headers.forEach((val, key) => {
-    headers[key] = val;
-  });
+  const sn = validateDeviceSn(query.SN || query.sn);
+  if (!sn) {
+    return new Response("Invalid SN\n", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
 
-  const sourceIp =
-    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
-    req.headers.get("x-real-ip") ||
-    "127.0.0.1";
+  const sourceIp = extractTrustedClientIp(req);
+  const limit = checkAdmsRateLimit(sourceIp, sn);
+  if (!limit.allowed) {
+    return new Response("Rate limit exceeded\n", {
+      status: 429,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Retry-After": String(limit.retryAfterSec),
+      },
+    });
+  }
 
   const rawReq: RawDeviceRequest = {
     method: "GET",
     path: req.nextUrl.pathname,
     query,
-    headers,
+    headers: stripSensitiveHeaders(req.headers),
     rawBody: null,
     sourceIp,
     receivedAt: new Date(),
   };
-
-  const sn = query.SN || query.sn || "UNKNOWN";
 
   // Capture mode: store raw request telemetry
   await AdmsCaptureService.captureRequest(rawReq);

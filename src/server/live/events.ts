@@ -1,9 +1,9 @@
 // Live Event Broker for Server-Sent Events (SSE)
-// Supports Postgres LISTEN/NOTIFY and in-memory replay buffer for Last-Event-ID resume.
+// Single-process globalThis singleton EventEmitter with 100-event replay buffer for Last-Event-ID resume.
+// Note: Suitable for single-container deployment (Docker/VPS); horizontal multi-instance scaling would require Postgres LISTEN/NOTIFY or Redis pub/sub.
 // Governing Rule: R-02 (no em dashes)
 
 import { EventEmitter } from "events";
-import { logger } from "@/lib/logger";
 
 export interface LiveEvent {
   id: string;
@@ -12,32 +12,50 @@ export interface LiveEvent {
   timestamp: string;
 }
 
-const eventEmitter = new EventEmitter();
-eventEmitter.setMaxListeners(200);
-
-// In-memory circular buffer for last 100 events to support SSE reconnection
 const MAX_BUFFER_SIZE = 100;
-const eventBuffer: LiveEvent[] = [];
-let eventSeq = 0;
+
+interface LiveBrokerState {
+  emitter: EventEmitter;
+  buffer: LiveEvent[];
+  seq: number;
+}
+
+const globalForLiveBroker = globalThis as unknown as {
+  __absensiLiveBroker?: LiveBrokerState;
+};
+
+function getBroker(): LiveBrokerState {
+  if (!globalForLiveBroker.__absensiLiveBroker) {
+    const emitter = new EventEmitter();
+    emitter.setMaxListeners(200);
+    globalForLiveBroker.__absensiLiveBroker = {
+      emitter,
+      buffer: [],
+      seq: 0,
+    };
+  }
+  return globalForLiveBroker.__absensiLiveBroker;
+}
 
 /**
  * Publishes an event to all connected SSE clients and stores it in the replay buffer.
  */
 export function publishLiveEvent(type: LiveEvent["type"], data: any): LiveEvent {
-  eventSeq++;
+  const broker = getBroker();
+  broker.seq++;
   const event: LiveEvent = {
-    id: `evt_${Date.now()}_${eventSeq}`,
+    id: `evt_${Date.now()}_${broker.seq}`,
     type,
     data,
     timestamp: new Date().toISOString(),
   };
 
-  eventBuffer.push(event);
-  if (eventBuffer.length > MAX_BUFFER_SIZE) {
-    eventBuffer.shift();
+  broker.buffer.push(event);
+  if (broker.buffer.length > MAX_BUFFER_SIZE) {
+    broker.buffer.shift();
   }
 
-  eventEmitter.emit("live-event", event);
+  broker.emitter.emit("live-event", event);
   return event;
 }
 
@@ -46,17 +64,19 @@ export function publishLiveEvent(type: LiveEvent["type"], data: any): LiveEvent 
  */
 export function getBufferedEventsSince(lastEventId?: string | null): LiveEvent[] {
   if (!lastEventId) return [];
-  const idx = eventBuffer.findIndex((e) => e.id === lastEventId);
+  const broker = getBroker();
+  const idx = broker.buffer.findIndex((e) => e.id === lastEventId);
   if (idx === -1) return [];
-  return eventBuffer.slice(idx + 1);
+  return broker.buffer.slice(idx + 1);
 }
 
 /**
  * Subscribes a listener to new live events. Returns an unsubscribe function.
  */
 export function subscribeLiveEvents(listener: (event: LiveEvent) => void): () => void {
-  eventEmitter.on("live-event", listener);
+  const broker = getBroker();
+  broker.emitter.on("live-event", listener);
   return () => {
-    eventEmitter.off("live-event", listener);
+    broker.emitter.off("live-event", listener);
   };
 }

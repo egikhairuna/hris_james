@@ -5,13 +5,23 @@ import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { AdmsCommandItem } from "./types";
 
+let cmdSeq = 0;
+
+function generateNumericCommandId(): string {
+  cmdSeq = (cmdSeq + 1) % 1000;
+  // Positive numeric command ID compatible with ZKTeco PUSH C:<ID>:<CMD> format
+  return `${Math.floor(Date.now() / 1000)}${String(cmdSeq).padStart(3, "0")}`;
+}
+
 export class AdmsCommandService {
   /**
-   * Enqueues a command for a target device.
+   * Enqueues a command for a target device with a numeric command ID.
    */
   static async enqueueCommand(deviceId: string, command: string): Promise<string> {
+    const numericId = generateNumericCommandId();
     const cmd = await prisma.deviceCommand.create({
       data: {
+        id: numericId,
         deviceId,
         command,
         status: "PENDING",
@@ -23,10 +33,9 @@ export class AdmsCommandService {
   }
 
   /**
-   * Enqueues the standard 'request user list' command (DATA QUERY USERINFO).
+   * Enqueues the user list query command (DATA QUERY USERINFO) for PUSH v2.4.1 terminals.
    */
   static async requestUserList(deviceId: string): Promise<string> {
-    // Official ZKTeco PUSH protocol command for querying all user PINs and names
     return this.enqueueCommand(deviceId, "DATA QUERY USERINFO");
   }
 

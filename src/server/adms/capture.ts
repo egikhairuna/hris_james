@@ -6,7 +6,43 @@ import { logger } from "@/lib/logger";
 import { RawDeviceRequest } from "./types";
 import { Device, DeviceStatus } from "@prisma/client";
 
-const MAX_BODY_BYTES = 1024 * 1024; // 1 MB cap per Section 2
+const MAX_BODY_BYTES = 1024 * 1024; // 1 MB cap
+const MAX_PENDING_DEVICES = 20;
+const MAX_RAW_PER_DEVICE_PER_HOUR = 120;
+const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+const globalForAdmsCapture = globalThis as unknown as {
+  lastAdmsPruneAt?: number;
+  rawHourlyCounter?: Map<string, { hourKey: string; count: number }>;
+};
+
+function getRawHourlyCounter() {
+  if (!globalForAdmsCapture.rawHourlyCounter) {
+    globalForAdmsCapture.rawHourlyCounter = new Map();
+  }
+  return globalForAdmsCapture.rawHourlyCounter;
+}
+
+function shouldStoreRawRow(sn: string | null, req: RawDeviceRequest): boolean {
+  // Skip storing empty /iclock/getrequest polls (no INFO param and no body)
+  if (req.path === "/iclock/getrequest" && !req.rawBody && !req.query.INFO && !req.query.info) {
+    return false;
+  }
+
+  if (!sn) return false;
+  const hourKey = new Date().toISOString().slice(0, 13);
+  const map = getRawHourlyCounter();
+  const entry = map.get(sn);
+  if (!entry || entry.hourKey !== hourKey) {
+    map.set(sn, { hourKey, count: 1 });
+    return true;
+  }
+  if (entry.count >= MAX_RAW_PER_DEVICE_PER_HOUR) {
+    return false;
+  }
+  entry.count++;
+  return true;
+}
 
 export class AdmsCaptureService {
   /**
@@ -15,8 +51,12 @@ export class AdmsCaptureService {
   static async captureRequest(req: RawDeviceRequest): Promise<{
     device: Device | null;
     rawRequestId: string;
+    dropped?: boolean;
   }> {
     const sn = req.query.SN || req.query.sn || null;
+
+    // Trigger daily background prune with advisory lock (non-blocking)
+    void this.maybeRunScheduledPrune();
 
     // Truncate raw body if it exceeds 1MB to prevent memory exhaustion
     let safeBody = req.rawBody;
@@ -29,7 +69,7 @@ export class AdmsCaptureService {
       let device: Device | null = null;
 
       if (sn) {
-        // Find existing device or auto-register as PENDING
+        // Find existing device or auto-register as PENDING (up to cap)
         device = await prisma.device.findUnique({
           where: { sn },
         });
@@ -43,6 +83,14 @@ export class AdmsCaptureService {
         const firmware = req.query.language || null;
 
         if (!device) {
+          const pendingCount = await prisma.device.count({
+            where: { status: DeviceStatus.PENDING },
+          });
+          if (pendingCount >= MAX_PENDING_DEVICES) {
+            logger.warn({ sn, pendingCount }, "Pending device cap reached: dropping unknown SN");
+            return { device: null, rawRequestId: "", dropped: true };
+          }
+
           device = await prisma.device.create({
             data: {
               sn,
@@ -68,6 +116,10 @@ export class AdmsCaptureService {
         }
       }
 
+      if (!shouldStoreRawRow(sn, req)) {
+        return { device, rawRequestId: "" };
+      }
+
       // Record in device_raw_request
       const rawRecord = await prisma.deviceRawRequest.create({
         data: {
@@ -88,6 +140,42 @@ export class AdmsCaptureService {
       logger.error({ err: error, sn, path: req.path }, "Failed to persist raw ADMS request");
       // Fallback: return dummy id so caller can still reply safely without crashing
       return { device: null, rawRequestId: "fallback-error" };
+    }
+  }
+
+  /**
+   * Runs daily retention pruning guarded by a Postgres advisory lock.
+   */
+  static async maybeRunScheduledPrune(): Promise<void> {
+    const now = Date.now();
+    if (
+      globalForAdmsCapture.lastAdmsPruneAt &&
+      now - globalForAdmsCapture.lastAdmsPruneAt < PRUNE_INTERVAL_MS
+    ) {
+      return;
+    }
+    globalForAdmsCapture.lastAdmsPruneAt = now;
+
+    try {
+      const retentionDays = Math.max(
+        1,
+        parseInt(process.env.ADMS_RAW_RETENTION_DAYS || "14", 10) || 14
+      );
+      const lockRows = await prisma.$queryRaw<{ pg_try_advisory_lock: boolean }[]>`
+        SELECT pg_try_advisory_lock(74829202)
+      `;
+      if (!lockRows?.[0]?.pg_try_advisory_lock) return;
+
+      try {
+        const deleted = await this.pruneOldRawRequests(retentionDays);
+        if (deleted > 0) {
+          logger.info({ deleted, retentionDays }, "Pruned expired ADMS raw request logs");
+        }
+      } finally {
+        await prisma.$queryRaw`SELECT pg_advisory_unlock(74829202)`;
+      }
+    } catch {
+      // Non-blocking background maintenance
     }
   }
 

@@ -1,12 +1,17 @@
 # Progress Tracker: Absensi
 
 ## Current Milestone
-* **Milestone:** P1 (Production Hardening: Security, Access Control, and Secrets)
-* **Status:** COMPLETED (Gate delivery-gate-P1.md PASS; awaiting user "continue" for P2)
+* **Milestone:** P2 (Production Hardening: ADMS Endpoint Hardening & SSE Broker)
+* **Status:** COMPLETED (Gate delivery-gate-P2.md PASS; awaiting user "continue" for P3)
 
 ---
 
 ## Done Items
+0. **Milestone P2 Execution (Production Hardening: ADMS Endpoint Hardening & SSE Broker):**
+   - **HTTP Guards (`src/server/adms/http-guard.ts`):** Added per-IP (120/min) & per-SN (60/min) rate limits, streaming 1 MB body cap (HTTP 413 before buffering), SN format validation (HTTP 400), sensitive header stripping, and `TRUSTED_PROXY`-gated last-hop `x-forwarded-for` extraction across `/iclock/cdata`, `/iclock/getrequest`, and `/iclock/devicecmd`.
+   - **Capture Caps & Pruning (`src/server/adms/capture.ts`):** Capped `PENDING` devices at 20, capped raw logs at 120/device/hour, stopped storing empty `getrequest` polls, and scheduled daily advisory-locked pruning (`ADMS_RAW_RETENTION_DAYS`, default 14).
+   - **Commands & SSE (`command.ts`, `events.ts`):** Switched to numeric command IDs, removed unverified "official" claim, moved SSE broker onto `globalThis` singleton, and verified live TAP delivery to `/api/live/stream`.
+   - **Tests & Gate:** Added `tests/p2-adms-hardening.test.ts` (19/19 passed across P2 + ADMS + antislop) and `docs/delivery-gate-P2.md`.
 0. **Milestone P1 Execution (Production Hardening: Security, Access Control, and Secrets):**
    - **Payroll & Least-Privilege RBAC:** Restricted `getPayrollData()` and `/payroll` to `ADMIN` + `HR`, hid `/payroll` nav from `VIEWER`, removed unused `sendPayslipEmail()`, stripped `bankAccount` for `VIEWER` in employee queries, restricted `getRawRequests()` and `getIngestErrors()` to `ADMIN`, and guarded `getPendingDeviceBannerStatus()` with `ADMIN`/`HR`. Preserved `PayrollView.tsx` UI and WhatsApp save workflow untouched per user request.
    - **Auth, Setup, and Credentials Hardening:** Removed default credentials from `scripts/create-admin.ts`, enforced 12-char password policy (`src/lib/password-policy.ts`), gated `/setup` behind `SETUP_TOKEN` + `pg_advisory_xact_lock` + 404 once initialized, disabled Better Auth `cookieCache`, hardened cookie flags & argon2id params, and enforced server-side per-IP + per-email lockout (HTTP 429) on `/api/auth/sign-in/email`.
