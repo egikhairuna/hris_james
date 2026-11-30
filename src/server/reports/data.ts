@@ -92,18 +92,33 @@ export async function fetchReportDataset(options: {
     assignments.map((a) => [assignmentKey(a.employeeId, a.date.toISOString().slice(0, 10)), a])
   );
 
-  // 4. Query AttendanceDays
-  const attendanceDays = await prisma.attendanceDay.findMany({
-    where: {
-      employeeId: { in: empIds },
-      date: { gte: startObj, lte: endObj },
-    },
-  });
+  // 4. Query AttendanceDays & Manual Adjustments
+  const [attendanceDays, adjustments] = await Promise.all([
+    prisma.attendanceDay.findMany({
+      where: {
+        employeeId: { in: empIds },
+        date: { gte: startObj, lte: endObj },
+      },
+    }),
+    prisma.adjustment.findMany({
+      where: {
+        employeeId: { in: empIds },
+        date: { gte: startObj, lte: endObj },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
 
   const attKey = (empId: string, dateStr: string) => `${empId}_${dateStr}`;
   const attendanceMap = new Map(
     attendanceDays.map((a) => [attKey(a.employeeId, a.date.toISOString().slice(0, 10)), a])
   );
+  const adjustmentStatusMap = new Map<string, string>();
+  for (const adj of adjustments) {
+    if (adj.field === "status") {
+      adjustmentStatusMap.set(attKey(adj.employeeId, adj.date.toISOString().slice(0, 10)), adj.newValue);
+    }
+  }
 
   // 5. Query Punches for all employees across date range
   const startUtc = convertDeviceTimeToUtc(`${startDate} 00:00:00`, timezone);
@@ -198,11 +213,11 @@ export async function fetchReportDataset(options: {
         absentMin = att.absentMin;
         workedMin = att.workedMin;
         status = att.status;
-        flags = (att.flags as string[]) || [];
+        flags = [...((att.flags as string[]) || [])];
       } else if (dayPunches.length > 0) {
         // Compute dynamically if not yet precalculated
         const dateUtcList = dayPunches.map((t) =>
-          convertDeviceTimeToUtc(`${d.dateStr} ${t}:00`, timezone)
+          convertDeviceTimeToUtc(`${d.dateStr} ${t.replace(".", ":")}:00`, timezone)
         );
         const comp = computeAttendanceDay({
           employeeId: emp.id,
@@ -219,7 +234,12 @@ export async function fetchReportDataset(options: {
         absentMin = comp.absentMin;
         workedMin = comp.workedMin;
         status = comp.status;
-        flags = comp.flags;
+        flags = [...comp.flags];
+      }
+
+      const adjStatus = adjustmentStatusMap.get(attKey(emp.id, d.dateStr));
+      if (adjStatus && !flags.includes(adjStatus)) {
+        flags.push(adjStatus);
       }
 
       if (status !== AttendanceStatus.ABSENT && status !== "ABSENT") {

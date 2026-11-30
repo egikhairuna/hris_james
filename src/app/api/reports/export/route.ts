@@ -11,6 +11,7 @@ import { buildSheetJsBiff8Buffer } from "@/server/reports/sheetjs-generator";
 import { buildHorizontalMonthlyReportWorkbook } from "@/server/reports/horizontal-sheet-generator";
 import { getCurrentSession } from "@/lib/auth-guard";
 import { consumeRateLimit } from "@/lib/rate-limit";
+import { getCurrentWibMonth } from "@/lib/employee-utils";
 import { UserRole } from "@prisma/client";
 
 export async function GET(req: NextRequest) {
@@ -49,8 +50,13 @@ export async function GET(req: NextRequest) {
 
   try {
     const searchParams = req.nextUrl.searchParams;
-    const startDate = searchParams.get("startDate") || "2026-09-01";
-    const endDate = searchParams.get("endDate") || "2026-09-30";
+    const wib = getCurrentWibMonth();
+    const daysInWibMonth = new Date(Date.UTC(wib.year, wib.month, 0)).getUTCDate();
+    const defaultStart = `${wib.year}-${String(wib.month).padStart(2, "0")}-01`;
+    const defaultEnd = `${wib.year}-${String(wib.month).padStart(2, "0")}-${String(daysInWibMonth).padStart(2, "0")}`;
+
+    const startDate = searchParams.get("startDate") || defaultStart;
+    const endDate = searchParams.get("endDate") || defaultEnd;
     const departmentId = searchParams.get("departmentId") || "ALL";
     const format = (searchParams.get("format") || "xlsx").toLowerCase() as "xlsx" | "xls";
     const employeeIdsParam = searchParams.get("employeeIds");

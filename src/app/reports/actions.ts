@@ -9,6 +9,7 @@ import { logger } from "@/lib/logger";
 import { fetchReportDataset } from "@/server/reports/data";
 import { ReportDataset } from "@/server/reports/types";
 import { requireSession } from "@/lib/auth-guard";
+import { getCurrentWibMonth } from "@/lib/employee-utils";
 
 export interface ReportsPageData {
   dataset: ReportDataset;
@@ -26,8 +27,13 @@ export async function getReportsData(params?: {
   await connection();
   await requireSession();
 
-  const startDate = params?.startDate || "2026-09-01";
-  const endDate = params?.endDate || "2026-09-30";
+  const wib = getCurrentWibMonth();
+  const daysInWibMonth = new Date(Date.UTC(wib.year, wib.month, 0)).getUTCDate();
+  const defaultStart = `${wib.year}-${String(wib.month).padStart(2, "0")}-01`;
+  const defaultEnd = `${wib.year}-${String(wib.month).padStart(2, "0")}-${String(daysInWibMonth).padStart(2, "0")}`;
+
+  const startDate = params?.startDate || defaultStart;
+  const endDate = params?.endDate || defaultEnd;
   const departmentId = params?.departmentId || "ALL";
 
   try {

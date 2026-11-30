@@ -224,8 +224,18 @@ export async function buildHorizontalMonthlyReportWorkbook(
       cellTotal.border = thinBorder;
 
       const hasPunches = dayData && (dayData.firstIn || dayData.lastOut);
-      const isSick = dayData && (dayData.status === "LEAVE_SAKIT" || dayData.status === "SAKIT");
-      const isIzin = dayData && (dayData.status === "LEAVE_IZIN" || dayData.status === "IZIN" || dayData.status === "LEAVE");
+      const dayFlags = dayData?.flags || [];
+      const isSick =
+        dayData &&
+        (dayData.status === "LEAVE_SAKIT" ||
+          dayData.status === "SAKIT" ||
+          dayFlags.includes("SAKIT"));
+      const isIzin =
+        dayData &&
+        (dayData.status === "LEAVE_IZIN" ||
+          dayData.status === "IZIN" ||
+          dayData.status === "LEAVE" ||
+          dayFlags.includes("IZIN"));
 
       if (isSick) {
         sickDaysCount++;
