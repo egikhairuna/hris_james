@@ -271,7 +271,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
         if (showFeedback) {
           setFeedback({
             type: "success",
-            text: `Data payroll untuk ${data.selectedEmployee.name} periode ${periodLabel} berhasil disimpan ke database.`,
+            text: `Data payroll untuk ${data.selectedEmployee.name} periode ${periodLabel} berhasil dibuat.`,
           });
         }
       } else {
@@ -284,7 +284,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
       }
     } catch (err: unknown) {
       if (showFeedback) {
-        setFeedback({ type: "error", text: err instanceof Error ? err.message : "Terjadi kesalahan saat menyimpan." });
+        setFeedback({ type: "error", text: err instanceof Error ? err.message : "Terjadi kesalahan saat membuat." });
       }
     } finally {
       setSaveLoading(false);
