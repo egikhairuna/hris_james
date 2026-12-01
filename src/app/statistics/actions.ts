@@ -9,7 +9,6 @@ import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { convertDeviceTimeToUtc, getBusinessDateStr } from "@/server/adms/date-utils";
 import { computeAttendanceDay } from "@/server/attendance/engine";
-import { ShiftConfig } from "@/server/attendance/types";
 import { AttendanceStatus } from "@prisma/client";
 import { requireSession } from "@/lib/auth-guard";
 
@@ -71,17 +70,6 @@ export interface DailyStatisticsData {
   error: string | null;
 }
 
-const defaultShift: ShiftConfig = {
-  code: "1",
-  name: "Shift 1",
-  startTime: "09:00",
-  endTime: "18:00",
-  workMinutes: 540,
-  graceMinutes: 0,
-  breakMinutes: 0,
-  crossesMidnight: false,
-};
-
 export async function getDailyStatisticsData(
   targetDateStr?: string
 ): Promise<DailyStatisticsData> {
@@ -110,11 +98,12 @@ export async function getDailyStatisticsData(
   };
 
   try {
-    // 1. Fetch active employees with department
+    // 1. Fetch active employees with department & pin aliases
     const employees = await prisma.employee.findMany({
       where: { status: "ACTIVE" },
       include: {
         department: true,
+        pinAliases: { select: { pin: true } },
       },
       orderBy: { pin: "asc" },
     });
@@ -123,27 +112,36 @@ export async function getDailyStatisticsData(
       return fallbackData;
     }
 
-    // 2. Fetch assignments for target date
+    // 2. Fetch assignments, materialized attendanceDay rows, holiday, and punches for target date
     const dateObj = new Date(`${selectedDate}T00:00:00.000Z`);
-    const assignments = await prisma.scheduleAssignment.findMany({
-      where: { date: dateObj },
-      include: { shift: true },
-    });
-    const assignmentMap = new Map(assignments.map((a) => [a.employeeId, a]));
-
-    // 3. Fetch punches for target date
     const startUtc = convertDeviceTimeToUtc(`${selectedDate} 00:00:00`, timezone);
     const endUtc = convertDeviceTimeToUtc(`${selectedDate} 23:59:59`, timezone);
 
-    const dayPunches = await prisma.punch.findMany({
-      where: {
-        punchTime: {
-          gte: startUtc,
-          lte: endUtc,
+    const [assignments, attendanceDayRows, holidayRow, dayPunches] = await Promise.all([
+      prisma.scheduleAssignment.findMany({
+        where: { date: dateObj },
+        include: { shift: true },
+      }),
+      prisma.attendanceDay.findMany({
+        where: { date: dateObj },
+      }),
+      prisma.holiday.findFirst({
+        where: { date: dateObj },
+        select: { id: true, name: true },
+      }),
+      prisma.punch.findMany({
+        where: {
+          punchTime: {
+            gte: startUtc,
+            lte: endUtc,
+          },
         },
-      },
-      orderBy: { punchTime: "asc" },
-    });
+        orderBy: { punchTime: "asc" },
+      }),
+    ]);
+
+    const assignmentMap = new Map(assignments.map((a) => [a.employeeId, a]));
+    const attendanceMap = new Map(attendanceDayRows.map((ad) => [ad.employeeId, ad]));
 
     const punchesByPin = new Map<string, Date[]>();
     for (const p of dayPunches) {
@@ -185,11 +183,23 @@ export async function getDailyStatisticsData(
       };
 
       const assignment = assignmentMap.get(emp.id);
+      const att = attendanceMap.get(emp.id);
+
+      const empPins = [emp.pin, ...emp.pinAliases.map((a) => a.pin)];
+      const punches = empPins
+        .flatMap((pin) => punchesByPin.get(pin) || [])
+        .sort((a, b) => a.getTime() - b.getTime());
+
       const isOffOrLeave =
-        assignment &&
-        (assignment.specialCode === 25 ||
-          assignment.specialCode === 26 ||
-          assignment.shiftId === null);
+        !att?.firstIn &&
+        punches.length === 0 &&
+        ((assignment &&
+          (assignment.specialCode === 25 ||
+            assignment.specialCode === 26 ||
+            assignment.shiftId === null)) ||
+          Boolean(holidayRow) ||
+          att?.status === AttendanceStatus.HOLIDAY ||
+          att?.status === AttendanceStatus.LEAVE);
 
       if (isOffOrLeave) {
         continue;
@@ -198,16 +208,31 @@ export async function getDailyStatisticsData(
       scheduledCount++;
       deptEntry.scheduled++;
 
-      const punches = punchesByPin.get(emp.pin) || [];
-      const computed = computeAttendanceDay({
-        employeeId: emp.id,
-        dateStr: selectedDate,
-        punches,
-        shift: defaultShift,
-        scheduleCode: "1",
-      });
+      // Prefer materialized AttendanceDay; fallback to engine with flexible rule (shift: null)
+      const fallbackComputed =
+        !att && punches.length > 0
+          ? computeAttendanceDay({
+              employeeId: emp.id,
+              dateStr: selectedDate,
+              punches,
+              shift: null,
+              scheduleCode: "1",
+            })
+          : null;
 
-      if (computed.status !== AttendanceStatus.ABSENT) {
+      const status = att?.status ?? fallbackComputed?.status ?? AttendanceStatus.ABSENT;
+      const lateMin = att ? att.lateMin : (fallbackComputed?.lateMin ?? 0);
+      const earlyLeaveMin = att ? att.earlyLeaveMin : (fallbackComputed?.earlyLeaveMin ?? 0);
+
+      const isPresent =
+        Boolean(att?.firstIn) ||
+        status === AttendanceStatus.PRESENT ||
+        status === AttendanceStatus.LATE ||
+        status === AttendanceStatus.EARLY_LEAVE ||
+        status === AttendanceStatus.LATE_AND_EARLY ||
+        status === AttendanceStatus.INCOMPLETE;
+
+      if (isPresent) {
         presentCount++;
         deptEntry.present++;
       } else {
@@ -219,23 +244,23 @@ export async function getDailyStatisticsData(
         deptEntry.absent++;
       }
 
-      if (computed.lateMin > 0) {
+      if (lateMin > 0) {
         lateCount++;
-        totalLateMin += computed.lateMin;
+        totalLateMin += lateMin;
         deptEntry.late++;
       }
 
-      if (computed.earlyLeaveMin > 0) {
+      if (earlyLeaveMin > 0) {
         earlyLeaveCount++;
-        totalEarlyMin += computed.earlyLeaveMin;
+        totalEarlyMin += earlyLeaveMin;
       }
 
-      if (computed.status === AttendanceStatus.INCOMPLETE || punches.length === 1) {
+      if (status === AttendanceStatus.INCOMPLETE || punches.length === 1) {
         incompleteCount++;
-        const singlePunch = punches[0];
+        const singlePunch = punches[0] || att?.firstIn || att?.lastOut || null;
         const tapFormatted = singlePunch ? timeFormatter.format(singlePunch) : "N/A";
 
-        // If punch before 13:30, it is Masuk without Keluar (missing Keluar)
+        // If punch on or before 14:00, it is Masuk without Keluar (missing Keluar)
         const hourNum = singlePunch
           ? parseInt(
               new Intl.DateTimeFormat("en-US", {
@@ -246,7 +271,7 @@ export async function getDailyStatisticsData(
               10
             )
           : 9;
-        const missingType = hourNum < 13 ? "KELUAR" : "MASUK";
+        const missingType = hourNum <= 14 ? "KELUAR" : "MASUK";
 
         incompleteList.push({
           pin: emp.pin,

@@ -33,7 +33,7 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
   const [dayStatusModal, setDayStatusModal] = useState<{
     isOpen: boolean;
     day: CalendarDayItem | null;
-    selectedType: "SAKIT" | "IZIN" | "MANGKIR";
+    selectedType: "SAKIT" | "IZIN" | "LIBUR";
     reason: string;
   }>({
     isOpen: false,
@@ -162,6 +162,13 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
       return (
         <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
           Izin
+        </span>
+      );
+    }
+    if (flags.includes("LIBUR")) {
+      return (
+        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300">
+          Libur
         </span>
       );
     }
@@ -611,8 +618,8 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
                               ? "SAKIT"
                               : d.flags.includes("IZIN")
                               ? "IZIN"
-                              : d.flags.includes("MANGKIR")
-                              ? "MANGKIR"
+                              : d.flags.includes("LIBUR") || d.status === "HOLIDAY"
+                              ? "LIBUR"
                               : "SAKIT",
                             reason: "",
                           });
@@ -777,15 +784,15 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDayStatusModal((prev) => ({ ...prev, selectedType: "MANGKIR" }))}
+                  onClick={() => setDayStatusModal((prev) => ({ ...prev, selectedType: "LIBUR" }))}
                   className={`p-2.5 rounded-md border text-center font-semibold transition-all ${
-                    dayStatusModal.selectedType === "MANGKIR"
-                      ? "border-rose-600 bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200 ring-2 ring-rose-500"
+                    dayStatusModal.selectedType === "LIBUR"
+                      ? "border-emerald-600 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200 ring-2 ring-emerald-500"
                       : "border-[var(--border)] hover:bg-[var(--border)]/40 text-[var(--foreground)]"
                   }`}
                 >
-                  <div className="text-base mb-0.5">❌</div>
-                  Mangkir
+                  <div className="text-base mb-0.5">🗓️</div>
+                  Libur
                 </button>
               </div>
             </div>
@@ -799,7 +806,7 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
                 type="text"
                 value={dayStatusModal.reason}
                 onChange={(e) => setDayStatusModal((prev) => ({ ...prev, reason: e.target.value }))}
-                placeholder="Misal: Surat dokter dari RS, urusan keluarga..."
+                placeholder="Misal: Surat dokter, urusan keluarga, libur shift sales..."
                 className="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] outline-hidden focus:border-[var(--brand)]"
               />
             </div>

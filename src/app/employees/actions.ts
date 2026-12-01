@@ -477,6 +477,12 @@ export async function getEmployeeDetail(
         dayFlags.push(statusAdj.newValue);
       }
 
+      const isManualLibur = dayFlags.includes("LIBUR") || statusAdj?.newValue === "LIBUR";
+      if (isManualLibur && !isHoliday && !isWeekend) {
+        scheduleCode = "LIBUR";
+        shiftName = "Libur (Jadwal Khusus)";
+      }
+
       calendarDays.push({
         day,
         dateStr,
@@ -485,7 +491,7 @@ export async function getEmployeeDetail(
         shiftName,
         status: att
           ? att.status
-          : isHoliday || isWeekend
+          : isHoliday || isWeekend || isManualLibur
           ? "HOLIDAY"
           : statusAdj?.newValue
           ? (statusAdj.newValue === "MANGKIR" ? "ABSENT" : "LEAVE")
@@ -965,7 +971,7 @@ export async function removeEmployeePhoto(
 export async function adjustEmployeeDayStatus(input: {
   employeeId: string;
   dateStr: string;
-  statusType: "SAKIT" | "IZIN" | "MANGKIR" | "RESET";
+  statusType: "SAKIT" | "IZIN" | "LIBUR" | "RESET";
   reason?: string;
 }): Promise<{ success: boolean; error?: string }> {
   await connection();
@@ -1017,20 +1023,22 @@ export async function adjustEmployeeDayStatus(input: {
       revalidatePath(`/employees/${employeeId}`);
       revalidatePath("/attendance");
       revalidatePath("/reports");
+      revalidatePath("/payroll");
+      revalidatePath("/");
       return { success: true };
     }
 
-    let targetStatus: AttendanceStatus = AttendanceStatus.ABSENT;
-    let label = "Mangkir";
+    let targetStatus: AttendanceStatus = AttendanceStatus.HOLIDAY;
+    let label = "Libur";
     if (statusType === "SAKIT") {
       targetStatus = AttendanceStatus.LEAVE;
       label = "Sakit";
     } else if (statusType === "IZIN") {
       targetStatus = AttendanceStatus.LEAVE;
       label = "Izin";
-    } else if (statusType === "MANGKIR") {
-      targetStatus = AttendanceStatus.ABSENT;
-      label = "Mangkir";
+    } else if (statusType === "LIBUR") {
+      targetStatus = AttendanceStatus.HOLIDAY;
+      label = "Libur";
     }
 
     const defaultReason = input.reason?.trim() || `Penyesuaian status kehadiran: ${label}`;
@@ -1062,7 +1070,7 @@ export async function adjustEmployeeDayStatus(input: {
         flags: [statusType, "MANUAL_ADJUSTED"],
         lateMin: 0,
         earlyLeaveMin: 0,
-        absentMin: statusType === "MANGKIR" ? 540 : 0,
+        absentMin: 0,
         workedMin: 0,
       },
       update: {
@@ -1070,7 +1078,7 @@ export async function adjustEmployeeDayStatus(input: {
         flags: [statusType, "MANUAL_ADJUSTED"],
         lateMin: 0,
         earlyLeaveMin: 0,
-        absentMin: statusType === "MANGKIR" ? 540 : 0,
+        absentMin: 0,
         workedMin: 0,
       },
     });
@@ -1078,6 +1086,8 @@ export async function adjustEmployeeDayStatus(input: {
     revalidatePath(`/employees/${employeeId}`);
     revalidatePath("/attendance");
     revalidatePath("/reports");
+    revalidatePath("/payroll");
+    revalidatePath("/");
 
     return { success: true };
   } catch (err: unknown) {

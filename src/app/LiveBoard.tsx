@@ -428,7 +428,7 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
           </div>
 
           <p className="text-sm text-[var(--muted)] mt-0.5">
-            Monitoring kehadiran pegawai secara langsung dari terminal ADMS ({data.dateStr}).
+            Monitoring kehadiran pegawai Real-Time ({data.dateStr}).
           </p>
         </div>
 

@@ -234,6 +234,8 @@ export async function getPayrollData(params?: {
         sickDays++;
       } else if (flags.includes("IZIN")) {
         permissionDays++;
+      } else if (flags.includes("LIBUR")) {
+        // Manual day off (e.g. Sales weekday off), not counted as absent
       } else if (flags.includes("MANGKIR")) {
         absentDays++;
       } else if (att?.status === "PRESENT") {
