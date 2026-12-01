@@ -268,66 +268,50 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-white/10 text-xs text-blue-200/70 space-y-3">
-          {/* Mobile-only controls moved from Header */}
-          <div className="md:hidden space-y-3 pb-3 border-b border-white/10">
-            <div className="flex items-center justify-between gap-2 text-[11px] bg-white/5 rounded-md px-3 py-2 border border-white/10">
-              <span className="text-blue-100/90 font-medium truncate">
+        <div className="md:hidden px-4 py-3 border-t border-white/10 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-white truncate">
                 {wibNow.date || "Loading date..."}
-              </span>
+              </div>
               {wibNow.time && (
-                <span className="font-mono font-semibold text-white shrink-0">
+                <div className="text-[11px] font-mono text-blue-200/80">
                   {wibNow.time}
-                </span>
+                </div>
               )}
             </div>
-
             <ThemeToggle variant="sidebar" />
-
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div
-                  className="w-9 h-9 rounded-full bg-white/15 border border-white/20 text-white text-xs font-bold flex items-center justify-center shrink-0"
-                  aria-hidden="true"
-                >
-                  {initials}
-                </div>
-                <div className="min-w-0">
-                  <div className="font-semibold text-white text-xs truncate" title={userName}>
-                    {userName}
-                  </div>
-                  <div className="text-[11px] text-blue-200/80 truncate">{roleLabel}</div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={isLoggingOut}
-                aria-label="Sign out"
-                title="Sign out"
-                className="shrink-0 inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md text-blue-100/80 hover:text-rose-200 hover:bg-rose-500/20 active:bg-rose-500/30 focus-visible:outline-2 focus-visible:outline-white transition-colors disabled:opacity-50"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                </svg>
-                <span className="sr-only">Sign out</span>
-              </button>
-            </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between">
-              <span>Timezone:</span>
-              <span className="font-mono font-medium text-white">Asia/Jakarta</span>
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div
+                className="w-8 h-8 rounded-full bg-white/15 border border-white/20 text-white text-xs font-bold flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                {initials}
+              </div>
+              <div className="min-w-0">
+                <div className="font-semibold text-white text-xs truncate" title={userName}>
+                  {userName}
+                </div>
+                <div className="text-[11px] text-blue-200/80 truncate">{roleLabel}</div>
+              </div>
             </div>
-            <div className="flex items-center justify-between mt-1.5">
-              <span>Server:</span>
-              <span className="inline-flex items-center gap-1 text-emerald-300 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                Active
-              </span>
-            </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              aria-label="Sign out"
+              title="Sign out"
+              className="shrink-0 inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md text-blue-100/80 hover:text-rose-200 hover:bg-rose-500/20 active:bg-rose-500/30 focus-visible:outline-2 focus-visible:outline-white transition-colors disabled:opacity-50"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+              <span className="sr-only">Sign out</span>
+            </button>
           </div>
         </div>
       </aside>
