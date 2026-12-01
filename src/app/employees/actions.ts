@@ -33,6 +33,7 @@ export interface EmployeeListItem {
   departmentName: string;
   departmentId: string | null;
   status: EmployeeStatus;
+  isAttendanceExempt: boolean;
   joinedAt: string | null;
   leftAt: string | null;
   tenureFormatted: string;
@@ -103,6 +104,7 @@ export interface EmployeeDetailResult {
     departmentName: string;
     departmentId?: string | null;
     status: EmployeeStatus;
+    isAttendanceExempt: boolean;
     joinedAt: string | null;
     tenureFormatted?: string;
     notes: string | null;
@@ -246,11 +248,17 @@ export async function getEmployeesData(params?: {
 
       // Resolve today's attendance chip
       const att = todayAttMap.get(e.id);
-      let chip: TodayAttendanceChip = {
-        status: "NOT_CHECKED_IN",
-        label: "Belum masuk",
-        tone: "slate",
-      };
+      let chip: TodayAttendanceChip = e.isAttendanceExempt
+        ? {
+            status: "EXEMPT",
+            label: "Bebas Absen",
+            tone: "blue",
+          }
+        : {
+            status: "NOT_CHECKED_IN",
+            label: "Belum masuk",
+            tone: "slate",
+          };
 
       if (att) {
         if (att.status === "PRESENT") {
@@ -302,6 +310,7 @@ export async function getEmployeesData(params?: {
         departmentName: e.department?.name || "JAMES BOOGIE",
         departmentId: e.departmentId,
         status: e.status,
+        isAttendanceExempt: e.isAttendanceExempt,
         joinedAt: e.joinedAt ? e.joinedAt.toISOString() : null,
         leftAt: e.leftAt ? e.leftAt.toISOString() : null,
         tenureFormatted: tenure,
@@ -577,6 +586,7 @@ export async function getEmployeeDetail(
         departmentName: employee.department?.name || "JAMES BOOGIE",
         departmentId: employee.departmentId,
         status: employee.status,
+        isAttendanceExempt: employee.isAttendanceExempt,
         joinedAt: employee.joinedAt ? employee.joinedAt.toISOString() : null,
         tenureFormatted: calculateTenure(employee.joinedAt),
         notes: employee.notes,
@@ -608,8 +618,106 @@ export interface UpdateEmployeeInput {
   departmentId: string;
   joinedAt: string; // YYYY-MM-DD
   status: EmployeeStatus;
+  isAttendanceExempt?: boolean;
   photoBase64?: string | null;
   removePhoto?: boolean;
+}
+
+export interface CreateManualEmployeeInput {
+  name: string;
+  employeeNo: string;
+  jobTitle?: string | null;
+  bankAccount?: string | null;
+  departmentId: string;
+  joinedAt?: string; // YYYY-MM-DD
+  isAttendanceExempt: boolean;
+}
+
+/**
+ * Creates a new ACTIVE employee manually (e.g. Founders / executives who do not tap fingerprint).
+ * Restricted to ADMIN and HR roles.
+ */
+export async function createManualEmployee(
+  input: CreateManualEmployeeInput
+): Promise<{ success: boolean; employeeId?: string; error?: string }> {
+  try {
+    const session = await requireRole(UserRole.ADMIN, UserRole.HR);
+
+    const name = input.name.trim();
+    const employeeNo = input.employeeNo.trim();
+    if (!name || name.length < 2) {
+      return { success: false, error: "Nama karyawan wajib diisi (minimal 2 karakter)." };
+    }
+    if (!employeeNo) {
+      return { success: false, error: "Nomor Induk (NIK) wajib diisi." };
+    }
+
+    const existingNo = await prisma.employee.findFirst({
+      where: {
+        OR: [{ employeeNo }, { pin: employeeNo }],
+      },
+    });
+    if (existingNo) {
+      return {
+        success: false,
+        error: `Nomor Induk "${employeeNo}" sudah terdaftar atas nama ${existingNo.name}.`,
+      };
+    }
+
+    const internalPin = input.isAttendanceExempt ? `EXEMPT-${employeeNo}` : employeeNo;
+    const duplicatePin = await prisma.employee.findUnique({ where: { pin: internalPin } });
+    const finalPin = duplicatePin ? `MANUAL-${Date.now()}` : internalPin;
+
+    let parsedJoinedAt: Date | null = new Date();
+    if (input.joinedAt) {
+      const parsed = new Date(`${input.joinedAt}T00:00:00.000Z`);
+      if (!isNaN(parsed.getTime())) {
+        parsedJoinedAt = parsed;
+      }
+    }
+
+    const created = await prisma.employee.create({
+      data: {
+        pin: finalPin,
+        employeeNo,
+        name,
+        jobTitle: input.jobTitle?.trim() || null,
+        bankAccount: input.bankAccount?.trim() || null,
+        departmentId: input.departmentId || null,
+        status: EmployeeStatus.ACTIVE,
+        isAttendanceExempt: input.isAttendanceExempt,
+        joinedAt: parsedJoinedAt,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        action: "EMPLOYEE_CREATE_MANUAL",
+        entityType: "Employee",
+        entityId: created.id,
+        details: {
+          name: created.name,
+          employeeNo: created.employeeNo,
+          pin: created.pin,
+          isAttendanceExempt: created.isAttendanceExempt,
+        },
+      },
+    });
+
+    revalidatePath("/employees");
+    revalidatePath("/payroll");
+    revalidatePath("/");
+    revalidatePath("/statistics");
+
+    return { success: true, employeeId: created.id };
+  } catch (err: unknown) {
+    logger.error({ err, input }, "Failed to create manual employee");
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Gagal menambahkan karyawan baru.",
+    };
+  }
 }
 
 /**
@@ -739,6 +847,10 @@ export async function updateEmployeeProfile(
         departmentId: input.departmentId,
         joinedAt: parsedJoinedAt,
         status: input.status,
+        isAttendanceExempt:
+          input.isAttendanceExempt !== undefined
+            ? input.isAttendanceExempt
+            : existing.isAttendanceExempt,
         leftAt,
         photoPath: newPhotoPath,
         photoUpdatedAt: newPhotoUpdatedAt,

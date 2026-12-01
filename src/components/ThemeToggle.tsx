@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 interface ThemeToggleProps {
   variant?: "default" | "sidebar";
@@ -15,26 +15,24 @@ function readStoredTheme(): "light" | "dark" {
   }
 }
 
+function subscribeTheme(callback: () => void): () => void {
+  window.addEventListener("absensi-theme-change", callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener("absensi-theme-change", callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
 export function ThemeToggle({ variant = "default" }: ThemeToggleProps) {
-  const [theme, setTheme] = useState<"light" | "dark">(readStoredTheme);
+  const theme = useSyncExternalStore(subscribeTheme, readStoredTheme, () => "light");
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
-  useEffect(() => {
-    const syncTheme = () => setTheme(readStoredTheme());
-    window.addEventListener("absensi-theme-change", syncTheme);
-    window.addEventListener("storage", syncTheme);
-    return () => {
-      window.removeEventListener("absensi-theme-change", syncTheme);
-      window.removeEventListener("storage", syncTheme);
-    };
-  }, []);
-
   const toggleTheme = () => {
     const next = theme === "light" ? "dark" : "light";
-    setTheme(next);
     try {
       localStorage.setItem("absensi-theme", next);
     } catch {

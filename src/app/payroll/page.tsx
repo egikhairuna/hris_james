@@ -3,8 +3,8 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { UserRole } from "@prisma/client";
 import { requirePageSession } from "@/lib/auth-guard";
-import { getPayrollData } from "./actions";
-import { PayrollView, PayrollSkeleton } from "./PayrollView";
+import { getBulkPayrollData } from "./actions";
+import { BulkPayrollView, BulkPayrollSkeleton } from "./BulkPayrollView";
 import { getCurrentWibMonth } from "@/lib/employee-utils";
 
 export const dynamic = "force-dynamic";
@@ -38,18 +38,17 @@ async function PayrollContent({ searchParams }: PayrollPageProps) {
     }
   }
 
-  const initialData = await getPayrollData({
-    employeeId: resolved?.employeeId,
+  const initialData = await getBulkPayrollData({
     year,
     month,
   });
 
-  return <PayrollView initialData={initialData} />;
+  return <BulkPayrollView initialData={initialData} />;
 }
 
 export default function PayrollPage(props: PayrollPageProps) {
   return (
-    <Suspense fallback={<PayrollSkeleton />}>
+    <Suspense fallback={<BulkPayrollSkeleton />}>
       <PayrollContent searchParams={props.searchParams} />
     </Suspense>
   );

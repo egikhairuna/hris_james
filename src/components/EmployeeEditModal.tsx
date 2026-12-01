@@ -26,6 +26,7 @@ interface EmployeeEditModalProps {
     departmentId: string | null;
     departmentName: string;
     status: EmployeeStatus;
+    isAttendanceExempt?: boolean;
     joinedAt: string | null;
   };
   departments: { id: string; name: string }[];
@@ -46,6 +47,9 @@ export function EmployeeEditModal({
     employee.departmentId || (departments[0]?.id || "")
   );
   const [status, setStatus] = useState<EmployeeStatus>(employee.status);
+  const [isAttendanceExempt, setIsAttendanceExempt] = useState<boolean>(
+    Boolean(employee.isAttendanceExempt)
+  );
   const [joinedAt, setJoinedAt] = useState(
     employee.joinedAt ? employee.joinedAt.slice(0, 10) : new Date().toISOString().slice(0, 10)
   );
@@ -204,6 +208,7 @@ export function EmployeeEditModal({
         departmentId,
         joinedAt,
         status,
+        isAttendanceExempt,
         photoBase64: removePhoto ? null : photoBase64,
         removePhoto,
       };
@@ -440,6 +445,23 @@ export function EmployeeEditModal({
                 : "Karyawan aktif berhak atas penghitungan presensi harian otomatis."}
             </p>
           </div>
+
+          <label className="flex items-start gap-2.5 p-3 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isAttendanceExempt}
+              onChange={(e) => setIsAttendanceExempt(e.target.checked)}
+              className="mt-0.5 w-4 h-4 rounded border-[var(--border)] accent-[var(--brand)] shrink-0"
+            />
+            <div>
+              <span className="font-semibold text-[var(--foreground)] block">
+                Bebas Absensi (Founder / Manajemen)
+              </span>
+              <span className="text-[11px] text-[var(--muted)] block mt-0.5">
+                Tidak diwajibkan tap fingerprint, tidak dihitung absen/mangkir di dashboard maupun payroll, dan tetap masuk daftar slip gaji.
+              </span>
+            </div>
+          </label>
 
           <div className="flex items-center justify-end gap-2 pt-4 border-t border-[var(--border)]">
             <button

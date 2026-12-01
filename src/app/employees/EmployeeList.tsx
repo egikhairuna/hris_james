@@ -16,6 +16,7 @@ import {
   archiveEmployee,
   restoreEmployeeToActive,
   deleteEmployeePermanently,
+  createManualEmployee,
 } from "./actions";
 import { EmployeeAvatar } from "@/components/EmployeeAvatar";
 import { EmployeeEditModal } from "@/components/EmployeeEditModal";
@@ -66,6 +67,68 @@ export function EmployeeList({
   const [archiveTarget, setArchiveTarget] = useState<EmployeeListItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<EmployeeListItem | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  // Manual employee creation modal (e.g. Founders / attendance-exempt)
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [addName, setAddName] = useState("");
+  const [addNik, setAddNik] = useState("");
+  const [addJobTitle, setAddJobTitle] = useState("");
+  const [addBankAccount, setAddBankAccount] = useState("");
+  const [addDeptId, setAddDeptId] = useState(initialData.departments[0]?.id || "");
+  const [addJoinedAt, setAddJoinedAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [addExempt, setAddExempt] = useState(true);
+  const [addLoading, setAddLoading] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+
+  const handleCreateManualEmployee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAddError(null);
+    if (!addName.trim() || !addNik.trim()) {
+      setAddError("Nama lengkap dan Nomor Induk (NIK) wajib diisi.");
+      return;
+    }
+    setAddLoading(true);
+    try {
+      const res = await createManualEmployee({
+        name: addName.trim(),
+        employeeNo: addNik.trim(),
+        jobTitle: addJobTitle.trim() || null,
+        bankAccount: addBankAccount.trim() || null,
+        departmentId: addDeptId,
+        joinedAt: addJoinedAt,
+        isAttendanceExempt: addExempt,
+      });
+      if (!res.success) {
+        setAddError(res.error || "Gagal menambahkan karyawan.");
+        return;
+      }
+      setIsAddOpen(false);
+      setAddName("");
+      setAddNik("");
+      setAddJobTitle("");
+      setAddBankAccount("");
+      setAddExempt(true);
+      setActionFeedback({
+        type: "success",
+        text: `Karyawan ${addName.trim()} berhasil ditambahkan${addExempt ? " (Bebas Absensi)" : ""}.`,
+      });
+      startTransition(async () => {
+        const refreshed = await getEmployeesData({
+          search,
+          departmentId: selectedDept,
+          status: selectedStatus,
+          tab: activeTab,
+          page: 1,
+          pageSize: data.pageSize,
+        });
+        setData(refreshed);
+      });
+    } catch (err: unknown) {
+      setAddError(err instanceof Error ? err.message : "Terjadi kesalahan.");
+    } finally {
+      setAddLoading(false);
+    }
+  };
 
   const router = useRouter();
 
@@ -336,6 +399,20 @@ export function EmployeeList({
               <span className="hidden sm:inline">Tabel</span>
             </button>
           </div>
+
+          {canMutate && (
+            <button
+              type="button"
+              onClick={() => {
+                setAddError(null);
+                setAddDeptId(data.departments[0]?.id || "");
+                setIsAddOpen(true);
+              }}
+              className="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 text-xs font-semibold rounded-md bg-[var(--brand)] text-white hover:opacity-90 transition-opacity focus-visible:outline-2"
+            >
+              + Tambah Karyawan
+            </button>
+          )}
 
           <Link
             href="/employees/pending"
@@ -948,6 +1025,175 @@ export function EmployeeList({
                 {isPending ? "Menghapus..." : "Hapus Permanen"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Manual Employee Modal (Founder / Non-Fingerprint) */}
+      {isAddOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-emp-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto"
+        >
+          <div className="w-full max-w-lg p-6 bg-[var(--card-bg)] border border-[var(--border)] rounded-lg shadow-xl space-y-4 text-xs my-8">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+              <div>
+                <h2 id="add-emp-title" className="text-base font-bold text-[var(--foreground)]">
+                  Tambah Karyawan Manual
+                </h2>
+                <p className="text-[var(--muted)] mt-0.5">
+                  Untuk Founder, Manajemen, atau pegawai yang tidak terdaftar di mesin fingerprint.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddOpen(false)}
+                aria-label="Tutup dialog"
+                className="min-w-[36px] min-h-[36px] rounded text-[var(--muted)] hover:text-[var(--foreground)]"
+              >
+                ✕
+              </button>
+            </div>
+
+            {addError && (
+              <div
+                role="alert"
+                className="p-2.5 rounded bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-950/60 dark:border-rose-900 dark:text-rose-200 font-medium"
+              >
+                {addError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateManualEmployee} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="add-name" className="block font-semibold text-[var(--foreground)] mb-1">
+                    Nama Lengkap *
+                  </label>
+                  <input
+                    id="add-name"
+                    type="text"
+                    required
+                    value={addName}
+                    onChange={(e) => setAddName(e.target.value)}
+                    placeholder="Contoh: M Akbar Rafsanjani"
+                    className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:border-[var(--brand)] outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="add-nik" className="block font-semibold text-[var(--foreground)] mb-1">
+                    Nomor Induk (NIK) *
+                  </label>
+                  <input
+                    id="add-nik"
+                    type="text"
+                    required
+                    value={addNik}
+                    onChange={(e) => setAddNik(e.target.value)}
+                    placeholder="Contoh: 17.10.0001"
+                    className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono focus:border-[var(--brand)] outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="add-dept" className="block font-semibold text-[var(--foreground)] mb-1">
+                    Departemen
+                  </label>
+                  <select
+                    id="add-dept"
+                    value={addDeptId}
+                    onChange={(e) => setAddDeptId(e.target.value)}
+                    className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:border-[var(--brand)] outline-hidden"
+                  >
+                    {data.departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="add-job" className="block font-semibold text-[var(--foreground)] mb-1">
+                    Jabatan / Posisi
+                  </label>
+                  <input
+                    id="add-job"
+                    type="text"
+                    value={addJobTitle}
+                    onChange={(e) => setAddJobTitle(e.target.value)}
+                    placeholder="Contoh: Founder, Co-Founder"
+                    className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:border-[var(--brand)] outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="add-bank" className="block font-semibold text-[var(--foreground)] mb-1">
+                    Bank & No. Rekening
+                  </label>
+                  <input
+                    id="add-bank"
+                    type="text"
+                    value={addBankAccount}
+                    onChange={(e) => setAddBankAccount(e.target.value)}
+                    placeholder="Contoh: BRI 702101000672501"
+                    className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono focus:border-[var(--brand)] outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="add-joined" className="block font-semibold text-[var(--foreground)] mb-1">
+                    Tanggal Bergabung
+                  </label>
+                  <input
+                    id="add-joined"
+                    type="date"
+                    value={addJoinedAt}
+                    onChange={(e) => setAddJoinedAt(e.target.value)}
+                    className="w-full min-h-[40px] px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono focus:border-[var(--brand)] outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-start gap-2.5 p-3 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={addExempt}
+                  onChange={(e) => setAddExempt(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-[var(--border)] accent-[var(--brand)] shrink-0"
+                />
+                <div>
+                  <span className="font-semibold text-[var(--foreground)] block">
+                    Bebas Absensi (Founder / Manajemen)
+                  </span>
+                  <span className="text-[11px] text-[var(--muted)] block mt-0.5">
+                    Tidak wajib tap fingerprint, tidak dihitung mangkir di dashboard/payroll, dan di slip WA poin kehadiran otomatis tampil strip (-).
+                  </span>
+                </div>
+              </label>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
+                <button
+                  type="button"
+                  disabled={addLoading}
+                  onClick={() => setIsAddOpen(false)}
+                  className="min-h-[40px] px-4 py-2 rounded-md border border-[var(--border)] text-[var(--foreground)] font-semibold hover:bg-[var(--border)]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={addLoading}
+                  className="min-h-[40px] px-5 py-2 rounded-md bg-[var(--brand)] text-white font-semibold hover:opacity-90 disabled:opacity-50"
+                >
+                  {addLoading ? "Menyimpan..." : "Simpan Karyawan"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

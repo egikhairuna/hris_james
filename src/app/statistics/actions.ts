@@ -98,9 +98,9 @@ export async function getDailyStatisticsData(
   };
 
   try {
-    // 1. Fetch active employees with department & pin aliases
+    // 1. Fetch active employees with department & pin aliases (exclude attendance-exempt staff)
     const employees = await prisma.employee.findMany({
-      where: { status: "ACTIVE" },
+      where: { status: "ACTIVE", isAttendanceExempt: false },
       include: {
         department: true,
         pinAliases: { select: { pin: true } },

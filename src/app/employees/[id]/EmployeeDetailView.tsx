@@ -862,6 +862,7 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
             departmentId: employee.departmentId || null,
             departmentName: employee.departmentName,
             status: employee.status,
+            isAttendanceExempt: employee.isAttendanceExempt,
             joinedAt: employee.joinedAt,
           }}
           departments={[

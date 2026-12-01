@@ -136,7 +136,7 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
         where: { status: "PENDING" },
       }),
       prisma.employee.findMany({
-        where: { status: "ACTIVE" },
+        where: { status: "ACTIVE", isAttendanceExempt: false },
         select: {
           id: true,
           pin: true,

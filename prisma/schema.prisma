@@ -215,6 +215,7 @@ model Employee {
   departmentId        String?
   department          Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   status              EmployeeStatus       @default(PENDING)
+  isAttendanceExempt  Boolean              @default(false) // True for founders/executives who receive payslips without tap-in obligation
   joinedAt            DateTime?            @db.Timestamptz(6)
   leftAt              DateTime?            @db.Timestamptz(6)
   notes               String?

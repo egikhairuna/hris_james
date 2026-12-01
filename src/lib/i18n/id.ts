@@ -3,9 +3,9 @@
 
 export const id = {
   app: {
-    title: "Absensi",
-    description: "Sistem Manajemen Kehadiran Real-time",
-    wordmarkPlaceholder: "[ABSENSI]",
+    title: "HRIS James Boogie",
+    description: "Real-time Attendance Management System",
+    wordmarkPlaceholder: "[HRIS]",
   },
   nav: {
     liveBoard: "Dashboard",
@@ -96,7 +96,7 @@ export const id = {
     pendingBadge: "pending",
   },
   pendingApproval: {
-    pageTitle: "Antrean Menunggu ACC",
+    pageTitle: "Pending Approval",
     pageSubtitle:
       "Daftar PIN dan karyawan baru dari terminal ADMS yang siap disetujui, digabungkan, atau diabaikan.",
     emptyState: "Tidak ada karyawan dalam antrean persetujuan.",
@@ -124,7 +124,7 @@ export const id = {
       "Semua ketukan absen dari PIN ini akan dialihkan ke karyawan terpilih.",
   },
   schedules: {
-    pageTitle: "Jadwal & Shift",
+    pageTitle: "Schedules",
     pageSubtitle:
       "Daftar shift kerja, jam masuk/keluar, dan matriks jadwal bulanan karyawan.",
     shiftList: "Daftar Shift Kerja",
@@ -162,7 +162,7 @@ export const id = {
     offline: "Offline",
   },
   statistics: {
-    pageTitle: "Statistik Harian",
+    pageTitle: "Daily Statistics",
     pageSubtitle:
       "Ringkasan metrik kehadiran, rata-rata keterlambatan, dan tren departemen.",
     attendanceRate: "Tingkat Kehadiran",
@@ -180,7 +180,7 @@ export const id = {
     selectDate: "Pilih Tanggal",
   },
   employees: {
-    pageTitle: "Employees",
+    pageTitle: "Employees Archive",
     pageSubtitle:
       "Daftar pegawai aktif, departemen, jadwal kerja, dan riwayat kehadiran.",
     searchPlaceholder: "Cari nama atau PIN karyawan...",
@@ -238,7 +238,7 @@ export const id = {
     noDataHint: "Belum ada rekaman kehadiran untuk filter atau periode yang dipilih.",
   },
   settings: {
-    pageTitle: "Pengaturan Sistem",
+    pageTitle: "Settings",
     pageSubtitle:
       "Konfigurasi zona waktu, toleransi keterlambatan, jendela duplikasi tap, dan hak akses pengguna.",
     tabs: {
