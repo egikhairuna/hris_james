@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ThemeToggle } from "./ThemeToggle";
 import { id } from "@/lib/i18n/id";
@@ -59,28 +60,57 @@ export function Header({ onMenuToggle }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 md:px-6 border-b border-[var(--border)] bg-[var(--card-bg)]">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onMenuToggle}
-          aria-label="Buka navigasi menu"
-          aria-controls="app-sidebar"
-          className="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--background)] focus-visible:outline-2"
-        >
-          <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
+      {/* Mobile Left: Brand Logo matching Sidebar */}
+      <Link
+        href="/"
+        className="flex md:hidden items-center gap-2.5 min-w-0 focus-visible:outline-2 focus-visible:outline-[var(--brand)] rounded"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/icon-james.svg"
+          alt="Logo HRIS"
+          className="w-8 h-8 object-contain dark:brightness-0 dark:invert shrink-0"
+        />
+        <div className="flex flex-col min-w-0">
+          <div className="flex items-center gap-1.5">
+            <span className="font-bold text-base text-[var(--foreground)] tracking-wide leading-none">
+              HRIS
+            </span>
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full border border-[var(--border)] text-[var(--muted)] font-mono font-medium leading-tight">
+              v1.0.0
+            </span>
+          </div>
+          <span className="text-[11px] text-[var(--muted)] leading-tight mt-0.5 tracking-tight truncate">
+            Human Resource Information System
+          </span>
+        </div>
+      </Link>
 
+      {/* Mobile Right: Hamburger Menu Button */}
+      <button
+        type="button"
+        onClick={onMenuToggle}
+        aria-label="Open navigation menu"
+        aria-controls="app-sidebar"
+        className="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md text-[var(--foreground)] hover:bg-[var(--background)] active:bg-[var(--border)] focus-visible:outline-2 focus-visible:outline-[var(--brand)] shrink-0"
+      >
+        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+
+      {/* Desktop Left: Date */}
+      <div className="hidden md:flex items-center gap-3">
         <div>
-          <div className="text-xs text-[var(--muted)] hidden sm:block">Hari Ini (WIB)</div>
+          <div className="text-xs text-[var(--muted)]">Hari Ini (WIB)</div>
           <div className="text-sm font-semibold text-[var(--foreground)]">{todayFormatted}</div>
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      {/* Desktop Right: Status, User Profile, Logout, Theme Toggle */}
+      <div className="hidden md:flex items-center gap-3">
         <div
-          className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300"
           title="Koneksi stream browser ke server web aktif"
         >
           <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
@@ -94,7 +124,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
           >
             {initials}
           </div>
-          <div className="text-xs hidden sm:block">
+          <div className="text-xs">
             <div className="font-semibold text-[var(--foreground)] max-w-[140px] truncate" title={userName}>
               {userName}
             </div>

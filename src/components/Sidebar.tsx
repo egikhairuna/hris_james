@@ -1,23 +1,86 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { id } from "@/lib/i18n/id";
-import { useCurrentUser } from "@/lib/auth-client";
+import { usePathname, useRouter } from "next/navigation";
+import { authClient, useCurrentUser } from "@/lib/auth-client";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+const ROLE_LABELS_EN: Record<string, string> = {
+  ADMIN: "Administrator",
+  HR: "HR & Operations",
+  VIEWER: "Viewer",
+};
+
+function formatWibDateTime(now: Date): { date: string; time: string } {
+  try {
+    const date = new Intl.DateTimeFormat("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Jakarta",
+    }).format(now);
+    const time = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Asia/Jakarta",
+    }).format(now);
+    return { date, time: `${time} WIB` };
+  } catch {
+    return { date: now.toDateString(), time: "" };
+  }
+}
+
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
-  const { role: userRole } = useCurrentUser();
+  const router = useRouter();
+  const { user, role: userRole } = useCurrentUser();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [wibNow, setWibNow] = useState<{ date: string; time: string }>({
+    date: "",
+    time: "",
+  });
+
+  useEffect(() => {
+    const update = () => setWibNow(formatWibDateTime(new Date()));
+    update();
+    const timer = setInterval(update, 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      setIsLoggingOut(true);
+      await authClient.signOut();
+      onClose();
+      router.push("/login");
+      router.refresh();
+    } catch {
+      setIsLoggingOut(false);
+    }
+  };
+
+  const userName = user?.name || "Loading account...";
+  const roleLabel = ROLE_LABELS_EN[userRole] || userRole;
+  const initials =
+    userName
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "AD";
 
   const allNavItems = [
     {
       href: "/",
-      label: id.nav.liveBoard,
+      label: "Dashboard",
       badge: null,
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -27,7 +90,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     },
     {
       href: "/statistics",
-      label: id.nav.dailyStats,
+      label: "Daily Statistics",
       badge: null,
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -38,7 +101,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     },
     {
       href: "/employees",
-      label: id.nav.employees,
+      label: "Employees",
       badge: null,
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -48,7 +111,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     },
     {
       href: "/employees/pending",
-      label: id.nav.pendingApproval,
+      label: "Pending Approval",
       badge: "ACC",
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -58,7 +121,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     },
     {
       href: "/attendance",
-      label: id.nav.attendanceRecords,
+      label: "Attendance",
       badge: null,
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -68,7 +131,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     },
     {
       href: "/reports",
-      label: id.nav.reports,
+      label: "Reports & Export",
       badge: null,
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -78,7 +141,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     },
     {
       href: "/payroll",
-      label: id.nav.payroll,
+      label: "Payroll & Payslips",
       badge: null,
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -88,7 +151,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     },
     {
       href: "/devices",
-      label: id.nav.devices,
+      label: "Devices",
       badge: null,
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -98,7 +161,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     },
     {
       href: "/settings",
-      label: id.nav.settings,
+      label: "Settings",
       badge: null,
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -131,15 +194,16 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
 
       <aside
         id="app-sidebar"
-        aria-label="Navigasi Utama"
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 border-r border-white/10 bg-[#16325B] text-white flex flex-col transition-transform duration-200 ease-in-out md:translate-x-0 ${
+        aria-label="Main Navigation"
+        className={`fixed top-0 bottom-0 left-0 z-50 w-[308px] max-w-[88vw] md:w-64 border-r border-white/10 bg-[#16325B] text-white flex flex-col transition-transform duration-200 ease-in-out md:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between h-16 px-4 border-b border-white/10">
+        <div className="flex items-center justify-between gap-3 h-16 px-4 border-b border-white/10">
           <Link
             href="/"
-            className="flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-white rounded"
+            onClick={onClose}
+            className="flex items-center gap-2.5 min-w-0 focus-visible:outline-2 focus-visible:outline-white rounded"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -147,7 +211,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               alt="Logo HRIS"
               className="w-8 h-8 object-contain brightness-0 invert shrink-0"
             />
-            <div className="flex flex-col">
+            <div className="flex flex-col min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="font-bold text-base text-white tracking-wide leading-none">
                   HRIS
@@ -156,7 +220,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                   v1.0.0
                 </span>
               </div>
-              <span className="text-[11px] text-blue-200/80 leading-tight mt-0.5 tracking-tight whitespace-nowrap">
+              <span className="text-[11px] text-blue-200/80 leading-tight mt-0.5 tracking-tight truncate">
                 Human Resource Information System
               </span>
             </div>
@@ -164,8 +228,8 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup navigasi"
-            className="md:hidden inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-md text-white/80 hover:text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+            aria-label="Close navigation"
+            className="md:hidden shrink-0 inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md text-white/80 hover:text-white hover:bg-white/10 active:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -204,17 +268,66 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-white/10 text-xs text-blue-200/70">
-          <div className="flex items-center justify-between">
-            <span>Zona Waktu:</span>
-            <span className="font-mono font-medium text-white">Asia/Jakarta</span>
+        <div className="p-4 border-t border-white/10 text-xs text-blue-200/70 space-y-3">
+          {/* Mobile-only controls moved from Header */}
+          <div className="md:hidden space-y-3 pb-3 border-b border-white/10">
+            <div className="flex items-center justify-between gap-2 text-[11px] bg-white/5 rounded-md px-3 py-2 border border-white/10">
+              <span className="text-blue-100/90 font-medium truncate">
+                {wibNow.date || "Loading date..."}
+              </span>
+              {wibNow.time && (
+                <span className="font-mono font-semibold text-white shrink-0">
+                  {wibNow.time}
+                </span>
+              )}
+            </div>
+
+            <ThemeToggle variant="sidebar" />
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className="w-9 h-9 rounded-full bg-white/15 border border-white/20 text-white text-xs font-bold flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  {initials}
+                </div>
+                <div className="min-w-0">
+                  <div className="font-semibold text-white text-xs truncate" title={userName}>
+                    {userName}
+                  </div>
+                  <div className="text-[11px] text-blue-200/80 truncate">{roleLabel}</div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                aria-label="Sign out"
+                title="Sign out"
+                className="shrink-0 inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md text-blue-100/80 hover:text-rose-200 hover:bg-rose-500/20 active:bg-rose-500/30 focus-visible:outline-2 focus-visible:outline-white transition-colors disabled:opacity-50"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+                <span className="sr-only">Sign out</span>
+              </button>
+            </div>
           </div>
-          <div className="flex items-center justify-between mt-1.5">
-            <span>Server:</span>
-            <span className="inline-flex items-center gap-1 text-emerald-300 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-              Aktif
-            </span>
+
+          <div>
+            <div className="flex items-center justify-between">
+              <span>Timezone:</span>
+              <span className="font-mono font-medium text-white">Asia/Jakarta</span>
+            </div>
+            <div className="flex items-center justify-between mt-1.5">
+              <span>Server:</span>
+              <span className="inline-flex items-center gap-1 text-emerald-300 font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                Active
+              </span>
+            </div>
           </div>
         </div>
       </aside>
