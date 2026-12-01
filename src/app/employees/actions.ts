@@ -385,8 +385,8 @@ export async function getEmployeeDetail(
     const startDate = new Date(Date.UTC(effectiveYear, effectiveMonth - 1, 1));
     const endDate = new Date(Date.UTC(effectiveYear, effectiveMonth - 1, daysInMonth, 23, 59, 59, 999));
 
-    // Parallel fetch assignments, attendance days, and adjustments
-    const [assignments, attendanceDays, adjustments] = await Promise.all([
+    // Parallel fetch assignments, attendance days, adjustments, and holidays
+    const [assignments, attendanceDays, adjustments, holidays] = await Promise.all([
       prisma.scheduleAssignment.findMany({
         where: {
           employeeId,
@@ -407,6 +407,11 @@ export async function getEmployeeDetail(
           createdBy: { select: { name: true } },
         },
       }),
+      prisma.holiday.findMany({
+        where: {
+          date: { gte: startDate, lte: endDate },
+        },
+      }),
     ]);
 
     const assignmentMap = new Map(
@@ -414,6 +419,9 @@ export async function getEmployeeDetail(
     );
     const attendanceMap = new Map(
       attendanceDays.map((ad) => [ad.date.toISOString().slice(0, 10), ad])
+    );
+    const holidayMap = new Map(
+      holidays.map((h) => [h.date.toISOString().slice(0, 10), h])
     );
 
     // Weekday abbreviations matching Sheet 1 of standard report: SIL, RAB, KAM, JUM, SAB, MIN, SEN
@@ -434,11 +442,17 @@ export async function getEmployeeDetail(
 
       const assignment = assignmentMap.get(dateStr);
       const att = attendanceMap.get(dateStr);
+      const holiday = holidayMap.get(dateStr);
 
+      const isHoliday = Boolean(holiday);
       const isWeekend = dayName === "SAB" || dayName === "MIN";
-      let scheduleCode = isWeekend ? "LIBUR" : "1";
-      let shiftName = isWeekend ? "Libur Akhir Pekan" : "Jam Kerja Fleksibel (8 Jam)";
-      if (assignment) {
+      let scheduleCode = isHoliday || isWeekend ? "LIBUR" : "1";
+      let shiftName = isHoliday
+        ? `Libur Nasional (${holiday!.name})`
+        : isWeekend
+        ? "Libur Akhir Pekan"
+        : "Jam Kerja Fleksibel (8 Jam)";
+      if (assignment && !isHoliday) {
         if (assignment.specialCode === 25) {
           scheduleCode = "25";
           shiftName = "Cuti Khusus (25)";
@@ -471,7 +485,7 @@ export async function getEmployeeDetail(
         shiftName,
         status: att
           ? att.status
-          : isWeekend
+          : isHoliday || isWeekend
           ? "HOLIDAY"
           : statusAdj?.newValue
           ? (statusAdj.newValue === "MANGKIR" ? "ABSENT" : "LEAVE")

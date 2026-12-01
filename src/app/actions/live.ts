@@ -108,6 +108,7 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
   };
 
   try {
+    const businessDateUtc = new Date(`${dateStr}T00:00:00.000Z`);
     const startOfDayUtc = convertDeviceTimeToUtc(`${dateStr} 00:00:00`, timezone);
     const endOfDayUtc = convertDeviceTimeToUtc(`${dateStr} 23:59:59`, timezone);
 
@@ -118,6 +119,7 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
       activeEmployees,
       attendanceDayRows,
       assignments,
+      holidayRow,
       punchesForLedger,
     ] = await Promise.all([
       prisma.device.findMany({
@@ -149,10 +151,7 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
       }),
       prisma.attendanceDay.findMany({
         where: {
-          date: {
-            gte: startOfDayUtc,
-            lte: endOfDayUtc,
-          },
+          date: businessDateUtc,
         },
         select: {
           employeeId: true,
@@ -165,7 +164,7 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
       }),
       prisma.scheduleAssignment.findMany({
         where: {
-          date: new Date(`${dateStr}T00:00:00.000Z`),
+          date: businessDateUtc,
         },
         select: {
           employeeId: true,
@@ -173,35 +172,32 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
           specialCode: true,
         },
       }),
-      // Query punches for the ledger:
-      // If today, take latest 50 punches. If historical, take punches on that date.
-      isHistorical
-        ? prisma.punch.findMany({
-            where: {
-              punchTime: {
-                gte: startOfDayUtc,
-                lte: endOfDayUtc,
-              },
-            },
-            take: 100,
-            orderBy: { punchTime: "desc" },
-            select: {
-              id: true,
-              pin: true,
-              punchTime: true,
-              device: { select: { sn: true, name: true } },
-            },
-          })
-        : prisma.punch.findMany({
-            take: 50,
-            orderBy: { punchTime: "desc" },
-            select: {
-              id: true,
-              pin: true,
-              punchTime: true,
-              device: { select: { sn: true, name: true } },
-            },
-          }),
+      prisma.holiday.findFirst({
+        where: {
+          date: businessDateUtc,
+        },
+        select: {
+          id: true,
+          name: true,
+        },
+      }),
+      // Always scope punches strictly to the selected WIB calendar day
+      prisma.punch.findMany({
+        where: {
+          punchTime: {
+            gte: startOfDayUtc,
+            lte: endOfDayUtc,
+          },
+        },
+        take: 100,
+        orderBy: { punchTime: "desc" },
+        select: {
+          id: true,
+          pin: true,
+          punchTime: true,
+          device: { select: { sn: true, name: true } },
+        },
+      }),
     ]);
 
     // Build PIN to Employee lookup
@@ -344,12 +340,14 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
       const assignment = assignmentMap.get(emp.id);
 
       const isOffOrLeave =
-        (assignment &&
+        !att?.firstIn &&
+        ((assignment &&
           (assignment.specialCode === 25 ||
             assignment.specialCode === 26 ||
             assignment.shiftId === null)) ||
-        att?.status === "HOLIDAY" ||
-        att?.status === "LEAVE";
+          Boolean(holidayRow) ||
+          att?.status === "HOLIDAY" ||
+          att?.status === "LEAVE");
 
       if (isOffOrLeave) {
         belumTerjadwal++;
