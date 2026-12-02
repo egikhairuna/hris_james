@@ -9,6 +9,7 @@ import { connection } from "next/server";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { convertDeviceTimeToUtc, getBusinessDateStr } from "@/server/adms/date-utils";
+import { getTimeInTimezone } from "@/server/attendance/engine";
 import { requireSession } from "@/lib/auth-guard";
 
 export interface LiveDeviceHealth {
@@ -68,11 +69,17 @@ export interface LiveNotCheckedInEmployee {
   photoUpdatedAt: string | null;
 }
 
+export interface LiveTidakMasukEmployee extends LiveNotCheckedInEmployee {
+  statusLabel: string;
+  statusTone: "purple" | "sky" | "slate";
+}
+
 export interface LiveBoardData {
   counts: LiveCounts;
   devices: LiveDeviceHealth[];
   recentTaps: LiveTapItem[];
   belumMasukEmployees: LiveNotCheckedInEmployee[];
+  tidakMasukEmployees: LiveTidakMasukEmployee[];
   pendingCount: number;
   dateStr: string;
   isHistorical: boolean;
@@ -113,6 +120,7 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
     devices: [],
     recentTaps: [],
     belumMasukEmployees: [],
+    tidakMasukEmployees: [],
     pendingCount: 0,
     dateStr,
     isHistorical,
@@ -180,6 +188,7 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
           lastOut: true,
           lateMin: true,
           earlyLeaveMin: true,
+          flags: true,
         },
       }),
       prisma.scheduleAssignment.findMany({
@@ -351,9 +360,11 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
     let sudahPulang = 0;
     let belumTerjadwal = 0;
 
-    // Track employee segment membership & not-checked-in list
+    // Track employee segment membership, not-checked-in list, and tidak-masuk (Sakit/Izin/Libur) list
     const employeeSegmentsMap = new Map<string, Set<LiveSegment>>();
+    const effectiveLateMap = new Map<string, number>();
     const belumMasukEmployees: LiveNotCheckedInEmployee[] = [];
+    const tidakMasukEmployees: LiveTidakMasukEmployee[] = [];
 
     for (const emp of activeEmployees) {
       const segs = new Set<LiveSegment>(["ALL"]);
@@ -373,6 +384,35 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
       if (isOffOrLeave) {
         belumTerjadwal++;
         segs.add("BELUM_TERJADWAL");
+
+        const flags = (att?.flags as string[] | null) || [];
+        let statusLabel = holidayRow ? `Libur (${holidayRow.name})` : "Libur";
+        let statusTone: "purple" | "sky" | "slate" = "slate";
+        if (flags.includes("SAKIT")) {
+          statusLabel = "Sakit";
+          statusTone = "purple";
+        } else if (flags.includes("IZIN")) {
+          statusLabel = "Izin";
+          statusTone = "sky";
+        } else if (flags.includes("LIBUR")) {
+          statusLabel = "Libur";
+          statusTone = "slate";
+        } else if (att?.status === "LEAVE") {
+          statusLabel = "Izin / Cuti";
+          statusTone = "sky";
+        }
+
+        tidakMasukEmployees.push({
+          id: emp.id,
+          pin: emp.pin,
+          employeeNo: emp.employeeNo,
+          name: emp.name,
+          departmentName: emp.department?.name || "JAMES BOOGIE",
+          photoPath: emp.photoPath,
+          photoUpdatedAt: emp.photoUpdatedAt ? emp.photoUpdatedAt.toISOString() : null,
+          statusLabel,
+          statusTone,
+        });
       } else if (att) {
         const isPresentOrLogged =
           Boolean(att.firstIn) ||
@@ -386,7 +426,17 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
           sudahMasuk++;
           segs.add("SUDAH_MASUK");
 
-          if (att.lateMin > 0 || att.status === "LATE" || att.status === "LATE_AND_EARLY") {
+          // Enforce strict > 13:00 (780 min) late rule live even for earlier rows in DB
+          let effectiveLateMin = att.lateMin;
+          if (att.firstIn) {
+            const inInfo = getTimeInTimezone(att.firstIn, timezone);
+            if (inInfo.minutes > 780) {
+              effectiveLateMin = Math.max(effectiveLateMin, inInfo.minutes - 780);
+            }
+          }
+          effectiveLateMap.set(emp.id, effectiveLateMin);
+
+          if (effectiveLateMin > 0 || att.status === "LATE" || att.status === "LATE_AND_EARLY") {
             terlambat++;
             segs.add("TERLAMBAT");
           }
@@ -426,12 +476,11 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
       employeeSegmentsMap.set(emp.pin, segs);
     }
 
-    // 4. Format Tap Ledger Items
+    // 4. Format Tap Ledger Items (HH.MM only, without seconds)
     const timeFormatter = new Intl.DateTimeFormat("id-ID", {
       timeZone: timezone,
       hour: "2-digit",
       minute: "2-digit",
-      second: "2-digit",
       hour12: false,
     });
 
@@ -472,15 +521,17 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
         tone: punchType === "MASUK" ? "emerald" : "blue",
       };
 
+      const effectiveLateMin = emp ? (effectiveLateMap.get(emp.id) ?? att?.lateMin ?? 0) : 0;
+
       if (att) {
         if (punchType === "KELUAR") {
           statusChip = {
             label: "Pulang",
             tone: "blue",
           };
-        } else if (att.lateMin > 0) {
+        } else if (effectiveLateMin > 0) {
           statusChip = {
-            label: `Terlambat ${att.lateMin} mnt`,
+            label: `Terlambat ${effectiveLateMin} mnt`,
             tone: "amber",
           };
         } else if (att.status === "PRESENT") {
@@ -526,6 +577,7 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
       devices: deviceHealthList,
       recentTaps: formattedRecentTaps,
       belumMasukEmployees,
+      tidakMasukEmployees,
       pendingCount,
       dateStr,
       isHistorical,

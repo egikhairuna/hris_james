@@ -202,7 +202,6 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
             timeZone: "Asia/Jakarta",
             hour: "2-digit",
             minute: "2-digit",
-            second: "2-digit",
             hour12: false,
           }).format(punchDate);
 
@@ -360,9 +359,9 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
     },
     {
       segment: "BELUM_TERJADWAL",
-      label: id.attendance.belumTerjadwal,
+      label: "Tidak Masuk",
       count: counts.belumTerjadwal,
-      color: "text-slate-500 dark:text-slate-400",
+      color: "text-slate-600 dark:text-slate-300",
       border: "border-slate-200 dark:border-slate-800",
       bg: "bg-[var(--card-bg)]",
       activeBorder: "ring-2 ring-slate-500 dark:ring-slate-300 border-slate-400",
@@ -712,11 +711,13 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
         </div>
       </section>
 
-      {/* Real-time Tap Ledger or Belum Masuk Employee List */}
+      {/* Real-time Tap Ledger, Belum Masuk List, or Tidak Masuk List */}
       <section
         aria-label={
           activeSegment === "BELUM_MASUK"
             ? "Daftar Pegawai Belum Masuk"
+            : activeSegment === "BELUM_TERJADWAL"
+            ? "Daftar Pegawai Tidak Masuk"
             : id.live.recentTapsTitle
         }
         className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"
@@ -726,11 +727,15 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
             <h2 className="text-sm font-semibold text-[var(--foreground)]">
               {activeSegment === "BELUM_MASUK"
                 ? "Daftar Pegawai Belum Masuk"
+                : activeSegment === "BELUM_TERJADWAL"
+                ? "Daftar Pegawai Tidak Masuk"
                 : id.live.recentTapsTitle}
             </h2>
             <p className="text-xs text-[var(--muted)] mt-0.5">
               {activeSegment === "BELUM_MASUK"
-                ? `Pegawai aktif yang belum melakukan tap pada tanggal ${data.dateStr}. Klik tombol aksi untuk menandai Sakit, Izin, atau Libur.`
+                ? `Pegawai aktif yang belum melakukan tap pada tanggal ${data.dateStr}. Klik Ubah Status untuk menandai Sakit, Izin, atau Libur.`
+                : activeSegment === "BELUM_TERJADWAL"
+                ? `Pegawai yang ditandai Sakit, Izin, atau Libur pada tanggal ${data.dateStr}.`
                 : data.isHistorical
                 ? `Rekaman tap pada tanggal ${data.dateStr}.`
                 : id.live.recentTapsSubtitle}
@@ -739,7 +744,12 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
           <div className="flex flex-wrap items-center gap-2">
             {activeSegment !== "ALL" && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
-                <span>Filter: {activeSegment.replace("_", " ")}</span>
+                <span>
+                  Filter:{" "}
+                  {activeSegment === "BELUM_TERJADWAL"
+                    ? "TIDAK MASUK"
+                    : activeSegment.replace("_", " ")}
+                </span>
                 <button
                   type="button"
                   onClick={() => setActiveSegment("ALL")}
@@ -753,6 +763,8 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
             <span className="text-xs text-[var(--muted)] tabular-numbers">
               {activeSegment === "BELUM_MASUK"
                 ? `${data.belumMasukEmployees.length} pegawai`
+                : activeSegment === "BELUM_TERJADWAL"
+                ? `${data.tidakMasukEmployees.length} pegawai`
                 : `${filteredTaps.length} rekaman`}
             </span>
             <span className="text-xs font-mono text-[var(--muted)]">[REAL DATA]</span>
@@ -861,6 +873,116 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
                       </td>
                     </tr>
                   ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : activeSegment === "BELUM_TERJADWAL" ? (
+          data.tidakMasukEmployees.length === 0 ? (
+            <div className="py-16 px-4 text-center">
+              <h3 className="text-sm font-semibold text-[var(--foreground)]">
+                Tidak Ada Pegawai di Daftar Tidak Masuk
+              </h3>
+              <p className="text-xs text-[var(--muted)] max-w-sm mx-auto mt-1">
+                Belum ada pegawai yang ditandai Sakit, Izin, atau Libur untuk tanggal {data.dateStr}.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveSegment("ALL")}
+                className="mt-3 text-xs font-semibold text-[var(--brand)] hover:underline"
+              >
+                Kembali ke Rekaman Tap
+              </button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border)] bg-[var(--card-bg)] text-[var(--muted)] font-medium">
+                    <th scope="col" className="px-3 py-2.5 w-10 text-center">
+                      Foto
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-mono">
+                      Nomor Induk
+                    </th>
+                    <th scope="col" className="px-3 py-2.5">
+                      Nama Pegawai
+                    </th>
+                    <th scope="col" className="px-3 py-2.5">
+                      Departemen
+                    </th>
+                    <th scope="col" className="px-3 py-2.5">
+                      Status
+                    </th>
+                    {canMutate && (
+                      <th scope="col" className="px-3 py-2.5 text-right">
+                        Aksi
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {data.tidakMasukEmployees.map((emp) => {
+                    const badgeClass =
+                      emp.statusTone === "purple"
+                        ? "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300"
+                        : emp.statusTone === "sky"
+                        ? "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+                        : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300";
+
+                    const defaultModalType: "SAKIT" | "IZIN" | "LIBUR" =
+                      emp.statusLabel === "Sakit"
+                        ? "SAKIT"
+                        : emp.statusLabel === "Izin"
+                        ? "IZIN"
+                        : "LIBUR";
+
+                    return (
+                      <tr key={emp.id} className="hover:bg-[var(--border)]/40 transition-colors">
+                        <td className="px-3 py-2 text-center">
+                          <EmployeeAvatar
+                            employeeId={emp.id}
+                            name={emp.name}
+                            photoPath={emp.photoPath}
+                            photoUpdatedAt={emp.photoUpdatedAt}
+                            size="sm"
+                          />
+                        </td>
+                        <td className="px-3 py-2 font-mono text-[var(--muted)]">
+                          {emp.employeeNo || emp.pin}
+                        </td>
+                        <td className="px-3 py-2 font-semibold text-[var(--foreground)]">
+                          <Link
+                            href={`/employees/${emp.id}`}
+                            className="hover:underline focus-visible:outline-2"
+                          >
+                            {emp.name}
+                          </Link>
+                        </td>
+                        <td className="px-3 py-2 text-[var(--muted)]">
+                          {emp.departmentName}
+                        </td>
+                        <td className="px-3 py-2">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${badgeClass}`}
+                          >
+                            {emp.statusLabel}
+                          </span>
+                        </td>
+                        {canMutate && (
+                          <td className="px-3 py-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() => openDeclareModal(emp, defaultModalType)}
+                              className="inline-flex items-center gap-1.5 min-h-[32px] px-3 py-1 rounded-md text-[11px] font-semibold border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[var(--brand)] hover:text-[var(--brand)] transition-colors cursor-pointer"
+                            >
+                              Ubah Status
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
