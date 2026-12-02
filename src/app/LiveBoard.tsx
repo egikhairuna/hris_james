@@ -11,8 +11,16 @@ import { useState, useEffect, useRef, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { id } from "@/lib/i18n/id";
-import { LiveBoardData, LiveTapItem, LiveSegment, getLiveBoardData } from "./actions/live";
+import {
+  LiveBoardData,
+  LiveNotCheckedInEmployee,
+  LiveTapItem,
+  LiveSegment,
+  getLiveBoardData,
+} from "./actions/live";
+import { adjustEmployeeDayStatus } from "./employees/actions";
 import { EmployeeAvatar } from "@/components/EmployeeAvatar";
+import { useCurrentUser } from "@/lib/auth-client";
 
 interface LiveBoardProps {
   initialData: LiveBoardData;
@@ -58,6 +66,7 @@ function playChime() {
 }
 
 export function LiveBoard({ initialData }: LiveBoardProps) {
+  const { canMutate } = useCurrentUser();
   const [data, setData] = useState<LiveBoardData>(initialData);
   const [selectedDate, setSelectedDate] = useState<string>(initialData.dateStr);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>(
@@ -67,6 +76,22 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
   const [counts, setCounts] = useState(initialData.counts);
   const [activeSegment, setActiveSegment] = useState<LiveSegment>("ALL");
   const [newTapIds, setNewTapIds] = useState<Set<string>>(new Set());
+
+  // Quick declare modal for Belum Masuk employees
+  const [declareModal, setDeclareModal] = useState<{
+    isOpen: boolean;
+    employee: LiveNotCheckedInEmployee | null;
+    statusType: "SAKIT" | "IZIN" | "LIBUR";
+    reason: string;
+  }>({
+    isOpen: false,
+    employee: null,
+    statusType: "IZIN",
+    reason: "",
+  });
+  const [declareLoading, setDeclareLoading] = useState(false);
+  const [declareError, setDeclareError] = useState<string | null>(null);
+  const [declareFeedback, setDeclareFeedback] = useState<string | null>(null);
 
   // Preferences: audio chime (default false) and visual pulse (default true)
   const [audioChimeEnabled, setAudioChimeEnabled] = useState(() => {
@@ -345,10 +370,61 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
   ];
 
   const handleKpiClick = (segment: LiveSegment) => {
+    setDeclareFeedback(null);
     if (activeSegment === segment) {
       setActiveSegment("ALL");
     } else {
       setActiveSegment(segment);
+    }
+  };
+
+  const openDeclareModal = (
+    emp: LiveNotCheckedInEmployee,
+    statusType: "SAKIT" | "IZIN" | "LIBUR"
+  ) => {
+    setDeclareError(null);
+    setDeclareModal({
+      isOpen: true,
+      employee: emp,
+      statusType,
+      reason: "",
+    });
+  };
+
+  const handleConfirmDeclare = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!declareModal.employee) return;
+    setDeclareLoading(true);
+    setDeclareError(null);
+    try {
+      const targetEmp = declareModal.employee;
+      const targetStatus = declareModal.statusType;
+      const res = await adjustEmployeeDayStatus({
+        employeeId: targetEmp.id,
+        dateStr: data.dateStr,
+        statusType: targetStatus,
+        reason: declareModal.reason.trim() || undefined,
+      });
+
+      if (!res.success) {
+        setDeclareError(res.error || "Gagal memperbarui status kehadiran.");
+        return;
+      }
+
+      const labelMap = { SAKIT: "Sakit", IZIN: "Izin", LIBUR: "Libur" };
+      setDeclareModal({ isOpen: false, employee: null, statusType: "IZIN", reason: "" });
+      setDeclareFeedback(
+        `${targetEmp.name} berhasil ditandai ${labelMap[targetStatus]} untuk tanggal ${data.dateStr}.`
+      );
+
+      const refreshed = await getLiveBoardData(data.dateStr);
+      setData(refreshed);
+      setRecentTaps(refreshed.recentTaps);
+      setCounts(refreshed.counts);
+    } catch (err: unknown) {
+      setDeclareError(err instanceof Error ? err.message : "Terjadi kesalahan.");
+    } finally {
+      setDeclareLoading(false);
     }
   };
 
@@ -636,18 +712,26 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
         </div>
       </section>
 
-      {/* Real-time Tap Ledger */}
+      {/* Real-time Tap Ledger or Belum Masuk Employee List */}
       <section
-        aria-label={id.live.recentTapsTitle}
+        aria-label={
+          activeSegment === "BELUM_MASUK"
+            ? "Daftar Pegawai Belum Masuk"
+            : id.live.recentTapsTitle
+        }
         className="rounded-md border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-[var(--foreground)]">
-              {id.live.recentTapsTitle}
+              {activeSegment === "BELUM_MASUK"
+                ? "Daftar Pegawai Belum Masuk"
+                : id.live.recentTapsTitle}
             </h2>
             <p className="text-xs text-[var(--muted)] mt-0.5">
-              {data.isHistorical
+              {activeSegment === "BELUM_MASUK"
+                ? `Pegawai aktif yang belum melakukan tap pada tanggal ${data.dateStr}. Klik tombol aksi untuk menandai Sakit, Izin, atau Libur.`
+                : data.isHistorical
                 ? `Rekaman tap pada tanggal ${data.dateStr}.`
                 : id.live.recentTapsSubtitle}
             </p>
@@ -667,13 +751,121 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
               </span>
             )}
             <span className="text-xs text-[var(--muted)] tabular-numbers">
-              {filteredTaps.length} rekaman
+              {activeSegment === "BELUM_MASUK"
+                ? `${data.belumMasukEmployees.length} pegawai`
+                : `${filteredTaps.length} rekaman`}
             </span>
             <span className="text-xs font-mono text-[var(--muted)]">[REAL DATA]</span>
           </div>
         </div>
 
-        {filteredTaps.length === 0 ? (
+        {declareFeedback && (
+          <div
+            role="status"
+            className="mx-5 mt-4 p-2.5 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300 text-xs font-medium flex items-center justify-between gap-2"
+          >
+            <span>{declareFeedback}</span>
+            <button
+              type="button"
+              onClick={() => setDeclareFeedback(null)}
+              className="opacity-70 hover:opacity-100 px-1"
+              aria-label="Tutup notifikasi"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {activeSegment === "BELUM_MASUK" ? (
+          data.belumMasukEmployees.length === 0 ? (
+            <div className="py-16 px-4 text-center">
+              <h3 className="text-sm font-semibold text-[var(--foreground)]">
+                Semua Pegawai Terjadwal Sudah Masuk atau Sudah Bertanda Status
+              </h3>
+              <p className="text-xs text-[var(--muted)] max-w-sm mx-auto mt-1">
+                Tidak ada pegawai yang tersisa di daftar Belum Masuk untuk tanggal {data.dateStr}.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveSegment("ALL")}
+                className="mt-3 text-xs font-semibold text-[var(--brand)] hover:underline"
+              >
+                Kembali ke Rekaman Tap
+              </button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border)] bg-[var(--card-bg)] text-[var(--muted)] font-medium">
+                    <th scope="col" className="px-3 py-2.5 w-10 text-center">
+                      Foto
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-mono">
+                      Nomor Induk
+                    </th>
+                    <th scope="col" className="px-3 py-2.5">
+                      Nama Pegawai
+                    </th>
+                    <th scope="col" className="px-3 py-2.5">
+                      Departemen
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 text-right">
+                      {canMutate ? "Tandai Status Hari Ini" : "Status"}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {data.belumMasukEmployees.map((emp) => (
+                    <tr key={emp.id} className="hover:bg-[var(--border)]/40 transition-colors">
+                      <td className="px-3 py-2 text-center">
+                        <EmployeeAvatar
+                          employeeId={emp.id}
+                          name={emp.name}
+                          photoPath={emp.photoPath}
+                          photoUpdatedAt={emp.photoUpdatedAt}
+                          size="sm"
+                        />
+                      </td>
+                      <td className="px-3 py-2 font-mono text-[var(--muted)]">
+                        {emp.employeeNo || emp.pin}
+                      </td>
+                      <td className="px-3 py-2 font-semibold text-[var(--foreground)]">
+                        <Link
+                          href={`/employees/${emp.id}`}
+                          className="hover:underline focus-visible:outline-2"
+                        >
+                          {emp.name}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2 text-[var(--muted)]">
+                        {emp.departmentName}
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        {canMutate ? (
+                          <button
+                            type="button"
+                            onClick={() => openDeclareModal(emp, "IZIN")}
+                            className="inline-flex items-center gap-1.5 min-h-[32px] px-3 py-1 rounded-md text-[11px] font-semibold border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[var(--brand)] hover:text-[var(--brand)] transition-colors cursor-pointer focus-visible:outline-2"
+                          >
+                            <svg className="w-3.5 h-3.5 text-[var(--muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                            </svg>
+                            <span>Ubah Status</span>
+                          </button>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            Belum Masuk
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : filteredTaps.length === 0 ? (
           <div className="py-16 px-4 text-center">
             <div
               className="w-12 h-12 rounded-full bg-[var(--border)] text-[var(--muted)] mx-auto flex items-center justify-center"
@@ -724,13 +916,7 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
                     Nama Pegawai
                   </th>
                   <th scope="col" className="px-3 py-2.5">
-                    Arah / Tipe
-                  </th>
-                  <th scope="col" className="px-3 py-2.5">
                     Status
-                  </th>
-                  <th scope="col" className="px-3 py-2.5">
-                    Terminal
                   </th>
                 </tr>
               </thead>
@@ -788,24 +974,10 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
                       </td>
                       <td className="px-3 py-2">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${
-                            tap.direction === "MASUK"
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                              : "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
-                          }`}
-                        >
-                          {tap.direction}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2">
-                        <span
                           className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${chipToneClasses}`}
                         >
                           {tap.statusChip?.label || tap.punchType}
                         </span>
-                      </td>
-                      <td className="px-3 py-2 text-[var(--muted)] font-mono">
-                        {tap.deviceName} ({tap.deviceSn})
                       </td>
                     </tr>
                   );
@@ -815,6 +987,140 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
           </div>
         )}
       </section>
+
+      {/* Quick Declare Status Modal (Sakit / Izin / Libur) */}
+      {declareModal.isOpen && declareModal.employee && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quick-declare-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-sm p-5 bg-[var(--card-bg)] border border-[var(--border)] rounded-lg shadow-xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+              <div>
+                <h3 id="quick-declare-title" className="text-sm font-bold text-[var(--foreground)]">
+                  Tandai Status Kehadiran
+                </h3>
+                <p className="text-[var(--muted)] mt-0.5">
+                  {declareModal.employee.name} ({data.dateStr})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setDeclareModal({ isOpen: false, employee: null, statusType: "IZIN", reason: "" })
+                }
+                disabled={declareLoading}
+                className="p-1 rounded text-[var(--muted)] hover:text-[var(--foreground)]"
+                aria-label="Tutup dialog"
+              >
+                ✕
+              </button>
+            </div>
+
+            {declareError && (
+              <div
+                role="alert"
+                className="p-2.5 rounded bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-950/60 dark:border-rose-900 dark:text-rose-200 font-medium"
+              >
+                {declareError}
+              </div>
+            )}
+
+            <form onSubmit={handleConfirmDeclare} className="space-y-4">
+              <div className="space-y-2">
+                <label className="block font-semibold text-[var(--foreground)]">
+                  Pilih Kategori:
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDeclareModal((prev) => ({ ...prev, statusType: "SAKIT" }))
+                    }
+                    className={`p-2.5 rounded-md border text-center font-semibold transition-all ${
+                      declareModal.statusType === "SAKIT"
+                        ? "border-purple-600 bg-purple-50 text-purple-900 dark:bg-purple-950/60 dark:text-purple-200 ring-2 ring-purple-500"
+                        : "border-[var(--border)] hover:bg-[var(--border)]/40 text-[var(--foreground)]"
+                    }`}
+                  >
+                    <div className="text-base mb-0.5">🩺</div>
+                    Sakit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDeclareModal((prev) => ({ ...prev, statusType: "IZIN" }))
+                    }
+                    className={`p-2.5 rounded-md border text-center font-semibold transition-all ${
+                      declareModal.statusType === "IZIN"
+                        ? "border-sky-600 bg-sky-50 text-sky-900 dark:bg-sky-950/60 dark:text-sky-200 ring-2 ring-sky-500"
+                        : "border-[var(--border)] hover:bg-[var(--border)]/40 text-[var(--foreground)]"
+                    }`}
+                  >
+                    <div className="text-base mb-0.5">📝</div>
+                    Izin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDeclareModal((prev) => ({ ...prev, statusType: "LIBUR" }))
+                    }
+                    className={`p-2.5 rounded-md border text-center font-semibold transition-all ${
+                      declareModal.statusType === "LIBUR"
+                        ? "border-emerald-600 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200 ring-2 ring-emerald-500"
+                        : "border-[var(--border)] hover:bg-[var(--border)]/40 text-[var(--foreground)]"
+                    }`}
+                  >
+                    <div className="text-base mb-0.5">🗓️</div>
+                    Libur
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="quick-declare-reason"
+                  className="block font-semibold text-[var(--foreground)] mb-1"
+                >
+                  Keterangan / Alasan (Opsional):
+                </label>
+                <input
+                  id="quick-declare-reason"
+                  type="text"
+                  value={declareModal.reason}
+                  onChange={(e) =>
+                    setDeclareModal((prev) => ({ ...prev, reason: e.target.value }))
+                  }
+                  placeholder="Misal: Surat dokter, urusan keluarga, libur shift sales..."
+                  className="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] outline-hidden focus:border-[var(--brand)]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDeclareModal({ isOpen: false, employee: null, statusType: "IZIN", reason: "" })
+                  }
+                  disabled={declareLoading}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-md border border-[var(--border)] text-[var(--foreground)] font-semibold hover:bg-[var(--border)]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={declareLoading}
+                  className="min-h-[38px] px-4 py-1.5 rounded-md bg-[var(--brand)] text-white font-semibold hover:opacity-90 disabled:opacity-50"
+                >
+                  {declareLoading ? "Menyimpan..." : "Simpan Status"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

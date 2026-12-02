@@ -49,8 +49,12 @@ export async function getReportsData(params?: {
         select: { id: true, name: true },
       }),
       prisma.employee.findMany({
-        where: { status: { in: ["ACTIVE", "PENDING"] } },
-        orderBy: { pin: "asc" },
+        where: { status: "ACTIVE", isAttendanceExempt: false },
+        orderBy: [
+          { joinedAt: { sort: "asc", nulls: "last" } },
+          { employeeNo: "asc" },
+          { name: "asc" },
+        ],
         select: { id: true, pin: true, name: true },
       }),
     ]);

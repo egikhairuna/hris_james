@@ -90,38 +90,46 @@ export function buildWhatsAppSlipText(p: WhatsAppSlipParams): string {
   const bankPart = p.bankAccount?.trim() ? ` - ${p.bankAccount.trim()}` : "";
   const line2 = `${p.employeeNo} - ${p.employeeName}${bankPart}`;
 
-  const lineGaji = `Gaji           : ${formatWaVal(p.baseSalary)}`;
-  const lineLembur = `Lembur         : ${formatWaVal(p.overtimePay)}`;
+  // Align every colon strictly at column 17 (longest label: "Kurang Jam/Telat" = 16 chars)
+  const row = (label: string, value: string) => `${label.padEnd(16)} : ${value}`;
 
-  const linePotAbsen = `Pot Absen      : ${formatWaVal(p.deductionAbsent)}`;
-  const linePotPinjaman = `Pot Pinjaman   : ${formatWaVal(p.deductionLoan)}`;
-  const linePotTabungan = `Pot Tabungan   : ${formatWaVal(p.deductionSavings)}`;
+  const lineGaji = row("Gaji", formatWaVal(p.baseSalary));
+  const lineLembur = row("Lembur", formatWaVal(p.overtimePay));
 
-  const lineSisaTunggakan = `Sisa Tunggakan : ${formatWaVal(p.remainingLoan)}`;
-  const lineTotalTabungan = `Total Tabungan : ${formatWaVal(p.totalSavings)}`;
+  const linePotAbsen = row("Pot Absen", formatWaVal(p.deductionAbsent));
+  const linePotPinjaman = row("Pot Pinjaman", formatWaVal(p.deductionLoan));
+  const linePotTabungan = row("Pot Tabungan", formatWaVal(p.deductionSavings));
 
-  const lineGajiBersih = `Gaji Bersih    : ${formatWaVal(p.netTotal)}`;
+  const lineSisaTunggakan = row("Sisa Tunggakan", formatWaVal(p.remainingLoan));
+  const lineTotalTabungan = row("Total Tabungan", formatWaVal(p.totalSavings));
+
+  const lineGajiBersih = row("Gaji Bersih", formatWaVal(p.netTotal));
 
   // Attendance-exempt employees (Founders/Executives): all attendance lines render as "-"
-  const lineMasuk = `Masuk            : ${
+  const lineMasuk = row(
+    "Masuk",
     p.isAttendanceExempt || p.presentDays <= 0 ? "-" : String(p.presentDays)
-  }`;
-  const lineSakit = `Sakit            : ${
+  );
+  const lineSakit = row(
+    "Sakit",
     p.isAttendanceExempt || p.sickDays <= 0 ? "-" : String(p.sickDays)
-  }`;
-  const lineLemburHari = `Lembur           : ${
+  );
+  const lineLemburHari = row(
+    "Lembur",
     p.isAttendanceExempt || p.overtimeDays <= 0 ? "-" : `${p.overtimeDays} hari`
-  }`;
-  const lineAbsen = `Absen            : ${
+  );
+  const lineAbsen = row(
+    "Absen",
     p.isAttendanceExempt || p.absentDays <= 0 ? "-" : String(p.absentDays)
-  }`;
-  const lineKurangJam = `Kurang Jam/Telat : ${
+  );
+  const lineKurangJam = row(
+    "Kurang Jam/Telat",
     p.isAttendanceExempt || p.lateDays <= 0 ? "-" : `${p.lateDays} hari`
-  }`;
+  );
 
-  const lineCatatan = `Catatan          : ${p.notes?.trim() || "-"}`;
+  const lineCatatan = row("Catatan", p.notes?.trim() || "-");
 
-  return [
+  const body = [
     line1,
     line2,
     "",
@@ -145,6 +153,9 @@ export function buildWhatsAppSlipText(p: WhatsAppSlipParams): string {
     "",
     lineCatatan,
   ].join("\n");
+
+  // Wrap in WhatsApp triple backticks so WhatsApp renders fixed-width monospace font
+  return "```\n" + body + "\n```";
 }
 
 export interface ComputedPayrollAmounts {

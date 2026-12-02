@@ -14,6 +14,8 @@ import { requireRole, requireSession } from "@/lib/auth-guard";
 import { deletePhotoFiles, processAndSavePhoto, validatePhotoBuffer } from "@/lib/photo-storage";
 import { calculateTenure, getCurrentWibMonth } from "@/lib/employee-utils";
 import { AttendanceScheduleService } from "@/server/attendance/schedule";
+import { convertDeviceTimeToUtc } from "@/server/adms/date-utils";
+import { computeAttendanceDay } from "@/server/attendance/engine";
 
 export interface TodayAttendanceChip {
   status: string;
@@ -186,7 +188,10 @@ export async function getEmployeesData(params?: {
         where,
         skip,
         take: pageSize,
-        orderBy: tab === "archived" ? [{ leftAt: "desc" }, { name: "asc" }] : [{ status: "asc" }, { pin: "asc" }],
+        orderBy:
+          tab === "archived"
+            ? [{ leftAt: "desc" }, { name: "asc" }]
+            : [{ joinedAt: { sort: "asc", nulls: "last" } }, { employeeNo: "asc" }, { name: "asc" }],
         include: {
           department: true,
           pinAliases: true,
@@ -1083,7 +1088,9 @@ export async function removeEmployeePhoto(
 export async function adjustEmployeeDayStatus(input: {
   employeeId: string;
   dateStr: string;
-  statusType: "SAKIT" | "IZIN" | "LIBUR" | "RESET";
+  statusType: "SAKIT" | "IZIN" | "LIBUR" | "HADIR" | "RESET";
+  checkInTime?: string; // "HH:MM" (WIB) for HADIR
+  checkOutTime?: string; // "HH:MM" (WIB) for HADIR
   reason?: string;
 }): Promise<{ success: boolean; error?: string }> {
   await connection();
@@ -1136,6 +1143,87 @@ export async function adjustEmployeeDayStatus(input: {
       revalidatePath("/attendance");
       revalidatePath("/reports");
       revalidatePath("/payroll");
+      revalidatePath("/statistics");
+      revalidatePath("/");
+      return { success: true };
+    }
+
+    if (statusType === "HADIR") {
+      const inTime = (input.checkInTime || "").trim().replace(".", ":");
+      const outTime = (input.checkOutTime || "").trim().replace(".", ":");
+      if (!/^\d{2}:\d{2}$/.test(inTime) || !/^\d{2}:\d{2}$/.test(outTime)) {
+        return { success: false, error: "Jam Masuk dan Jam Keluar wajib diisi (format HH:MM)." };
+      }
+
+      const inUtc = convertDeviceTimeToUtc(`${dateStr} ${inTime}:00`, "Asia/Jakarta");
+      const outUtc = convertDeviceTimeToUtc(`${dateStr} ${outTime}:00`, "Asia/Jakarta");
+      if (outUtc.getTime() <= inUtc.getTime()) {
+        return { success: false, error: "Jam Keluar harus lebih besar daripada Jam Masuk." };
+      }
+
+      const computed = computeAttendanceDay({
+        employeeId,
+        dateStr,
+        punches: [inUtc, outUtc],
+        shift: null,
+        scheduleCode: "1",
+      });
+
+      // Replace prior manual status adjustment for this date
+      await prisma.adjustment.deleteMany({
+        where: { employeeId, date: dateUtcZero, field: "status" },
+      });
+
+      const reason = input.reason?.trim() || `Lengkapi tap manual (${inTime} - ${outTime})`;
+      await prisma.adjustment.create({
+        data: {
+          employeeId,
+          date: dateUtcZero,
+          field: "status",
+          oldValue: "INCOMPLETE",
+          newValue: `HADIR (${inTime}-${outTime})`,
+          category: "Lengkapi Tap",
+          reason,
+          createdById: session.user.id,
+        },
+      });
+
+      await prisma.attendanceDay.upsert({
+        where: {
+          employeeId_date: {
+            employeeId,
+            date: dateUtcZero,
+          },
+        },
+        create: {
+          employeeId,
+          date: dateUtcZero,
+          firstIn: inUtc,
+          lastOut: outUtc,
+          status: computed.status,
+          flags: ["MANUAL_TAP_COMPLETED"],
+          lateMin: computed.lateMin,
+          earlyLeaveMin: computed.earlyLeaveMin,
+          absentMin: computed.absentMin,
+          workedMin: computed.workedMin,
+        },
+        update: {
+          firstIn: inUtc,
+          lastOut: outUtc,
+          status: computed.status,
+          flags: ["MANUAL_TAP_COMPLETED"],
+          lateMin: computed.lateMin,
+          earlyLeaveMin: computed.earlyLeaveMin,
+          absentMin: computed.absentMin,
+          workedMin: computed.workedMin,
+        },
+      });
+
+      revalidatePath(`/employees/${employeeId}`);
+      revalidatePath("/attendance");
+      revalidatePath("/reports");
+      revalidatePath("/payroll");
+      revalidatePath("/statistics");
       revalidatePath("/");
       return { success: true };
     }
@@ -1154,6 +1242,10 @@ export async function adjustEmployeeDayStatus(input: {
     }
 
     const defaultReason = input.reason?.trim() || `Penyesuaian status kehadiran: ${label}`;
+
+    await prisma.adjustment.deleteMany({
+      where: { employeeId, date: dateUtcZero, field: "status" },
+    });
 
     await prisma.adjustment.create({
       data: {

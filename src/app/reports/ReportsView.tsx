@@ -31,7 +31,7 @@ export function ReportsView({ initialData }: ReportsViewProps) {
   const [format, setFormat] = useState<"xlsx" | "xls">("xlsx");
   const [activeTab, setActiveTab] = useState<TabType>("lapLogAbsen");
   const [page, setPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(10);
+  const [pageSize, setPageSize] = useState<number>(30);
   const [isPending, startTransition] = useTransition();
 
   const [sheets, setSheets] = useState({
@@ -406,11 +406,41 @@ export function ReportsView({ initialData }: ReportsViewProps) {
                         <td className="px-3 py-2 font-mono font-medium border-r border-[var(--border)] text-[var(--foreground)]">{emp.employee.pin}</td>
                         <td className="px-3 py-2 font-semibold text-[var(--foreground)] border-r border-[var(--border)] whitespace-nowrap">{emp.employee.name}</td>
                         <td className="px-3 py-2 text-[var(--muted)] border-r border-[var(--border)] whitespace-nowrap">{emp.employee.departmentName}</td>
-                        {emp.days.map((d) => (
-                          <td key={d.day} className="px-2 py-1.5 text-center font-mono text-[11px] border-r border-[var(--border)] whitespace-pre-line leading-tight text-[var(--foreground)]">
-                            {d.allPunches.length > 0 ? d.allPunches.join("\n") : "-"}
-                          </td>
-                        ))}
+                        {emp.days.map((d) => {
+                          const flags = d.flags || [];
+                          if (flags.includes("SAKIT")) {
+                            return (
+                              <td key={d.day} className="px-2 py-1.5 text-center border-r border-[var(--border)]">
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
+                                  Sakit
+                                </span>
+                              </td>
+                            );
+                          }
+                          if (flags.includes("IZIN")) {
+                            return (
+                              <td key={d.day} className="px-2 py-1.5 text-center border-r border-[var(--border)]">
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                                  Izin
+                                </span>
+                              </td>
+                            );
+                          }
+                          if (flags.includes("LIBUR")) {
+                            return (
+                              <td key={d.day} className="px-2 py-1.5 text-center border-r border-[var(--border)]">
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300">
+                                  Libur
+                                </span>
+                              </td>
+                            );
+                          }
+                          return (
+                            <td key={d.day} className="px-2 py-1.5 text-center font-mono text-[11px] border-r border-[var(--border)] whitespace-pre-line leading-tight text-[var(--foreground)]">
+                              {d.allPunches.length > 0 ? d.allPunches.join("\n") : "-"}
+                            </td>
+                          );
+                        })}
                       </tr>
                     ))}
                   </tbody>
@@ -628,8 +658,8 @@ export function ReportsView({ initialData }: ReportsViewProps) {
           )}
         </div>
 
-        {/* Pagination Toolbar for Large Datasets */}
-        {totalEmployees > 0 && (
+        {/* Pagination Toolbar: only shown when employees exceed 30 */}
+        {totalEmployees > 30 && (
           <div className="px-5 py-3 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs no-print">
             <div className="flex items-center gap-2 text-[var(--muted)]">
               <span>Menampilkan:</span>
@@ -642,9 +672,9 @@ export function ReportsView({ initialData }: ReportsViewProps) {
                 }}
                 className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)]"
               >
-                <option value={10}>10 per halaman</option>
-                <option value={20}>20 per halaman</option>
+                <option value={30}>30 per halaman</option>
                 <option value={50}>50 per halaman</option>
+                <option value={100}>100 per halaman</option>
                 <option value={totalEmployees}>Semua ({totalEmployees})</option>
               </select>
               <span>Total: {totalEmployees} karyawan</span>

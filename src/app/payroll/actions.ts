@@ -721,20 +721,11 @@ export async function getBulkPayrollData(params?: {
   const prevMonth = effectiveMonth === 1 ? 12 : effectiveMonth - 1;
 
   try {
-    const [{ rawEmployees, workingDaysInMonth, summaryByEmp }, currentRecords, prevRecords] =
-      await Promise.all([
-        computeMonthlyAttendanceMap(effectiveYear, effectiveMonth),
-        prisma.payrollRecord.findMany({
-          where: { periodYear: effectiveYear, periodMonth: effectiveMonth },
-        }),
-        prisma.payrollRecord.findMany({
-          where: { periodYear: prevYear, periodMonth: prevMonth },
-        }),
-      ]);
+    const { rawEmployees, workingDaysInMonth, summaryByEmp } =
+      await computeMonthlyAttendanceMap(effectiveYear, effectiveMonth);
 
-    const currentMap = new Map(currentRecords.map((r) => [r.employeeId, r]));
-    const prevMap = new Map(prevRecords.map((r) => [r.employeeId, r]));
-
+    // Privacy-first: always initialize on-screen financials to 0 ("-") on page load / refresh.
+    // Saved payroll records remain intact in the database archive without exposing salaries in the UI.
     const rows: BulkPayrollRow[] = rawEmployees.map((emp) => {
       const att = summaryByEmp.get(emp.id) || {
         workingDays: workingDaysInMonth,
@@ -745,59 +736,31 @@ export async function getBulkPayrollData(params?: {
         lateDays: 0,
         lateMinutes: 0,
       };
-      const saved = currentMap.get(emp.id);
-      const prev = prevMap.get(emp.id);
       const { bank, accountNo } = parseBankAndAccount(emp.bankAccount);
       const nik = emp.employeeNo || emp.pin;
 
-      const baseSalary = saved ? saved.baseSalary : 0;
-      const deductionLoan = saved ? saved.deductionLoan : 0;
-      const deductionSavings = saved ? saved.deductionSavings : 0;
-      const remainingLoan = saved ? saved.remainingLoan : 0;
-      const totalSavings = saved ? saved.totalSavings : 0;
-      const notes = saved?.notes || "";
-
-      const presentDays = saved ? saved.presentDays : att.presentDays;
-      const sickDays = saved ? saved.sickDays : att.sickDays;
-      const absentDays = saved ? saved.absentDays : att.absentDays;
-      const overtimeDays = saved ? saved.overtimeHours : att.overtimeDays;
-
-      const amounts = computePayrollAmounts({
-        baseSalary,
-        workingDays: att.workingDays,
-        overtimeDays,
-        absentDays,
-        deductionLoan,
-        deductionSavings,
+      const whatsappSlipText = buildWhatsAppSlipText({
+        year: effectiveYear,
+        month: effectiveMonth,
+        employeeNo: nik,
+        employeeName: emp.name,
+        bankAccount: emp.bankAccount,
         isAttendanceExempt: emp.isAttendanceExempt,
-        overrideOvertimePay: saved ? saved.overtimePay : undefined,
-        overrideDeductionAbsent: saved ? saved.deductionAbsent : undefined,
+        baseSalary: 0,
+        overtimePay: 0,
+        deductionAbsent: 0,
+        deductionLoan: 0,
+        deductionSavings: 0,
+        remainingLoan: 0,
+        totalSavings: 0,
+        netTotal: 0,
+        presentDays: att.presentDays,
+        sickDays: att.sickDays,
+        overtimeDays: att.overtimeDays,
+        absentDays: att.absentDays,
+        lateDays: att.lateDays,
+        notes: "",
       });
-
-      const whatsappSlipText =
-        saved?.whatsappSlipText ||
-        buildWhatsAppSlipText({
-          year: effectiveYear,
-          month: effectiveMonth,
-          employeeNo: nik,
-          employeeName: emp.name,
-          bankAccount: emp.bankAccount,
-          isAttendanceExempt: emp.isAttendanceExempt,
-          baseSalary,
-          overtimePay: amounts.overtimePay,
-          deductionAbsent: amounts.deductionAbsent,
-          deductionLoan,
-          deductionSavings,
-          remainingLoan,
-          totalSavings,
-          netTotal: saved ? saved.netTotal : amounts.netTotal,
-          presentDays,
-          sickDays,
-          overtimeDays,
-          absentDays,
-          lateDays: att.lateDays,
-          notes,
-        });
 
       return {
         employeeId: emp.id,
@@ -811,31 +774,31 @@ export async function getBulkPayrollData(params?: {
         accountNo,
         isAttendanceExempt: emp.isAttendanceExempt,
         workingDays: att.workingDays,
-        presentDays,
-        sickDays,
-        overtimeDays,
-        absentDays,
+        presentDays: att.presentDays,
+        sickDays: att.sickDays,
+        overtimeDays: att.overtimeDays,
+        absentDays: att.absentDays,
         lateDays: att.lateDays,
         lateMinutes: att.lateMinutes,
-        hasSavedRecord: Boolean(saved),
-        recordId: saved?.id || null,
-        baseSalary,
-        dailyRate: amounts.dailyRate,
-        deductionAbsent: saved ? saved.deductionAbsent : amounts.deductionAbsent,
-        overtimePay: saved ? saved.overtimePay : amounts.overtimePay,
-        grossTotal: saved ? saved.grossTotal : amounts.grossTotal,
-        deductionLoan,
-        deductionSavings,
-        deductionTotal: saved ? saved.deductionTotal : amounts.deductionTotal,
-        netTotal: saved ? saved.netTotal : amounts.netTotal,
-        remainingLoan,
-        totalSavings,
-        notes,
+        hasSavedRecord: false,
+        recordId: null,
+        baseSalary: 0,
+        dailyRate: 0,
+        deductionAbsent: 0,
+        overtimePay: 0,
+        grossTotal: 0,
+        deductionLoan: 0,
+        deductionSavings: 0,
+        deductionTotal: 0,
+        netTotal: 0,
+        remainingLoan: 0,
+        totalSavings: 0,
+        notes: "",
         whatsappSlipText,
-        prevBaseSalary: prev?.baseSalary || 0,
-        prevDeductionSavings: prev?.deductionSavings || 0,
-        prevRemainingLoan: prev?.remainingLoan || 0,
-        prevTotalSavings: prev?.totalSavings || 0,
+        prevBaseSalary: 0,
+        prevDeductionSavings: 0,
+        prevRemainingLoan: 0,
+        prevTotalSavings: 0,
       };
     });
 

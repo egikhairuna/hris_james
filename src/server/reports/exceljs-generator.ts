@@ -287,7 +287,16 @@ export async function buildExcelJsWorkbook(
       rData.height = 36;
       empRec.days.forEach((d, dIdx) => {
         const cell = rData.getCell(4 + dIdx);
-        cell.value = d.allPunches.join("\n");
+        const flags = d.flags || [];
+        if (flags.includes("SAKIT")) {
+          cell.value = "Sakit";
+        } else if (flags.includes("IZIN")) {
+          cell.value = "Izin";
+        } else if (flags.includes("LIBUR")) {
+          cell.value = "Libur";
+        } else {
+          cell.value = d.allPunches.join("\n");
+        }
         cell.alignment = { wrapText: true, vertical: "top", horizontal: "center" };
         cell.border = borderThin;
         cell.font = { name: "Arial", size: 8 };

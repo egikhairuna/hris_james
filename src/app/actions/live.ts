@@ -58,10 +58,21 @@ export interface LiveCounts {
   belumTerjadwal: number;
 }
 
+export interface LiveNotCheckedInEmployee {
+  id: string;
+  pin: string;
+  employeeNo: string | null;
+  name: string;
+  departmentName: string;
+  photoPath: string | null;
+  photoUpdatedAt: string | null;
+}
+
 export interface LiveBoardData {
   counts: LiveCounts;
   devices: LiveDeviceHealth[];
   recentTaps: LiveTapItem[];
+  belumMasukEmployees: LiveNotCheckedInEmployee[];
   pendingCount: number;
   dateStr: string;
   isHistorical: boolean;
@@ -101,6 +112,7 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
     },
     devices: [],
     recentTaps: [],
+    belumMasukEmployees: [],
     pendingCount: 0,
     dateStr,
     isHistorical,
@@ -137,6 +149,11 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
       }),
       prisma.employee.findMany({
         where: { status: "ACTIVE", isAttendanceExempt: false },
+        orderBy: [
+          { joinedAt: { sort: "asc", nulls: "last" } },
+          { employeeNo: "asc" },
+          { name: "asc" },
+        ],
         select: {
           id: true,
           pin: true,
@@ -144,6 +161,9 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
           photoPath: true,
           photoUpdatedAt: true,
           name: true,
+          department: {
+            select: { name: true },
+          },
           pinAliases: {
             select: { pin: true },
           },
@@ -331,8 +351,9 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
     let sudahPulang = 0;
     let belumTerjadwal = 0;
 
-    // Track employee segment membership
+    // Track employee segment membership & not-checked-in list
     const employeeSegmentsMap = new Map<string, Set<LiveSegment>>();
+    const belumMasukEmployees: LiveNotCheckedInEmployee[] = [];
 
     for (const emp of activeEmployees) {
       const segs = new Set<LiveSegment>(["ALL"]);
@@ -377,10 +398,28 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
         } else {
           belumMasuk++;
           segs.add("BELUM_MASUK");
+          belumMasukEmployees.push({
+            id: emp.id,
+            pin: emp.pin,
+            employeeNo: emp.employeeNo,
+            name: emp.name,
+            departmentName: emp.department?.name || "JAMES BOOGIE",
+            photoPath: emp.photoPath,
+            photoUpdatedAt: emp.photoUpdatedAt ? emp.photoUpdatedAt.toISOString() : null,
+          });
         }
       } else {
         belumMasuk++;
         segs.add("BELUM_MASUK");
+        belumMasukEmployees.push({
+          id: emp.id,
+          pin: emp.pin,
+          employeeNo: emp.employeeNo,
+          name: emp.name,
+          departmentName: emp.department?.name || "JAMES BOOGIE",
+          photoPath: emp.photoPath,
+          photoUpdatedAt: emp.photoUpdatedAt ? emp.photoUpdatedAt.toISOString() : null,
+        });
       }
 
       employeeSegmentsMap.set(emp.id, segs);
@@ -470,6 +509,7 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
       },
       devices: deviceHealthList,
       recentTaps: formattedRecentTaps,
+      belumMasukEmployees,
       pendingCount,
       dateStr,
       isHistorical,

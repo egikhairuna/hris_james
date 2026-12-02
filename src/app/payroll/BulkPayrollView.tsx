@@ -274,6 +274,8 @@ export function BulkPayrollView({ initialData }: BulkPayrollViewProps) {
       const matchedByEmpId = new Map<
         string,
         {
+          bank: string;
+          rekening: string;
           baseSalary: number;
           deductionLoan: number;
           deductionSavings: number;
@@ -290,6 +292,8 @@ export function BulkPayrollView({ initialData }: BulkPayrollViewProps) {
           null;
         if (matched) {
           matchedByEmpId.set(matched.employeeId, {
+            bank: row.bank,
+            rekening: row.rekening,
             baseSalary: row.baseSalary,
             deductionLoan: row.deductionLoan,
             deductionSavings: row.deductionSavings,
@@ -313,6 +317,13 @@ export function BulkPayrollView({ initialData }: BulkPayrollViewProps) {
         const incoming = matchedByEmpId.get(r.employeeId);
         if (!incoming) return r;
 
+        const effectiveBank = r.bank || incoming.bank;
+        const effectiveAccountNo = r.accountNo || incoming.rekening;
+        const effectiveBankAccount =
+          r.bankAccount?.trim() ||
+          [effectiveBank, effectiveAccountNo].filter(Boolean).join(" ") ||
+          null;
+
         const calc = computePayrollAmounts({
           baseSalary: incoming.baseSalary,
           workingDays: r.workingDays,
@@ -328,7 +339,7 @@ export function BulkPayrollView({ initialData }: BulkPayrollViewProps) {
           month,
           employeeNo: r.nik,
           employeeName: r.name,
-          bankAccount: r.bankAccount,
+          bankAccount: effectiveBankAccount,
           isAttendanceExempt: r.isAttendanceExempt,
           baseSalary: incoming.baseSalary,
           overtimePay: calc.overtimePay,
@@ -348,6 +359,9 @@ export function BulkPayrollView({ initialData }: BulkPayrollViewProps) {
 
         return {
           ...r,
+          bank: effectiveBank,
+          accountNo: effectiveAccountNo,
+          bankAccount: effectiveBankAccount,
           hasSavedRecord: true,
           baseSalary: incoming.baseSalary,
           dailyRate: calc.dailyRate,
@@ -387,6 +401,53 @@ export function BulkPayrollView({ initialData }: BulkPayrollViewProps) {
         text: err instanceof Error ? err.message : "Gagal membaca file CSV.",
       });
     }
+  };
+
+  const handleClearScreen = () => {
+    setCopiedIds({});
+    setJustCopiedId(null);
+    setFeedback(null);
+    setData((prev) => ({
+      ...prev,
+      rows: prev.rows.map((r) => ({
+        ...r,
+        hasSavedRecord: false,
+        baseSalary: 0,
+        dailyRate: 0,
+        deductionAbsent: 0,
+        overtimePay: 0,
+        grossTotal: 0,
+        deductionLoan: 0,
+        deductionSavings: 0,
+        deductionTotal: 0,
+        netTotal: 0,
+        remainingLoan: 0,
+        totalSavings: 0,
+        notes: "",
+        whatsappSlipText: buildWhatsAppSlipText({
+          year,
+          month,
+          employeeNo: r.nik,
+          employeeName: r.name,
+          bankAccount: r.bankAccount,
+          isAttendanceExempt: r.isAttendanceExempt,
+          baseSalary: 0,
+          overtimePay: 0,
+          deductionAbsent: 0,
+          deductionLoan: 0,
+          deductionSavings: 0,
+          remainingLoan: 0,
+          totalSavings: 0,
+          netTotal: 0,
+          presentDays: r.presentDays,
+          sickDays: r.sickDays,
+          overtimeDays: r.overtimeDays,
+          absentDays: r.absentDays,
+          lateDays: r.lateDays,
+          notes: "",
+        }),
+      })),
+    }));
   };
 
   const handleCopyWa = async (row: BulkPayrollRow) => {
@@ -653,6 +714,17 @@ export function BulkPayrollView({ initialData }: BulkPayrollViewProps) {
           >
             Ekspor Rekap CSV
           </button>
+
+          {totals.baseSalary > 0 && (
+            <button
+              type="button"
+              onClick={handleClearScreen}
+              title="Kosongkan seluruh nominal gaji di layar (arsip database tetap aman)"
+              className="min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-md border border-rose-300 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition-colors"
+            >
+              Bersihkan Layar
+            </button>
+          )}
         </div>
       </div>
 

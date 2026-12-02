@@ -49,9 +49,10 @@ export async function fetchReportDataset(options: {
     dayNum++;
   }
 
-  // 2. Query Employees
+  // 2. Query Employees (exclude attendance-exempt staff, order by oldest joinedAt first)
   const empWhere: Prisma.EmployeeWhereInput = {
-    status: { in: ["ACTIVE", "PENDING"] },
+    status: "ACTIVE",
+    isAttendanceExempt: false,
   };
 
   if (options.departmentId && options.departmentId !== "ALL") {
@@ -65,7 +66,11 @@ export async function fetchReportDataset(options: {
   const employees = await prisma.employee.findMany({
     where: empWhere,
     include: { department: true, pinAliases: true },
-    orderBy: { pin: "asc" },
+    orderBy: [
+      { joinedAt: { sort: "asc", nulls: "last" } },
+      { employeeNo: "asc" },
+      { name: "asc" },
+    ],
   });
 
   const empIds = employees.map((e) => e.id);
@@ -260,6 +265,11 @@ export async function fetchReportDataset(options: {
 
       realWorkMinutes += workedMin;
 
+      const effectivePunches =
+        flags.includes("MANUAL_TAP_COMPLETED") && firstIn && lastOut
+          ? [firstIn, lastOut]
+          : dayPunches;
+
       return {
         day: d.day,
         dateStr: d.dateStr,
@@ -268,7 +278,7 @@ export async function fetchReportDataset(options: {
         shiftName,
         firstIn,
         lastOut,
-        allPunches: dayPunches,
+        allPunches: effectivePunches,
         lateMin,
         earlyLeaveMin,
         absentMin,
