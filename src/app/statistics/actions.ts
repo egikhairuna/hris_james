@@ -13,6 +13,7 @@ import { AttendanceStatus } from "@prisma/client";
 import { requireSession } from "@/lib/auth-guard";
 
 export interface IncompleteItem {
+  employeeId: string;
   pin: string;
   name: string;
   department: string;
@@ -255,7 +256,8 @@ export async function getDailyStatisticsData(
         totalEarlyMin += earlyLeaveMin;
       }
 
-      if (status === AttendanceStatus.INCOMPLETE || punches.length === 1) {
+      const isCompletedTap = Boolean(att?.firstIn && att?.lastOut);
+      if (!isCompletedTap && (status === AttendanceStatus.INCOMPLETE || punches.length === 1)) {
         incompleteCount++;
         const singlePunch = punches[0] || att?.firstIn || att?.lastOut || null;
         const tapFormatted = singlePunch ? timeFormatter.format(singlePunch) : "N/A";
@@ -274,6 +276,7 @@ export async function getDailyStatisticsData(
         const missingType = hourNum <= 14 ? "KELUAR" : "MASUK";
 
         incompleteList.push({
+          employeeId: emp.id,
           pin: emp.pin,
           name: emp.name,
           department: deptName,

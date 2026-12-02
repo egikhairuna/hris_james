@@ -262,7 +262,7 @@ export function computeAttendanceDay(input: ComputeDayInput): ComputedDayResult 
     const OP_END_MIN = 1260;    // 21:00
     const TARGET_WORK_MIN = 480; // 8 hours
     const LATE_BASE_MIN = 780;  // 13:00
-    const LATE_GRACE_MIN = 795; // 13:15
+    const LATE_GRACE_MIN = 780; // Strictly after 13:00 (13:00 on time, 13:01+ late)
 
     if (validPunches.length === 0) {
       absentMin = TARGET_WORK_MIN;

@@ -7,17 +7,74 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { id } from "@/lib/i18n/id";
-import { DailyStatisticsData, getDailyStatisticsData } from "./actions";
+import { DailyStatisticsData, IncompleteItem, getDailyStatisticsData } from "./actions";
+import { adjustEmployeeDayStatus } from "../employees/actions";
+import { useCurrentUser } from "@/lib/auth-client";
 
 interface StatisticsViewProps {
   initialData: DailyStatisticsData;
 }
 
 export function StatisticsView({ initialData }: StatisticsViewProps) {
+  const { canMutate } = useCurrentUser();
   const [data, setData] = useState<DailyStatisticsData>(initialData);
   const [selectedDate, setSelectedDate] = useState<string>(initialData.selectedDate);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
+
+  // Manual clock-out / tap completion modal for Daftar Tap Tidak Lengkap
+  const [tapModal, setTapModal] = useState<{
+    item: IncompleteItem | null;
+    checkInTime: string;
+    checkOutTime: string;
+    reason: string;
+  }>({
+    item: null,
+    checkInTime: "08:00",
+    checkOutTime: "17:00",
+    reason: "",
+  });
+  const [tapSaving, setTapSaving] = useState(false);
+  const [tapError, setTapError] = useState<string | null>(null);
+
+  const openTapModal = (item: IncompleteItem) => {
+    setTapError(null);
+    const normalizedTap = item.tapTime && item.tapTime !== "N/A" ? item.tapTime.replace(".", ":") : "";
+    setTapModal({
+      item,
+      checkInTime: item.missingType === "KELUAR" ? (normalizedTap || "08:00") : "08:00",
+      checkOutTime: item.missingType === "MASUK" ? (normalizedTap || "17:00") : "17:00",
+      reason: "",
+    });
+  };
+
+  const handleSaveManualTap = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tapModal.item) return;
+    setTapSaving(true);
+    setTapError(null);
+    try {
+      const res = await adjustEmployeeDayStatus({
+        employeeId: tapModal.item.employeeId,
+        dateStr: data.selectedDate,
+        statusType: "HADIR",
+        checkInTime: tapModal.checkInTime,
+        checkOutTime: tapModal.checkOutTime,
+        reason: tapModal.reason.trim() || undefined,
+      });
+      if (!res.success) {
+        setTapError(res.error || "Gagal melengkapi tap kehadiran.");
+        return;
+      }
+      setTapModal({ item: null, checkInTime: "08:00", checkOutTime: "17:00", reason: "" });
+      const updated = await getDailyStatisticsData(data.selectedDate);
+      setData(updated);
+    } catch (err: unknown) {
+      setTapError(err instanceof Error ? err.message : "Terjadi kesalahan.");
+    } finally {
+      setTapSaving(false);
+    }
+  };
 
   const handleDateChange = (newDate: string) => {
     setSelectedDate(newDate);
@@ -385,9 +442,20 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
                         {item.tapTime}
                       </td>
                       <td className="px-4 py-2.5">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                          Perlu Tap {item.missingType}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                            Perlu Tap {item.missingType}
+                          </span>
+                          {canMutate && (
+                            <button
+                              type="button"
+                              onClick={() => openTapModal(item)}
+                              className="inline-flex items-center px-2.5 py-1 rounded text-[11px] font-semibold border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[var(--brand)] hover:text-[var(--brand)] transition-colors cursor-pointer"
+                            >
+                              Lengkapi
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -569,6 +637,118 @@ export function StatisticsView({ initialData }: StatisticsViewProps) {
           </div>
         </section>
       </div>
+
+      {/* Quick Manual Tap Completion Modal */}
+      {tapModal.item && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="stats-manual-tap-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-sm p-5 bg-[var(--card-bg)] border border-[var(--border)] rounded-lg shadow-xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+              <div>
+                <h3 id="stats-manual-tap-title" className="text-sm font-bold text-[var(--foreground)]">
+                  Lengkapi Tap Kehadiran
+                </h3>
+                <p className="text-[var(--muted)] mt-0.5">
+                  {tapModal.item.name} ({data.selectedDate})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setTapModal({ item: null, checkInTime: "08:00", checkOutTime: "17:00", reason: "" })
+                }
+                disabled={tapSaving}
+                aria-label="Tutup dialog"
+                className="p-1 rounded text-[var(--muted)] hover:text-[var(--foreground)]"
+              >
+                ✕
+              </button>
+            </div>
+
+            {tapError && (
+              <div
+                role="alert"
+                className="p-2.5 rounded bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-950/60 dark:border-rose-900 dark:text-rose-200 font-medium"
+              >
+                {tapError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveManualTap} className="space-y-4">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label htmlFor="stats-checkin" className="block font-semibold text-[var(--foreground)] mb-1">
+                    Jam Masuk (WIB)
+                  </label>
+                  <input
+                    id="stats-checkin"
+                    type="time"
+                    required
+                    value={tapModal.checkInTime}
+                    onChange={(e) =>
+                      setTapModal((prev) => ({ ...prev, checkInTime: e.target.value }))
+                    }
+                    className="w-full min-h-[38px] px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono focus:border-[var(--brand)] outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="stats-checkout" className="block font-semibold text-[var(--foreground)] mb-1">
+                    Jam Keluar (WIB)
+                  </label>
+                  <input
+                    id="stats-checkout"
+                    type="time"
+                    required
+                    value={tapModal.checkOutTime}
+                    onChange={(e) =>
+                      setTapModal((prev) => ({ ...prev, checkOutTime: e.target.value }))
+                    }
+                    className="w-full min-h-[38px] px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-mono focus:border-[var(--brand)] outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="stats-tap-reason" className="block font-semibold text-[var(--foreground)] mb-1">
+                  Keterangan / Alasan (Opsional):
+                </label>
+                <input
+                  id="stats-tap-reason"
+                  type="text"
+                  value={tapModal.reason}
+                  onChange={(e) => setTapModal((prev) => ({ ...prev, reason: e.target.value }))}
+                  placeholder="Misal: Lupa tap pulang, konfirmasi ke HR..."
+                  className="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] outline-hidden focus:border-[var(--brand)]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTapModal({ item: null, checkInTime: "08:00", checkOutTime: "17:00", reason: "" })
+                  }
+                  disabled={tapSaving}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-md border border-[var(--border)] text-[var(--foreground)] font-semibold hover:bg-[var(--border)]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={tapSaving}
+                  className="min-h-[38px] px-4 py-1.5 rounded-md bg-[var(--brand)] text-white font-semibold hover:opacity-90 disabled:opacity-50"
+                >
+                  {tapSaving ? "Menyimpan..." : "Simpan Tap"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

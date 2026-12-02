@@ -444,34 +444,50 @@ export async function getLiveBoardData(targetDateStr?: string): Promise<LiveBoar
     const formattedRecentTaps: LiveTapItem[] = punchesForLedger.map((punch) => {
       const punchDate = new Date(punch.punchTime);
       const emp = pinToEmployee.get(punch.pin);
+      const att = emp ? attendanceMap.get(emp.id) : undefined;
       const hourNum = parseInt(hourFormatter.format(punchDate), 10);
-      const punchType = hourNum < 13 ? "MASUK" : "KELUAR";
+
+      // Determine MASUK vs KELUAR from AttendanceDay firstIn/lastOut before falling back to hour
+      let punchType: "MASUK" | "KELUAR" = hourNum <= 14 ? "MASUK" : "KELUAR";
+      if (att) {
+        const isFirstIn =
+          Boolean(att.firstIn) &&
+          Math.abs(punchDate.getTime() - att.firstIn!.getTime()) <= 60_000;
+        const isLastOut =
+          Boolean(att.lastOut) &&
+          Math.abs(punchDate.getTime() - att.lastOut!.getTime()) <= 60_000;
+
+        if (isLastOut && !isFirstIn) {
+          punchType = "KELUAR";
+        } else if (isFirstIn) {
+          punchType = "MASUK";
+        } else if (att.firstIn && punchDate.getTime() > att.firstIn.getTime()) {
+          punchType = "KELUAR";
+        }
+      }
 
       // Determine status chip
       let statusChip: LiveTapItem["statusChip"] = {
-        label: punchType === "MASUK" ? "Masuk" : "Keluar",
+        label: punchType === "MASUK" ? "Masuk" : "Pulang",
         tone: punchType === "MASUK" ? "emerald" : "blue",
       };
 
-      if (emp) {
-        const att = attendanceMap.get(emp.id);
-        if (att) {
-          if (att.lateMin > 0) {
-            statusChip = {
-              label: `Terlambat ${att.lateMin} mnt`,
-              tone: "amber",
-            };
-          } else if (att.status === "PRESENT" && punchType === "MASUK") {
-            statusChip = {
-              label: "Tepat Waktu",
-              tone: "emerald",
-            };
-          } else if (punchType === "KELUAR") {
-            statusChip = {
-              label: "Pulang",
-              tone: "blue",
-            };
-          }
+      if (att) {
+        if (punchType === "KELUAR") {
+          statusChip = {
+            label: "Pulang",
+            tone: "blue",
+          };
+        } else if (att.lateMin > 0) {
+          statusChip = {
+            label: `Terlambat ${att.lateMin} mnt`,
+            tone: "amber",
+          };
+        } else if (att.status === "PRESENT") {
+          statusChip = {
+            label: "Tepat Waktu",
+            tone: "emerald",
+          };
         }
       }
 
