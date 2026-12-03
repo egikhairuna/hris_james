@@ -28,43 +28,6 @@ interface LiveBoardProps {
 
 type ConnectionStatus = "live" | "reconnecting" | "polling" | "historical";
 
-function playChime() {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-
-    // Tone 1: 880Hz (A5)
-    const osc1 = ctx.createOscillator();
-    const gain1 = ctx.createGain();
-    osc1.type = "sine";
-    osc1.frequency.setValueAtTime(880, now);
-    gain1.gain.setValueAtTime(0.04, now);
-    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-    osc1.connect(gain1);
-    gain1.connect(ctx.destination);
-    osc1.start(now);
-    osc1.stop(now + 0.12);
-
-    // Tone 2: 1174.66Hz (D6)
-    const osc2 = ctx.createOscillator();
-    const gain2 = ctx.createGain();
-    osc2.type = "sine";
-    osc2.frequency.setValueAtTime(1174.66, now + 0.08);
-    gain2.gain.setValueAtTime(0.04, now + 0.08);
-    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-    osc2.connect(gain2);
-    gain2.connect(ctx.destination);
-    osc2.start(now + 0.08);
-    osc2.stop(now + 0.22);
-  } catch {
-    // Audio autoplay blocked or unsupported
-  }
-}
-
 export function LiveBoard({ initialData }: LiveBoardProps) {
   const { canMutate } = useCurrentUser();
   const [data, setData] = useState<LiveBoardData>(initialData);
@@ -93,15 +56,7 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
   const [declareError, setDeclareError] = useState<string | null>(null);
   const [declareFeedback, setDeclareFeedback] = useState<string | null>(null);
 
-  // Preferences: audio chime (default false) and visual pulse (default true)
-  const [audioChimeEnabled, setAudioChimeEnabled] = useState(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      return localStorage.getItem("absensi_audio_chime") === "true";
-    } catch {
-      return false;
-    }
-  });
+  // Visual pulse preference (default true)
   const [visualPulseEnabled] = useState(true);
 
   const [isPending, startTransition] = useTransition();
@@ -111,16 +66,6 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
   const reconnectAttemptsRef = useRef(0);
   const pollingTimerRef = useRef<NodeJS.Timeout | null>(null);
   const lastEventIdRef = useRef<string | null>(null);
-
-  const toggleAudioChime = () => {
-    const nextVal = !audioChimeEnabled;
-    setAudioChimeEnabled(nextVal);
-    try {
-      localStorage.setItem("absensi_audio_chime", String(nextVal));
-    } catch {
-      // Ignore localStorage access failures
-    }
-  };
 
   const handleDateChange = (newDateStr: string) => {
     setSelectedDate(newDateStr);
@@ -241,11 +186,6 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
             setNewTapIds((prev) => new Set(prev).add(tapId));
           }
 
-          // Trigger audio chime if enabled
-          if (audioChimeEnabled) {
-            playChime();
-          }
-
           setRecentTaps((prev) => [newTap, ...prev.slice(0, 49)]);
           refreshData();
 
@@ -304,7 +244,7 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
         pollingTimerRef.current = null;
       }
     };
-  }, [data.isHistorical, data.dateStr, audioChimeEnabled, visualPulseEnabled]);
+  }, [data.isHistorical, data.dateStr, visualPulseEnabled]);
 
   // Filter recent taps by active segment
   const filteredTaps = recentTaps.filter((tap) => {
@@ -470,40 +410,18 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
               />
               <span>
                 {connectionStatus === "live"
-                  ? "Sinkronisasi Layar Aktif"
+                  ? "Active"
                   : connectionStatus === "reconnecting"
-                  ? "Menghubungkan ulang..."
+                  ? "Reconnecting..."
                   : connectionStatus === "historical"
-                  ? "Historis (Jeda)"
-                  : "Terputus (Mode Polling)"}
+                  ? "Historical"
+                  : "Polling Mode"}
               </span>
             </div>
-
-            {/* Audio Chime Notification Toggle */}
-            <button
-              type="button"
-              onClick={toggleAudioChime}
-              title={audioChimeEnabled ? "Notifikasi suara aktif. Klik untuk mematikan" : "Notifikasi suara mati. Klik untuk mengaktifkan"}
-              aria-label={audioChimeEnabled ? "Nonaktifkan bel audio presensi" : "Aktifkan bel audio presensi"}
-              className={`inline-flex items-center gap-1 min-h-[32px] px-2.5 py-0.5 text-xs font-medium rounded-full border transition-colors focus-visible:outline-2 ${
-                audioChimeEnabled
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                  : "border-[var(--border)] text-[var(--muted)] hover:text-[var(--foreground)]"
-              }`}
-            >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                {audioChimeEnabled ? (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M11 5L6 9H2v6h4l5 4V5z" />
-                ) : (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
-                )}
-              </svg>
-              <span>{audioChimeEnabled ? "Bel Aktif" : "Bel Senyap"}</span>
-            </button>
           </div>
 
           <p className="text-sm text-[var(--muted)] mt-0.5">
-            Monitoring kehadiran pegawai Real-Time ({data.dateStr}).
+            Current Real-Time Monitor ({data.dateStr}).
           </p>
         </div>
 
@@ -533,35 +451,7 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
             >
               Hari Ini
             </button>
-            <button
-              type="button"
-              onClick={() => handleDateChange("2026-09-01")}
-              disabled={selectedDate === "2026-09-01" || isPending}
-              className={`min-h-[32px] px-2 py-1 text-xs font-semibold rounded transition-colors focus-visible:outline-2 ${
-                selectedDate === "2026-09-01"
-                  ? "bg-[var(--brand)] text-white"
-                  : "text-[var(--foreground)] hover:bg-[var(--border)]"
-              }`}
-            >
-              Sep 2026
-            </button>
           </div>
-
-          <Link
-            href="/employees/pending"
-            className="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--card-bg)] text-[var(--foreground)] hover:bg-[var(--border)] transition-colors focus-visible:outline-2"
-          >
-            <span>{id.nav.pendingApproval}</span>
-            <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
-              {data.pendingCount}
-            </span>
-          </Link>
-          <Link
-            href="/reports"
-            className="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 text-xs font-semibold rounded-md bg-[var(--brand)] text-white hover:opacity-90 transition-opacity focus-visible:outline-2"
-          >
-            {id.actions.export}
-          </Link>
         </div>
       </div>
 
@@ -600,7 +490,7 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
             {data.devices.length === 0 ? (
               <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-medium">
                 <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
-                Menunggu Registrasi Terminal (Hubungkan port 3000 /iclock/cdata)
+                Waiting for Terminal Registration (Connect port 3000 /iclock/cdata)
               </span>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
@@ -650,7 +540,7 @@ export function LiveBoard({ initialData }: LiveBoardProps) {
 
           <div className="flex items-center gap-4 text-[var(--muted)]">
             <span>
-              Protokol:{" "}
+              Connection Methods:{" "}
               <strong className="text-[var(--foreground)] font-normal font-mono">
                 ADMS HTTP
               </strong>

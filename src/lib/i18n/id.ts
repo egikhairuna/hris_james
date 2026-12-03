@@ -152,10 +152,10 @@ export const id = {
     emptyTaps: "Belum ada rekaman tap hari ini.",
     emptyTapsHint:
       "Data akan muncul otomatis saat karyawan melakukan tap sidik jari pada mesin.",
-    terminalStatus: "Status Terminal ADMS",
-    lastActivity: "Aktivitas Terakhir",
+    terminalStatus: "Device Status",
+    lastActivity: "Last Activity",
     driftWarning: "Peringatan Waktu Mesin (>5 mnt)",
-    recentTapsTitle: "Rekaman Tap Masuk & Keluar Real-time",
+    recentTapsTitle: "Real-time Attendance Records",
     recentTapsSubtitle:
       "Data masuk secara otomatis saat karyawan melakukan pemindaian sidik jari pada mesin.",
     online: "Online",
