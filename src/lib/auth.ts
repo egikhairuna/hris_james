@@ -60,6 +60,9 @@ export const auth = betterAuth({
     },
   },
   advanced: {
+    ipAddress: {
+      ipAddressHeaders: ["x-real-ip", "x-forwarded-for"],
+    },
     useSecureCookies: isProd,
     defaultCookieAttributes: {
       httpOnly: true,

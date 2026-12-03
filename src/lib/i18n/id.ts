@@ -3,8 +3,8 @@
 
 export const id = {
   app: {
-    title: "HRIS James Boogie",
-    description: "Real-time Attendance Management System",
+    title: "HRIS",
+    description: "James Boogie",
     wordmarkPlaceholder: "[HRIS]",
   },
   nav: {

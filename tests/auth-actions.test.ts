@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { approveDevice, updateDevice } from "@/app/devices/actions";
 import { approvePendingEmployee, ignorePendingEmployee } from "@/app/employees/pending/actions";
-import { createManualAdjustment } from "@/app/attendance/actions";
-import { saveShift } from "@/app/schedules/actions";
+import { adjustEmployeeDayStatus } from "@/app/employees/actions";
 import { updateSystemSettings, createUserAccount } from "@/app/settings/actions";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -62,29 +61,15 @@ describe("Server Actions Security & Role Guards", () => {
       expect(res.error).toContain("UNAUTHORIZED");
     });
 
-    it("rejects createManualAdjustment when unauthenticated", async () => {
-      await expect(
-        createManualAdjustment({
-          attendanceDayId: "att_123",
-          employeeId: "emp_123",
-          dateStr: "2026-09-01",
-          field: "firstIn",
-          newValue: "09:00",
-          reason: "Penyesuaian kehadiran resmi",
-        })
-      ).rejects.toThrow("UNAUTHORIZED");
-    });
-
-    it("rejects saveShift when unauthenticated", async () => {
-      const res = await saveShift({
-        code: 1,
-        name: "Shift Pagi",
-        startTime: "09:00",
-        endTime: "18:00",
-        workMinutes: 540,
+    it("rejects adjustEmployeeDayStatus when unauthenticated", async () => {
+      const res = await adjustEmployeeDayStatus({
+        employeeId: "emp_123",
+        dateStr: "2026-09-01",
+        statusType: "IZIN",
+        reason: "Penyesuaian kehadiran resmi",
       });
       expect(res.success).toBe(false);
-      expect(res.error).toBeDefined();
+      expect(res.error).toContain("UNAUTHORIZED");
     });
 
     it("rejects updateSystemSettings when unauthenticated", async () => {
@@ -147,17 +132,15 @@ describe("Server Actions Security & Role Guards", () => {
       expect(res.error).toContain("FORBIDDEN");
     });
 
-    it("blocks createManualAdjustment for VIEWER", async () => {
-      await expect(
-        createManualAdjustment({
-          attendanceDayId: "att_123",
-          employeeId: "emp_123",
-          dateStr: "2026-09-01",
-          field: "firstIn",
-          newValue: "09:00",
-          reason: "Koreksi jam masuk dinas",
-        })
-      ).rejects.toThrow("FORBIDDEN");
+    it("blocks adjustEmployeeDayStatus for VIEWER", async () => {
+      const res = await adjustEmployeeDayStatus({
+        employeeId: "emp_123",
+        dateStr: "2026-09-01",
+        statusType: "IZIN",
+        reason: "Koreksi jam masuk dinas",
+      });
+      expect(res.success).toBe(false);
+      expect(res.error).toContain("FORBIDDEN");
     });
 
     it("blocks updateSystemSettings for VIEWER", async () => {

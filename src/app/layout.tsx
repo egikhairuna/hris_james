@@ -6,6 +6,16 @@ import { id } from "@/lib/i18n/id";
 export const metadata: Metadata = {
   title: `${id.app.title} - ${id.app.description}`,
   description: id.app.description,
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    googleBot: {
+      index: false,
+      follow: false,
+      noimageindex: true,
+    },
+  },
 };
 
 export default function RootLayout({
