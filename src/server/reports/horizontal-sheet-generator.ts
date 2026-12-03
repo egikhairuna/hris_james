@@ -44,6 +44,9 @@ export async function buildHorizontalMonthlyReportWorkbook(
   const holidayDateSet = new Set(
     holidays.map((h) => h.date.toISOString().slice(0, 10))
   );
+  const holidayNameMap = new Map(
+    holidays.map((h) => [h.date.toISOString().slice(0, 10), h.name])
+  );
 
   // Calculate target weekdays (Mon - Fri excluding weekday holidays)
   let targetWorkdays = 0;
@@ -202,11 +205,17 @@ export async function buildHorizontalMonthlyReportWorkbook(
       const cellOut = sheet.getCell(rowIdx, colOut);
       const cellTotal = sheet.getCell(rowIdx, colTotal);
 
-      // Label: "01 KAM", "02 JUM", etc.
+      // Label: "01 KAM", "02 JUM", etc. Highlight both weekends and national holidays in red bold
       const dayStr = String(dayInfo.day).padStart(2, "0");
       const dayName = WEEKDAY_NAMES[dayOfWeek] || dayInfo.dayName;
+      const isRedDate = isWeekend || isHoliday;
       cellTgl.value = `${dayStr} ${dayName}`;
-      cellTgl.font = { name: "Arial", size: 8, bold: isWeekend, color: { argb: isWeekend ? "FFDC2626" : "FF334155" } };
+      cellTgl.font = {
+        name: "Arial",
+        size: 8,
+        bold: isRedDate,
+        color: { argb: isRedDate ? "FFDC2626" : "FF334155" },
+      };
       cellTgl.alignment = { horizontal: "center", vertical: "middle" };
       cellTgl.border = thinBorder;
 
@@ -236,6 +245,9 @@ export async function buildHorizontalMonthlyReportWorkbook(
           dayData.status === "IZIN" ||
           dayData.status === "LEAVE" ||
           dayFlags.includes("IZIN"));
+      const isManualLibur =
+        dayData &&
+        (dayFlags.includes("LIBUR") || (!isWeekend && !isHoliday && dayData.status === "HOLIDAY"));
 
       if (isSick) {
         sickDaysCount++;
@@ -249,6 +261,12 @@ export async function buildHorizontalMonthlyReportWorkbook(
         cellIn.value = "Izin";
         cellIn.font = { name: "Arial", size: 8, bold: true, color: { argb: "FF1E3A8A" } };
         cellIn.fill = blueIzinFill;
+        cellIn.alignment = { horizontal: "center", vertical: "middle" };
+      } else if (isManualLibur && !hasPunches) {
+        sheet.mergeCells(rowIdx, colIn, rowIdx, colTotal);
+        cellIn.value = "Libur";
+        cellIn.font = { name: "Arial", size: 8, bold: true, color: { argb: "FF334155" } };
+        cellIn.fill = grayWeekendFill;
         cellIn.alignment = { horizontal: "center", vertical: "middle" };
       } else if (hasPunches) {
         workedDaysCount++;
@@ -272,8 +290,15 @@ export async function buildHorizontalMonthlyReportWorkbook(
         }
       } else {
         // No punches
-        if (isWeekend || isHoliday) {
-          // Weekend or Holiday without work
+        if (isHoliday) {
+          const hName = holidayNameMap.get(dayInfo.dateStr);
+          sheet.mergeCells(rowIdx, colIn, rowIdx, colTotal);
+          cellIn.value = hName ? `Libur (${hName})` : "Libur";
+          cellIn.font = { name: "Arial", size: 8, bold: true, color: { argb: "FFDC2626" } };
+          cellIn.fill = grayWeekendFill;
+          cellIn.alignment = { horizontal: "center", vertical: "middle" };
+        } else if (isWeekend) {
+          // Weekend without work
           cellIn.fill = grayWeekendFill;
           cellOut.fill = grayWeekendFill;
           cellTotal.fill = grayWeekendFill;
