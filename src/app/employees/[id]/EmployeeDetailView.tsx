@@ -224,6 +224,12 @@ export function EmployeeDetailView({ initialData, employeeId }: EmployeeDetailVi
             Terlambat & Pulang Awal
           </span>
         );
+      case "UPCOMING":
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono text-[var(--muted)]">
+            -
+          </span>
+        );
       case "ABSENT":
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">

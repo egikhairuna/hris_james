@@ -442,6 +442,12 @@ export async function getEmployeeDetail(
     const dayNames = ["MIN", "SEN", "SIL", "RAB", "KAM", "JUM", "SAB"];
 
     const calendarDays: CalendarDayItem[] = [];
+    const todayWibStr = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
     const timeFormatter = new Intl.DateTimeFormat("id-ID", {
       timeZone: "Asia/Jakarta",
       hour: "2-digit",
@@ -509,6 +515,8 @@ export async function getEmployeeDetail(
           ? "HOLIDAY"
           : statusAdj?.newValue
           ? (statusAdj.newValue === "MANGKIR" ? "ABSENT" : "LEAVE")
+          : dateStr > todayWibStr
+          ? "UPCOMING"
           : "ABSENT",
         firstIn: att?.firstIn ? timeFormatter.format(att.firstIn) : null,
         lastOut: att?.lastOut ? timeFormatter.format(att.lastOut) : null,
@@ -541,8 +549,10 @@ export async function getEmployeeDetail(
     let totalWorkedMin = 0;
 
     for (const d of calendarDays) {
-      const isWorkday = d.dayName !== "SAB" && d.dayName !== "MIN" && d.scheduleCode !== "LIBUR";
-      if (isWorkday) {
+      const isCompanyWorkday =
+        d.dayName !== "SAB" && d.dayName !== "MIN" && !holidayMap.has(d.dateStr);
+      const isEmployeeWorkday = isCompanyWorkday && d.scheduleCode !== "LIBUR";
+      if (isCompanyWorkday) {
         workingDays++;
       }
 
@@ -558,7 +568,7 @@ export async function getEmployeeDetail(
       } else if (d.status === "LATE" || d.status === "LATE_AND_EARLY") {
         presentDays++;
         lateDays++;
-      } else if (d.status === "ABSENT" && isWorkday) {
+      } else if (d.status === "ABSENT" && isEmployeeWorkday) {
         absentDays++;
       }
 

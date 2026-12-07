@@ -47,6 +47,12 @@ export async function buildHorizontalMonthlyReportWorkbook(
   const holidayNameMap = new Map(
     holidays.map((h) => [h.date.toISOString().slice(0, 10), h.name])
   );
+  const todayWibStr = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 
   // Calculate target weekdays (Mon - Fri excluding weekday holidays)
   let targetWorkdays = 0;
@@ -302,6 +308,11 @@ export async function buildHorizontalMonthlyReportWorkbook(
           cellIn.fill = grayWeekendFill;
           cellOut.fill = grayWeekendFill;
           cellTotal.fill = grayWeekendFill;
+          cellIn.value = "-";
+          cellOut.value = "-";
+          cellTotal.value = "-";
+        } else if (dayInfo.dateStr > todayWibStr) {
+          // Future date not yet passed: leave neutral "-" instead of red Absen
           cellIn.value = "-";
           cellOut.value = "-";
           cellTotal.value = "-";
