@@ -9,6 +9,8 @@ import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { convertDeviceTimeToUtc, getBusinessDateStr } from "@/server/adms/date-utils";
 import { computeAttendanceDay } from "@/server/attendance/engine";
+import { fetchReportDataset } from "@/server/reports/data";
+import { ReportDataset } from "@/server/reports/types";
 import { AttendanceStatus } from "@prisma/client";
 import { requireSession } from "@/lib/auth-guard";
 
@@ -68,6 +70,7 @@ export interface DailyStatisticsData {
   departmentBreakdown: DepartmentStat[];
   topLateEmployees: TopLateItem[];
   trend30Days: TrendDay[];
+  monthlyMatrix: ReportDataset | null;
   error: string | null;
 }
 
@@ -95,6 +98,7 @@ export async function getDailyStatisticsData(
     departmentBreakdown: [],
     topLateEmployees: [],
     trend30Days: [],
+    monthlyMatrix: null,
     error: null,
   };
 
@@ -113,12 +117,17 @@ export async function getDailyStatisticsData(
       return fallbackData;
     }
 
-    // 2. Fetch assignments, materialized attendanceDay rows, holiday, and punches for target date
+    // 2. Fetch assignments, materialized attendanceDay rows, holiday, punches, and monthly matrix
     const dateObj = new Date(`${selectedDate}T00:00:00.000Z`);
     const startUtc = convertDeviceTimeToUtc(`${selectedDate} 00:00:00`, timezone);
     const endUtc = convertDeviceTimeToUtc(`${selectedDate} 23:59:59`, timezone);
 
-    const [assignments, attendanceDayRows, holidayRow, dayPunches] = await Promise.all([
+    const [mYear, mMonth] = selectedDate.split("-").map(Number);
+    const daysInSelectedMonth = new Date(Date.UTC(mYear, mMonth, 0)).getUTCDate();
+    const monthStartStr = `${mYear}-${String(mMonth).padStart(2, "0")}-01`;
+    const monthEndStr = `${mYear}-${String(mMonth).padStart(2, "0")}-${String(daysInSelectedMonth).padStart(2, "0")}`;
+
+    const [assignments, attendanceDayRows, holidayRow, dayPunches, monthlyMatrix] = await Promise.all([
       prisma.scheduleAssignment.findMany({
         where: { date: dateObj },
         include: { shift: true },
@@ -138,6 +147,11 @@ export async function getDailyStatisticsData(
           },
         },
         orderBy: { punchTime: "asc" },
+      }),
+      fetchReportDataset({
+        startDate: monthStartStr,
+        endDate: monthEndStr,
+        departmentId: "ALL",
       }),
     ]);
 
@@ -427,6 +441,7 @@ export async function getDailyStatisticsData(
       departmentBreakdown,
       topLateEmployees,
       trend30Days,
+      monthlyMatrix,
       error: null,
     };
   } catch (err) {

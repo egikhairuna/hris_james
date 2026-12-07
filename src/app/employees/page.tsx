@@ -28,7 +28,7 @@ async function EmployeesContent({ searchParams }: EmployeesPageProps) {
   const status = resolvedParams?.status || "ALL";
   const tab: "active" | "archived" = resolvedParams?.tab === "archived" ? "archived" : "active";
   const page = resolvedParams?.page ? parseInt(resolvedParams.page, 10) : 1;
-  const initialView = resolvedParams?.view === "list" ? "list" : "grid";
+  const initialView = resolvedParams?.view === "grid" ? "grid" : "list";
 
   const initialData = await getEmployeesData({
     search: q,

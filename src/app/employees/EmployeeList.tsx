@@ -36,13 +36,13 @@ interface EmployeeListProps {
 
 export function EmployeeList({
   initialData,
-  initialView = "grid",
+  initialView = "list",
   initialQuery,
 }: EmployeeListProps) {
   const { canMutate } = useCurrentUser();
   const [data, setData] = useState<EmployeesDataResult>(initialData);
   const [view, setView] = useState<"grid" | "list">(() => {
-    if (typeof window !== "undefined" && !initialQuery?.q && !initialQuery?.dept && initialView === "grid") {
+    if (typeof window !== "undefined" && !initialQuery?.q && !initialQuery?.dept && initialView === "list") {
       try {
         const savedView = localStorage.getItem("absensi_employees_view");
         if (savedView === "list" || savedView === "grid") {

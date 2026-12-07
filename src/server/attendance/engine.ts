@@ -100,24 +100,79 @@ export function computeAttendanceDay(input: ComputeDayInput): ComputedDayResult 
       };
     }
 
-    // Unscheduled punches (worked on an off day)
+    // Unscheduled punches (worked on weekend/off day, e.g. Sales schedule swap or overtime)
+    // Apply the same Flat 8-Hour Operational Rule (08:00 - 21:00, late strictly after 13:00)
+    const OP_START_MIN = 480;    // 08:00
+    const OP_END_MIN = 1260;     // 21:00
+    const TARGET_WORK_MIN = 480; // 8 hours
+    const LATE_BASE_MIN = 780;   // 13:00
+
+    if (validPunches.length === 1) {
+      const singlePunch = validPunches[0];
+      const punchInfo = getTimeInTimezone(singlePunch, timezone);
+      if (punchInfo.minutes <= 840) {
+        const lateMin = punchInfo.minutes > LATE_BASE_MIN ? punchInfo.minutes - LATE_BASE_MIN : 0;
+        return {
+          firstIn: singlePunch,
+          lastOut: null,
+          firstInTimeStr: punchInfo.timeStr,
+          lastOutTimeStr: "",
+          lateMin,
+          earlyLeaveMin: 0,
+          absentMin: 0,
+          workedMin: 0,
+          overtimeMin: 0,
+          status: AttendanceStatus.INCOMPLETE,
+          flags: ["UNSCHEDULED_WORK", "INCOMPLETE_NO_OUT"],
+          shiftSnapshot: null,
+        };
+      }
+      return {
+        firstIn: null,
+        lastOut: singlePunch,
+        firstInTimeStr: "",
+        lastOutTimeStr: punchInfo.timeStr,
+        lateMin: 0,
+        earlyLeaveMin: 0,
+        absentMin: 0,
+        workedMin: 0,
+        overtimeMin: 0,
+        status: AttendanceStatus.INCOMPLETE,
+        flags: ["UNSCHEDULED_WORK", "INCOMPLETE_NO_IN"],
+        shiftSnapshot: null,
+      };
+    }
+
     const firstIn = validPunches[0];
-    const lastOut = validPunches.length > 1 ? validPunches[validPunches.length - 1] : null;
+    const lastOut = validPunches[validPunches.length - 1];
     const firstInInfo = getTimeInTimezone(firstIn, timezone);
-    const lastOutInfo = lastOut ? getTimeInTimezone(lastOut, timezone) : { minutes: 0, timeStr: "" };
-    const workedMin = lastOut ? Math.max(0, Math.floor((lastOut.getTime() - firstIn.getTime()) / 60000)) : 0;
+    const lastOutInfo = getTimeInTimezone(lastOut, timezone);
+    const effInMin = Math.max(OP_START_MIN, firstInInfo.minutes);
+    const effOutMin = Math.min(OP_END_MIN, lastOutInfo.minutes);
+    const workedMin = Math.max(0, effOutMin - effInMin);
+    const lateMin = firstInInfo.minutes > LATE_BASE_MIN ? firstInInfo.minutes - LATE_BASE_MIN : 0;
+    const earlyLeaveMin = workedMin < TARGET_WORK_MIN ? TARGET_WORK_MIN - workedMin : 0;
+
+    let offDayStatus: AttendanceStatus = AttendanceStatus.PRESENT;
+    if (lateMin > 0 && earlyLeaveMin > 0) {
+      offDayStatus = AttendanceStatus.LATE_AND_EARLY;
+    } else if (lateMin > 0) {
+      offDayStatus = AttendanceStatus.LATE;
+    } else if (earlyLeaveMin > 0) {
+      offDayStatus = AttendanceStatus.EARLY_LEAVE;
+    }
 
     return {
       firstIn,
       lastOut,
       firstInTimeStr: firstInInfo.timeStr,
       lastOutTimeStr: lastOutInfo.timeStr,
-      lateMin: 0,
-      earlyLeaveMin: 0,
+      lateMin,
+      earlyLeaveMin,
       absentMin: 0,
       workedMin,
       overtimeMin: 0,
-      status: AttendanceStatus.PRESENT,
+      status: offDayStatus,
       flags: ["UNSCHEDULED_WORK"],
       shiftSnapshot: null,
     };
